@@ -46,14 +46,26 @@ The current database has been inspected and the following properties verified:
 - Expected indexes for primary keys, foreign-key lookups, and uniqueness rules.
 - Building names are mandatory and cannot be empty or whitespace-only.
 
+### Migration Smoke-Test Results
+
+Both current migrations were successfully executed in numerical order against a freshly created, isolated PostgreSQL test database.
+
+The test verified:
+
+- All seven expected foundation tables were created.
+- `buildings.name` is `NOT NULL`.
+- The `ck_buildings_name` check constraint exists.
+
+The temporary test database was removed after verification. This was a manual migration smoke test, not an automated migration test.
+
 ### Verification Limitations
 
-- Migration history records were inserted manually during database reconciliation. They do not independently prove successful execution of each migration.
+- Migration history records in the main database were inserted manually during database reconciliation. They do not independently prove successful execution of each migration.
 - Valid IANA timezone values are not currently enforced by a database constraint.
 - The exclusion constraint prevents overlapping administrator assignments but does not guarantee continuous administrator coverage for every building.
-- The database has not yet completed a full automated migration-from-empty-database test.
+- The current MVP1 development setup uses `bluesky_app` as its single database login and database owner. Role separation and least-privilege application access remain pre-production security tasks.
 
-The schema baseline is structurally verified, subject to the limitations above.
+The MVP1 schema baseline and the two current migrations have passed the manual smoke test described above, subject to the limitations in this section.
 
 ## Migration Rules
 
