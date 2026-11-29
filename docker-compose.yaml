@@ -1,6 +1,8 @@
+#docker compose -f 'docker-compose.yaml' up -d --build 'postgres'
 services:
   postgres:
     image: postgres:19
+    container_name: bluesky_postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
