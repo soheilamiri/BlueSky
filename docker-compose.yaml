@@ -1,8 +1,7 @@
 services:
   postgres:
-    image: docker.arvancloud.ir/postgres:19
+    image: postgres:19
     restart: unless-stopped
-
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
