@@ -1,0 +1,6 @@
+@BlueSky.Api_HostAddress = http://localhost:5124
+
+GET {{BlueSky.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
