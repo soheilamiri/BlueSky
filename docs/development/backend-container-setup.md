@@ -4,7 +4,7 @@
 
 This document describes how to prepare and verify the BlueSky backend development container.
 
-The backend runs in a Docker container based on the official .NET SDK 10 image:
+The backend uses the official .NET SDK 10 image:
 
 `mcr.microsoft.com/dotnet/sdk:10.0`
 
@@ -25,10 +25,10 @@ Use the Ubuntu host for Docker Compose and normal Git operations. Use the Postgr
 
 The current backend image provides the following tools:
 
-| Tool | Purpose | Status in the current environment |
+| Tool | Purpose | Verified status |
 |---|---|---|
-| .NET SDK | Build, run and manage .NET projects | Installed: 10.0.404 |
-| ASP.NET Core runtime | Run the API | Installed: 10.0.15 |
+| .NET SDK | Build, run and manage .NET projects | 10.0.404 |
+| ASP.NET Core runtime | Run the API | 10.0.15 |
 | MSBuild | Build engine used by .NET | Included with SDK |
 | NuGet | Restore and manage .NET packages | Included with SDK |
 | Bash | Container shell | Installed |
@@ -36,7 +36,7 @@ The current backend image provides the following tools:
 | wget | Download utility | Installed |
 | Git | Source control utility | Installed; prefer host Git operations |
 
-No .NET workloads are currently installed. No workloads are required for the current ASP.NET Core API.
+No .NET workloads are installed. No workloads are required for the current ASP.NET Core API.
 
 ## 4. Current application NuGet dependencies
 
@@ -49,7 +49,7 @@ These are project dependencies, not operating-system tools.
 
 The resolved Entity Framework Core runtime packages are version 10.0.15.
 
-To inspect dependencies:
+Inspect dependencies from inside the backend container:
 
 ```bash
 cd /workspace/backend/BlueSky.Api
@@ -59,30 +59,35 @@ dotnet list package --include-transitive
 
 ## 5. Prepare the EF Core command-line tool
 
-Use a repository-local .NET tool manifest. This pins the EF Core CLI version for the repository rather than installing a machine-wide global tool.
+Use a repository-local .NET tool manifest. This records the EF Core CLI version in the repository instead of installing a machine-wide global tool.
 
-Run these commands inside the backend container, from the repository root:
+Run inside the backend container from the repository root:
 
 ```bash
 cd /workspace
-dotnet new tool-manifest
-dotnet tool install dotnet-ef --version 10.0.15
-```
 
-Run `dotnet new tool-manifest` only when the repository does not already contain `.config/dotnet-tools.json`. If the manifest already exists, do not overwrite it; inspect it and install the tool into the existing manifest if necessary.
+# Create the manifest only if it does not already exist.
+if [ ! -f .config/dotnet-tools.json ]; then
+    dotnet new tool-manifest
+fi
+
+# Install dotnet-ef only if it is not already in the local manifest.
+if ! dotnet tool list --local | grep -q 'dotnet-ef'; then
+    dotnet tool install dotnet-ef --version 10.0.15
+fi
+
+dotnet tool restore
+```
 
 Verify the tool:
 
 ```bash
+cd /workspace
 dotnet tool list
 dotnet ef --version
 ```
 
-Expected EF Core CLI version:
-
-```text
-10.0.15
-```
+Expected EF Core CLI version: `10.0.15`.
 
 When a developer clones the repository or enters a fresh container, restore the tools recorded in the manifest:
 
@@ -107,9 +112,9 @@ Run the API on the configured container HTTP port:
 ASPNETCORE_ENVIRONMENT=Development dotnet run --no-launch-profile
 ```
 
-The current Compose configuration maps host port 8080 to container port 8080.
+The current Compose configuration maps host port 8080 to container port 8080. Keep this command running while testing the API.
 
-From the Ubuntu host, verify the liveness endpoint:
+From a separate Ubuntu host terminal, verify the liveness endpoint:
 
 ```bash
 curl -i http://localhost:8080/health/live
@@ -137,10 +142,10 @@ Do not install `psql`, PostgreSQL server, Node.js, or frontend tooling in the ba
 
 ## 8. Install tools only when required
 
-- Install `dotnet-ef` as a local .NET tool when working with EF Core migrations.
+- Use `dotnet-ef` as a local .NET tool when working with EF Core migrations.
 - Use the existing `curl` installation for HTTP checks.
 - Add a test framework and test SDK when the backend test project is introduced.
-- Add other operating-system packages only when a specific implementation or build step requires them.
+- Add operating-system packages only when a specific implementation or build step requires them.
 
 Before adding a dependency, document its purpose and pin its version where practical.
 
@@ -181,5 +186,26 @@ Last verified:
 - `psql` is not installed in the backend container; this is intentional.
 - The API build has succeeded.
 - The liveness endpoint and OpenAPI endpoint have returned HTTP 200.
+- The `dotnet-ef` local tool still needs installation and verification; do not mark it installed until `dotnet ef --version` reports `10.0.15`.
 
-The local `dotnet-ef` tool installation is a setup step described above; do not consider it installed until `dotnet tool list` and `dotnet ef --version` have been verified.
+## 11. One-command backend preparation
+
+Run this single command from the Ubuntu host in the BlueSky repository directory. It enters the running backend container, creates the local tool manifest if needed, installs `dotnet-ef` 10.0.15 if it is missing, restores local tools and NuGet packages, builds the API, and prints the EF Core CLI version.
+
+```bash
+docker exec -it bluesky_backend bash -lc 'set -e
+cd /workspace
+if [ ! -f .config/dotnet-tools.json ]; then
+    dotnet new tool-manifest
+fi
+if ! dotnet tool list --local | grep -q "dotnet-ef"; then
+    dotnet tool install dotnet-ef --version 10.0.15
+fi
+dotnet tool restore
+dotnet ef --version
+cd /workspace/backend/BlueSky.Api
+dotnet restore
+dotnet build'
+```
+
+This command assumes the `bluesky_backend` container is already running. It does not start PostgreSQL or the API process. If the command fails, stop at the first error and investigate it before continuing.
