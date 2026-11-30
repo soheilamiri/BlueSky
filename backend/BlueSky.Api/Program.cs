@@ -9,4 +9,9 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.MapGet("/health/live", () => Results.Ok(new
+{
+    status = "Healthy"
+}));
+
 app.Run();
