@@ -1,4 +1,3 @@
-#docker compose -f 'docker-compose.yaml' up -d --build 'postgres'
 services:
   postgres:
     image: postgres:19
@@ -29,6 +28,10 @@ services:
     container_name: bluesky_backend
     restart: unless-stopped
     working_dir: /workspace
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+    ports:
+      - "127.0.0.1:8080:8080"
     volumes:
       - .:/workspace
     entrypoint: ["/bin/bash", "-c"]
