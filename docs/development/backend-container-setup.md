@@ -61,13 +61,17 @@ dotnet list package --include-transitive
 
 Use a repository-local .NET tool manifest. This records the EF Core CLI version in the repository instead of installing a machine-wide global tool.
 
+The manifest is stored at the repository root:
+
+`/workspace/dotnet-tools.json`
+
 Run inside the backend container from the repository root:
 
 ```bash
 cd /workspace
 
-# Create the manifest only if it does not already exist.
-if [ ! -f .config/dotnet-tools.json ]; then
+# Create the root-level manifest only if it does not already exist.
+if [ ! -f dotnet-tools.json ]; then
     dotnet new tool-manifest
 fi
 
@@ -186,16 +190,17 @@ Last verified:
 - `psql` is not installed in the backend container; this is intentional.
 - The API build has succeeded.
 - The liveness endpoint and OpenAPI endpoint have returned HTTP 200.
-- The `dotnet-ef` local tool still needs installation and verification; do not mark it installed until `dotnet ef --version` reports `10.0.15`.
+- The repository-root `dotnet-tools.json` manifest is committed.
+- The local `dotnet-ef` tool is installed and verified at version 10.0.15.
 
 ## 11. One-command backend preparation
 
-Run this single command from the Ubuntu host in the BlueSky repository directory. It enters the running backend container, creates the local tool manifest if needed, installs `dotnet-ef` 10.0.15 if it is missing, restores local tools and NuGet packages, builds the API, and prints the EF Core CLI version.
+Run this single command from the Ubuntu host in the BlueSky repository directory. It enters the running backend container, creates the root-level local tool manifest if needed, installs `dotnet-ef` 10.0.15 if it is missing, restores local tools and NuGet packages, builds the API, and prints the EF Core CLI version.
 
 ```bash
 docker exec -it bluesky_backend bash -lc 'set -e
 cd /workspace
-if [ ! -f .config/dotnet-tools.json ]; then
+if [ ! -f dotnet-tools.json ]; then
     dotnet new tool-manifest
 fi
 if ! dotnet tool list --local | grep -q "dotnet-ef"; then
