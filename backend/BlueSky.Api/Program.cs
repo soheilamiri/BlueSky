@@ -1,4 +1,20 @@
+using BlueSky.Api.Data;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
 var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = new NpgsqlConnectionStringBuilder
+{
+    Host = GetRequiredEnvironmentVariable("DB_HOST"),
+    Port = int.Parse(GetRequiredEnvironmentVariable("DB_PORT")),
+    Database = GetRequiredEnvironmentVariable("DB_NAME"),
+    Username = GetRequiredEnvironmentVariable("DB_USER"),
+    Password = GetRequiredEnvironmentVariable("DB_PASSWORD")
+}.ConnectionString;
+
+builder.Services.AddDbContext<BlueSkyDbContext>(options =>
+    options.UseNpgsql(connectionString));
 
 builder.Services.AddOpenApi();
 
@@ -15,3 +31,10 @@ app.MapGet("/health/live", () => Results.Ok(new
 }));
 
 app.Run();
+
+static string GetRequiredEnvironmentVariable(string name)
+{
+    return Environment.GetEnvironmentVariable(name)
+        ?? throw new InvalidOperationException(
+            $"Required environment variable '{name}' is not configured.");
+}
