@@ -36,6 +36,15 @@ if (app.Environment.IsDevelopment())
                 title: "Database unavailable",
                 statusCode: StatusCodes.Status503ServiceUnavailable);
     });
+
+    app.MapGet("/diagnostics/users/count", async (
+        BlueSkyDbContext dbContext,
+        CancellationToken cancellationToken) =>
+    {
+        var userCount = await dbContext.Users.CountAsync(cancellationToken);
+
+        return Results.Ok(new { userCount });
+    });
 }
 
 app.MapGet("/health/live", () => Results.Ok(new
