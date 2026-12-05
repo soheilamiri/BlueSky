@@ -1,9 +1,8 @@
-
 # BlueSky — MVP1 Architecture
 
-**Version:** 1.1  
+**Version:** 1.2  
 **Status:** Approved stack; proposed application structure  
-**Date:** 2026-11-21
+**Date:** 2026-12-05
 
 ## 1. Architecture goals
 
@@ -182,6 +181,20 @@ Important database constraints should enforce:
 
 Use database transactions for operations that update multiple related records.
 
+### 7.1 Schema change and data access strategy
+
+**Approved: SQL-first schema management with EF Core data access.**
+
+- Numbered PostgreSQL SQL migration files in `database/migrations/` are the single source of truth for schema changes.
+- EF Core is used for entity mapping, queries, change tracking, and transactions.
+- EF Core migrations must not be used to create or alter the application schema.
+- Do not use `EnsureCreated()` or automatic schema creation at application startup.
+- Every schema change must be reviewed and committed as a numbered SQL migration.
+- PostgreSQL-specific constraints and indexes remain explicit in SQL.
+- EF Core entity mappings must match the schema created by the SQL migrations.
+
+This avoids maintaining two competing schema-management mechanisms while preserving PostgreSQL-specific database behavior.
+
 ## 8. Authentication and authorization
 
 The authentication provider and token/session strategy are not yet selected.
@@ -352,6 +365,7 @@ Specific SLOs, RPO/RTO, retention, and monitoring providers remain open.
 | ADR-009 | Production hosting and Azure services | Open |
 | ADR-010 | Notification provider | Open |
 | ADR-011 | PostgreSQL Outbox and background notification worker | Approved |
+| ADR-012 | SQL-first schema management with EF Core data access | Approved |
 
 ## 16. Related documentation
 
