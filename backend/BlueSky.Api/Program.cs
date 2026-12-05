@@ -23,6 +23,19 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    app.MapGet("/health/db", async (
+        BlueSkyDbContext dbContext,
+        CancellationToken cancellationToken) =>
+    {
+        var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken);
+
+        return canConnect
+            ? Results.Ok(new { status = "Healthy", database = "Connected" })
+            : Results.Problem(
+                title: "Database unavailable",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+    });
 }
 
 app.MapGet("/health/live", () => Results.Ok(new
