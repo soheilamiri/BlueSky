@@ -47,9 +47,14 @@ function Invoke-BuildingApiTest {
 
         if ($null -ne $httpResponse) {
             $actualStatus = [int]$httpResponse.StatusCode
-            $stream = $httpResponse.GetResponseStream()
 
-            if ($null -ne $stream) {
+            # Windows PowerShell commonly exposes HttpWebResponse; PowerShell 7
+            # commonly exposes HttpResponseMessage.
+            if ($null -ne $httpResponse.Content -and $httpResponse.Content -is [System.Net.Http.HttpContent]) {
+                $responseBody = $httpResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+            }
+            elseif ($null -ne $httpResponse.GetResponseStream()) {
+                $stream = $httpResponse.GetResponseStream()
                 $reader = New-Object System.IO.StreamReader($stream)
                 try {
                     $responseBody = $reader.ReadToEnd()
