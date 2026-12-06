@@ -807,3 +807,10 @@ The generated report prints a Run ID. Copy that value into every `<RUN_ID>` plac
 The SQL query is read-only. It expects one building and one physical-address row for the positive control, and zero rows for each of the six invalid requests. HTTP test success alone is not sufficient; the database verification must also pass.
 
 **Automation status:** Files added; execution and PowerShell-version compatibility are NOT TESTED yet. Do not treat the suite as verified until the user runs it and reviews both outputs.
+
+
+## 16. PowerShell response-reading fix
+
+The first user execution of `Run-BuildingValidationTests.ps1` failed while reading an HTTP error response: PowerShell had already disposed the underlying response content. This was a test-runner defect, not evidence of an API failure. The runner now uses `.NET HttpClient`, reads the response body before disposing the response, and handles HTTP 400 responses without treating them as transport exceptions.
+
+**Status:** Fix committed; rerun NOT TESTED. The previous run produced no valid test-suite result.
