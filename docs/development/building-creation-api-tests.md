@@ -294,7 +294,7 @@ The development building-creation flow has been verified through both the HTTP A
 - Authentication and Platform Administrator authorization.
 - Staging and Production deployment configuration.
 - Automated API test project and CI execution.
-- Additional validation tests, including malformed JSON, maximum-length boundaries, invalid country-code formats and whitespace-only required address fields. Invalid timezone validation is a confirmed defect requiring implementation and retest.
+- Additional validation tests, including malformed JSON, maximum-length boundaries, invalid country-code formats and whitespace-only required address fields. IANA timezone validation has been implemented; Test 7 remains FAIL until the updated API is rebuilt and the request is retested.
 - Controlled cleanup or reset strategy for local development test data.
 
 ## 10. Validation test log
@@ -492,3 +492,13 @@ Observed response:
 | Physical address | `58f8f988-44ee-4810-9c9f-79fcf78f5723` |
 
 **Result:** FAIL — timezone identifier validation is not implemented. This test must be rerun after the validation change.
+
+
+## 11. IANA timezone validation implementation
+
+**Implementation status:** Added; runtime verification pending.
+
+- Added `IanaTimeZoneAttribute` to the building creation request's `Timezone` property.
+- The attribute requires an IANA identifier that can be mapped through .NET's IANA-to-Windows timezone conversion and resolved by `TimeZoneInfo.FindSystemTimeZoneById`.
+- Missing and whitespace-only timezone values remain the responsibility of the existing `[Required]` attribute.
+- Test 7 remains recorded as FAIL based on the observed pre-fix HTTP 201 response. Do not mark it PASS until the updated API is rebuilt and the invalid identifier is rejected, and a valid identifier such as `Europe/Helsinki` is confirmed to remain accepted.
