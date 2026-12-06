@@ -14,6 +14,7 @@ public sealed class CreateBuildingRequest
 
     [Required]
     [StringLength(100)]
+    [IanaTimeZone]
     public string Timezone { get; init; } = string.Empty;
 
     [Required]
