@@ -876,3 +876,35 @@ However, the SQL verification query found zero matching building and address row
 **Do not mark the automated suite fully PASS.** HTTP results are 7/7 PASS, but database verification is 6/7 PASS and 1 FAIL. The overall run remains **FAIL / INVESTIGATION REQUIRED** until the positive-control discrepancy is explained.
 
 **Next diagnostic action:** In Jam SQL Studio, inspect `current_database()`, `current_user`, server address/port, and query for plate `AUTOVAL-202612061640003887-01`. Do not rerun the suite or delete test records until the discrepancy is resolved.
+
+
+## 19. Positive-control discrepancy — direct database check
+
+**Run ID:** `202612061640003887`  
+**Date:** 2026-12-06
+
+Follow-up diagnostics confirmed that Jam SQL Studio is connected to database `bluesky` as `bluesky_app`. The positive-control building and its address were found by ID and by their exact unique test values.
+
+Direct count query:
+
+```sql
+SELECT
+    (
+        SELECT COUNT(*)
+        FROM public.buildings
+        WHERE building_plate_number =
+            'AUTOVAL-202612061640003887-01'
+    ) AS actual_building_count,
+    (
+        SELECT COUNT(*)
+        FROM public.physical_addresses
+        WHERE street_address =
+            'Validation Suite 202612061640003887 01'
+    ) AS actual_address_count;
+```
+
+Observed result: `actual_building_count = 1`, `actual_address_count = 1`.
+
+The database records therefore exist and match the expected positive-control values. This confirms that the earlier zero counts from the full verification query were not caused by missing API writes. The exact cause of the discrepancy is still **UNRESOLVED**; a mismatch in the Run ID replacement or query execution is a possibility, not yet proven.
+
+**Current assessment:** Positive-control data existence is verified PASS by the direct query. The full seven-case database verification remains **UNRESOLVED** until the original verification query is rerun with the exact Run ID `202612061640003887` substituted at every placeholder.
