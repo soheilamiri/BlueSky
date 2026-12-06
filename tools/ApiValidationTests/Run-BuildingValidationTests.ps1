@@ -232,6 +232,16 @@ Invoke-BuildingApiTest -Name "Country code is not two uppercase letters" -Reques
 Invoke-BuildingApiTest -Name "Whitespace-only city" -RequestBody $WhitespaceCityBody -ExpectedStatus 400 -ExpectedErrorKey "City"
 Invoke-BuildingApiTest -Name "Whitespace-only street address" -RequestBody $WhitespaceStreetBody -ExpectedStatus 400 -ExpectedErrorKey "StreetAddress"
 
+$SqlTemplatePath = Join-Path $PSScriptRoot "Verify-BuildingValidationTests.sql"
+$SqlReportPath = Join-Path $OutputDirectory "Verify-BuildingValidationTests-$RunId.sql"
+$SqlTemplate = Get-Content -LiteralPath $SqlTemplatePath -Raw
+$SqlForThisRun = $SqlTemplate.Replace("<RUN_ID>", $RunId)
+[System.IO.File]::WriteAllText(
+    $SqlReportPath,
+    $SqlForThisRun,
+    [System.Text.UTF8Encoding]::new($false)
+)
+
 $passedCount = @($Results | Where-Object { $_.Passed }).Count
 $failedCount = $Results.Count - $passedCount
 
@@ -251,16 +261,6 @@ Add-ReportLine "all six invalid requests have 0 buildings and 0 addresses."
 Add-ReportLine ""
 Add-ReportLine "HTTP test status and database integrity are separate checks."
 Add-ReportLine "A complete PASS requires both this report and the SQL verification to match expectations."
-
-$SqlTemplatePath = Join-Path $PSScriptRoot "Verify-BuildingValidationTests.sql"
-$SqlReportPath = Join-Path $OutputDirectory "Verify-BuildingValidationTests-$RunId.sql"
-$SqlTemplate = Get-Content -LiteralPath $SqlTemplatePath -Raw
-$SqlForThisRun = $SqlTemplate.Replace("<RUN_ID>", $RunId)
-[System.IO.File]::WriteAllText(
-    $SqlReportPath,
-    $SqlForThisRun,
-    [System.Text.UTF8Encoding]::new($false)
-)
 
 $Report | Out-File -FilePath $ReportPath -Encoding UTF8
 
