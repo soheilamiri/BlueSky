@@ -313,6 +313,8 @@ function New-BoundaryRequestBody {
                 $body.address.region = "$StreetPrefix $Suffix"
             }
         }
+        "Region" { $body.address.region = $Value }
+        "AddressLine2" { $body.address.addressLine2 = $Value }
         default { throw "Unsupported boundary field: $Field" }
     }
 
@@ -382,6 +384,30 @@ $BoundaryTests = @(
         Field = "StreetAddress"; Value = (New-BoundaryValue "Street $RunId " 256 'S')
         Suffix = "17"; ExpectedStatus = 400; ErrorKey = "StreetAddress"
         Description = @("Submits a street address containing 256 characters, one above the limit.", "Expects HTTP 400 with a StreetAddress validation error.", "Verifies overlength required address input is rejected before database writes.")
+    },
+    @{
+        TestId = "BLD-VAL-017"; Name = "Region at maximum length (120)"
+        Field = "Region"; Value = (New-BoundaryValue "Region$RunId" 120 'R')
+        Suffix = "18"; ExpectedStatus = 201; ErrorKey = $null
+        Description = @("Submits an optional region containing exactly 120 characters.", "Expects HTTP 201 and a persisted address with the full boundary value.", "Verifies the inclusive upper limit for Region.")
+    },
+    @{
+        TestId = "BLD-VAL-018"; Name = "Region exceeds maximum length (121)"
+        Field = "Region"; Value = (New-BoundaryValue "Region$RunId" 121 'R')
+        Suffix = "19"; ExpectedStatus = 400; ErrorKey = "Region"
+        Description = @("Submits an optional region containing 121 characters, one above the limit.", "Expects HTTP 400 with a Region validation error.", "Verifies an overlength optional address value is rejected.")
+    },
+    @{
+        TestId = "BLD-VAL-019"; Name = "Address line 2 at maximum length (255)"
+        Field = "AddressLine2"; Value = (New-BoundaryValue "AddressLine2 $RunId " 255 'A')
+        Suffix = "20"; ExpectedStatus = 201; ErrorKey = $null
+        Description = @("Submits an optional address line 2 containing exactly 255 characters.", "Expects HTTP 201 and a persisted address with the full boundary value.", "Verifies the inclusive upper limit for AddressLine2.")
+    },
+    @{
+        TestId = "BLD-VAL-020"; Name = "Address line 2 exceeds maximum length (256)"
+        Field = "AddressLine2"; Value = (New-BoundaryValue "AddressLine2 $RunId " 256 'A')
+        Suffix = "21"; ExpectedStatus = 400; ErrorKey = "AddressLine2"
+        Description = @("Submits an optional address line 2 containing 256 characters, one above the limit.", "Expects HTTP 400 with an AddressLine2 validation error.", "Verifies an overlength optional address value is rejected.")
     }
 )
 
@@ -414,8 +440,8 @@ Add-ReportLine "DATABASE VERIFICATION"
 Add-ReportLine "A run-specific SQL file is generated automatically; no manual Run ID replacement is required."
 Add-ReportLine "Generated SQL: $SqlReportPath"
 Add-ReportLine "Open that generated file in Jam SQL Studio and execute the entire query."
-Add-ReportLine "Expected database result: the positive control and five exact-maximum boundary cases each have 1 building and 1 address;"
-Add-ReportLine "all eleven invalid requests have 0 buildings and 0 addresses."
+Add-ReportLine "Expected database result: the positive control and seven exact-maximum boundary cases each have 1 building and 1 address;"
+Add-ReportLine "all thirteen invalid requests have 0 buildings and 0 addresses."
 Add-ReportLine ""
 Add-ReportLine "HTTP test status and database integrity are separate checks."
 Add-ReportLine "A complete PASS requires both this report and the SQL verification to match expectations."
