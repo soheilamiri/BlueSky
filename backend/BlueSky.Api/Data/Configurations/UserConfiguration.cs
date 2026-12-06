@@ -23,6 +23,10 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(320)
             .IsRequired();
 
+        // The case-insensitive unique index uq_users_email_lower on lower(email)
+        // is managed exclusively by SQL migrations, per the SQL-first schema strategy.
+        // Do not replace it with a conventional EF Core property index.
+
         builder.Property(user => user.EmailVerifiedAt)
             .HasColumnName("email_verified_at")
             .HasColumnType("timestamp with time zone");
