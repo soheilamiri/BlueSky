@@ -1124,3 +1124,28 @@ The generated run-specific SQL was executed in Jam SQL Studio. All 17 rows retur
 The historical failed timezone test in Section 10 records the pre-fix behavior and remains valid historical evidence. The post-fix timezone checks in this run passed; the historical entry is not a current suite failure.
 
 **Scope note:** This run verifies the DTO's declared string-length boundaries and the tested validation rules. It does not verify ISO 3166-1 country-code membership, authorization, malformed JSON behavior, or production deployment security. No changes were made to `CreateBuildingRequest.cs` for this test execution.
+
+
+## 26. Optional address-field boundary test catalogue
+
+**Implementation date:** 2026-12-06  
+**Status:** Added to the PowerShell runner and SQL verification template; execution is **NOT TESTED**.
+
+Four new cases extend boundary coverage to the two optional address properties that were not covered by the first boundary batch:
+
+| Test ID | Property | Input length | Expected HTTP | Expected database result |
+|---|---|---:|---:|---|
+| BLD-VAL-017 | Region | 120 | 201 | 1 building, 1 address; persisted region length 120 |
+| BLD-VAL-018 | Region | 121 | 400 | 0 buildings, 0 addresses |
+| BLD-VAL-019 | AddressLine2 | 255 | 201 | 1 building, 1 address; persisted address_line2 length 255 |
+| BLD-VAL-020 | AddressLine2 | 256 | 400 | 0 buildings, 0 addresses |
+
+The PowerShell request builder now supports both properties. The SQL verification template checks the corresponding persisted character lengths for accepted values and verifies no rows for rejected values. Existing test IDs BLD-CRE-001 and BLD-VAL-001 through BLD-VAL-016 remain unchanged.
+
+**Expected suite size:** 21 HTTP tests and 21 database verification rows: eight positive requests (one positive control and seven exact-maximum cases) and thirteen rejected requests.
+
+**Files changed:**
+- `tools/ApiValidationTests/Run-BuildingValidationTests.ps1`
+- `tools/ApiValidationTests/Verify-BuildingValidationTests.sql`
+
+**Next execution:** Pull the changes, run the PowerShell suite, then execute the generated run-specific SQL in Jam SQL Studio. A complete pass requires all 21 HTTP tests and all 21 database rows to pass. No PASS status is claimed for these four new tests until the user supplies execution evidence. `CreateBuildingRequest.cs` was not changed.
