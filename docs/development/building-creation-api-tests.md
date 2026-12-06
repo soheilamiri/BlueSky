@@ -908,3 +908,34 @@ Observed result: `actual_building_count = 1`, `actual_address_count = 1`.
 The database records therefore exist and match the expected positive-control values. This confirms that the earlier zero counts from the full verification query were not caused by missing API writes. The exact cause of the discrepancy is still **UNRESOLVED**; a mismatch in the Run ID replacement or query execution is a possibility, not yet proven.
 
 **Current assessment:** Positive-control data existence is verified PASS by the direct query. The full seven-case database verification remains **UNRESOLVED** until the original verification query is rerun with the exact Run ID `202612061640003887` substituted at every placeholder.
+
+
+## 20. Automated validation suite — final database verification
+
+**Run ID:** `202612061640003887`  
+**Verification date:** 2026-12-06  
+**Tool:** Jam SQL Studio  
+**Query:** `tools/ApiValidationTests/Verify-BuildingValidationTests.sql`
+
+After correcting the Run ID substitution by removing the angle brackets around the value, the complete read-only SQL verification query was executed again.
+
+| Scenario | Expected buildings | Actual buildings | Expected addresses | Actual addresses | Result |
+|---|---:|---:|---:|---:|---|
+| Valid request / positive control | 1 | 1 | 1 | 1 | PASS |
+| Invalid IANA timezone | 0 | 0 | 0 | 0 | PASS |
+| Missing building name | 0 | 0 | 0 | 0 | PASS |
+| Whitespace-only building name | 0 | 0 | 0 | 0 | PASS |
+| Invalid country-code format | 0 | 0 | 0 | 0 | PASS |
+| Whitespace-only city | 0 | 0 | 0 | 0 | PASS |
+| Whitespace-only street address | 0 | 0 | 0 | 0 | PASS |
+
+**Database summary:** 7 passed, 0 failed.
+
+**Root cause of the earlier apparent failure:** The Run ID had been substituted as `<202612061640003887>`, leaving angle brackets in the SQL string values. The actual stored values do not contain angle brackets. The correct substitution is `202612061640003887` without angle brackets.
+
+**Final automated suite outcome for this run:**
+- HTTP API tests: 7/7 PASS.
+- PostgreSQL database verification: 7/7 PASS.
+- Overall: **PASS**.
+
+The earlier FAIL and UNRESOLVED entries in Sections 18 and 19 are retained as chronological diagnostic history; this Section 20 records their resolution and the final verified outcome. No HTTP test rerun was needed.
