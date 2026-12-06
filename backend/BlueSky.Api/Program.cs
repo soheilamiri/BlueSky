@@ -1,5 +1,6 @@
 using BlueSky.Api.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -54,6 +55,38 @@ if (app.Environment.IsDevelopment())
                 Entity = entity.ClrType.Name,
                 Table = entity.GetTableName(),
                 Schema = entity.GetSchema()
+            })
+            .OrderBy(entity => entity.Table)
+            .ToList();
+
+        return Results.Ok(entities);
+    });
+
+    app.MapGet("/diagnostics/ef-model/columns", (BlueSkyDbContext dbContext) =>
+    {
+        var entities = dbContext.Model.GetEntityTypes()
+            .Where(entity => entity.GetTableName() != null)
+            .Select(entity =>
+            {
+                var tableName = entity.GetTableName()!;
+                var schema = entity.GetSchema();
+                var storeObject = StoreObjectIdentifier.Table(tableName, schema);
+
+                return new
+                {
+                    Entity = entity.ClrType.Name,
+                    Table = tableName,
+                    Schema = schema,
+                    Columns = entity.GetProperties()
+                        .Select(property => new
+                        {
+                            Property = property.Name,
+                            Column = property.GetColumnName(storeObject),
+                            StoreType = property.GetColumnType()
+                        })
+                        .OrderBy(column => column.Column)
+                        .ToList()
+                };
             })
             .OrderBy(entity => entity.Table)
             .ToList();
