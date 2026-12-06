@@ -814,3 +814,32 @@ The SQL query is read-only. It expects one building and one physical-address row
 The first user execution of `Run-BuildingValidationTests.ps1` failed while reading an HTTP error response: PowerShell had already disposed the underlying response content. This was a test-runner defect, not evidence of an API failure. The runner now uses `.NET HttpClient`, reads the response body before disposing the response, and handles HTTP 400 responses without treating them as transport exceptions.
 
 **Status:** Fix committed; rerun NOT TESTED. The previous run produced no valid test-suite result.
+
+## 17. Automated validation suite — HTTP execution 2026-12-06
+
+**Run ID:** `202612061640003887`  
+**Report:** `BuildingValidation-202612061640003887.txt`  
+**Endpoint:** `POST http://localhost:8080/api/v1/buildings`
+
+| Scenario | Expected | Actual | HTTP result |
+|---|---:|---:|---|
+| Valid request with `Europe/Helsinki` | 201 | 201 | PASS |
+| Invalid IANA timezone | 400 | 400 | PASS |
+| Missing building name | 400 | 400 | PASS |
+| Whitespace-only building name | 400 | 400 | PASS |
+| Three-letter country code | 400 | 400 | PASS |
+| Whitespace-only city | 400 | 400 | PASS |
+| Whitespace-only street address | 400 | 400 | PASS |
+
+**HTTP summary:** 7 passed, 0 failed.
+
+Positive-control response:
+- Building ID: `ce550e4e-0029-49b4-89c0-1432296d3e86`
+- Physical address ID: `5cb45e5f-3d18-4215-b3d2-4d9c443c10cc`
+- Plate: `AUTOVAL-202612061640003887-01`
+- Timezone: `Europe/Helsinki`
+- Status: `active`
+
+The six invalid requests returned HTTP 400 with the expected validation error keys. No database conclusion is recorded yet: the separate SQL verification for this run is **UNRESOLVED / NOT YET EXECUTED**.
+
+Next action: replace `<RUN_ID>` in `tools/ApiValidationTests/Verify-BuildingValidationTests.sql` with `202612061640003887`, execute it in Jam SQL Studio, and record the seven database results. The expected result is one building and one address for the positive control, and zero rows for each invalid request.
