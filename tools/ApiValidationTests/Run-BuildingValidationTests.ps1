@@ -44,14 +44,14 @@ function Invoke-BuildingApiTest {
     try {
         # Read the response content before disposing the response. HttpClient
         # does not throw for HTTP 4xx/5xx, so validation responses remain readable.
-        $client = New-Object System.Net.Http.HttpClient
+        $client = [System.Net.Http.HttpClient]::new()
         $client.Timeout = [TimeSpan]::FromSeconds(30)
 
-        $request = New-Object System.Net.Http.HttpRequestMessage(
+        $request = [System.Net.Http.HttpRequestMessage]::new(
             [System.Net.Http.HttpMethod]::Post,
             "$BaseUrl/api/v1/buildings"
         )
-        $request.Content = New-Object System.Net.Http.StringContent(
+        $request.Content = [System.Net.Http.StringContent]::new(
             $json,
             [System.Text.Encoding]::UTF8,
             "application/json"
