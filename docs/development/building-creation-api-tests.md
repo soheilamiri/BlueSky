@@ -281,19 +281,19 @@ Expected: two building rows with different plate numbers and the same `physical_
 
 ## 8. Overall outcome
 
-**HTTP API tests:** 4/4 PASS  
+**Initial HTTP API scenarios:** 4/4 PASS  
+**Validation scenarios:** 2/2 PASS  
 **EF Core integration scenarios:** PASS
 
-The development building-creation flow has been verified through both the HTTP API and the application/database integration test.
+The development building-creation flow has been verified through both the HTTP API and the application/database integration test. The two validation tests confirmed that missing and whitespace-only building names are rejected before database writes.
 
 ## 9. Remaining work (not covered by these tests)
 
 - Authentication and Platform Administrator authorization.
 - Staging and Production deployment configuration.
 - Automated API test project and CI execution.
-- Additional validation tests, including malformed JSON, whitespace-only values and invalid timezone identifiers.
+- Additional validation tests, including malformed JSON, maximum-length boundaries, invalid country-code formats, whitespace-only required address fields and invalid timezone identifiers.
 - Controlled cleanup or reset strategy for local development test data.
-
 
 ## 10. Validation test log
 
@@ -363,3 +363,69 @@ SELECT
 
 **Result:** PASS
 
+### Test 6 — Reject a whitespace-only building name
+
+**Test date:** 2026-12-06  
+**Objective:** Verify that request validation rejects a `name` containing only spaces before the building creation service writes any data.
+
+**PowerShell command**
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/v1/buildings" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "name": "     ",
+    "buildingPlateNumber": "VALIDATION-002",
+    "timezone": "Europe/Helsinki",
+    "address": {
+      "countryCode": "FI",
+      "postalCode": "00100",
+      "city": "Helsinki",
+      "streetAddress": "Validation Test Whitespace Name 002"
+    }
+  }'
+```
+
+**Expected:** `HTTP 400 Bad Request`; the validation response identifies `Name` as required.
+
+**Observed:** `HTTP 400 Bad Request`
+
+Observed response:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "errors": {
+    "Name": [
+      "The Name field is required."
+    ]
+  }
+}
+```
+
+**Database verification query (Jam SQL Studio)**
+
+```sql
+SELECT
+    (SELECT COUNT(*)
+     FROM public.buildings
+     WHERE building_plate_number = 'VALIDATION-002')
+        AS building_count,
+
+    (SELECT COUNT(*)
+     FROM public.physical_addresses
+     WHERE street_address = 'Validation Test Whitespace Name 002')
+        AS address_count;
+```
+
+**Observed database result:**
+
+| building_count | address_count |
+|---:|---:|
+| 0 | 0 |
+
+**Assessment:** The API rejected the whitespace-only name, and the database verification confirmed that neither a building nor a physical-address row was inserted.
+
+**Result:** PASS
