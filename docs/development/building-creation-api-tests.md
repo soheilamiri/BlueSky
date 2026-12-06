@@ -284,7 +284,7 @@ Expected: two building rows with different plate numbers and the same `physical_
 ## 8. Overall outcome
 
 **Initial HTTP API scenarios:** 4/4 PASS  
-**Validation scenarios:** 5 PASS, 1 historical FAIL (invalid timezone accepted before the fix)  
+**Validation scenarios:** 6 PASS, 1 historical FAIL (invalid timezone accepted before the fix)  
 **EF Core integration scenarios:** PASS
 
 The development building-creation flow has been verified through both the HTTP API and the application/database integration test. The two validation tests confirmed that missing and whitespace-only building names are rejected before database writes.
@@ -294,7 +294,7 @@ The development building-creation flow has been verified through both the HTTP A
 - Authentication and Platform Administrator authorization.
 - Staging and Production deployment configuration.
 - Automated API test project and CI execution.
-- Additional validation tests, including malformed JSON, maximum-length boundaries, unsupported country-code membership, and whitespace-only required address fields. The two-letter uppercase country-code format is verified by Test 10. IANA timezone validation is implemented and verified by Tests 8 and 9.
+- Additional validation tests, including malformed JSON, maximum-length boundaries, unsupported country-code membership, and whitespace-only required address fields. The two-letter uppercase country-code format is verified by Test 10; whitespace-only city rejection is verified by Test 11. IANA timezone validation is implemented and verified by Tests 8 and 9.
 - Controlled cleanup or reset strategy for local development test data.
 
 ## 10. Validation test log
@@ -703,3 +703,74 @@ SELECT
 **Result:** PASS
 
 **Scope note:** This test verifies the two-uppercase-letter format only. It does not establish that every accepted two-letter code is an officially assigned ISO 3166-1 alpha-2 country code; membership validation remains untested.
+
+
+## 14. Required address-field validation
+
+### Test 11 — Reject a whitespace-only city and prevent database writes
+
+**Test date:** 2026-12-06  
+**Objective:** Verify that the required `City` field rejects a whitespace-only value and that request validation prevents both building and physical-address insertion.
+
+**PowerShell command**
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/v1/buildings" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "name": "Invalid City Test",
+    "buildingPlateNumber": "VALIDATION-007",
+    "timezone": "Europe/Helsinki",
+    "address": {
+      "countryCode": "FI",
+      "postalCode": "00100",
+      "city": "   ",
+      "streetAddress": "Validation Test Empty City 007"
+    }
+  }'
+```
+
+**Expected:** `HTTP 400 Bad Request`; the validation response identifies `City` as required.
+
+**Observed:** `HTTP 400 Bad Request`
+
+Observed response:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "errors": {
+    "City": [
+      "The City field is required."
+    ]
+  }
+}
+```
+
+**Database verification query (Jam SQL Studio)**
+
+```sql
+SELECT
+    (
+        SELECT COUNT(*)
+        FROM public.buildings
+        WHERE building_plate_number = 'VALIDATION-007'
+    ) AS building_count,
+    (
+        SELECT COUNT(*)
+        FROM public.physical_addresses
+        WHERE street_address = 'Validation Test Empty City 007'
+    ) AS address_count;
+```
+
+**Observed database result:**
+
+| building_count | address_count |
+|---:|---:|
+| 0 | 0 |
+
+**Assessment:** The API rejected the whitespace-only city, and the database check confirmed that neither a building nor a physical-address row was inserted.
+
+**Result:** PASS
