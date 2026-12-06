@@ -293,3 +293,73 @@ The development building-creation flow has been verified through both the HTTP A
 - Automated API test project and CI execution.
 - Additional validation tests, including malformed JSON, whitespace-only values and invalid timezone identifiers.
 - Controlled cleanup or reset strategy for local development test data.
+
+
+## 10. Validation test log
+
+### Test 5 — Reject a request with a missing building name
+
+**Test date:** 2026-12-06  
+**Objective:** Verify that request validation rejects a missing required `name` before the building creation service writes any data.
+
+**PowerShell command**
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/v1/buildings" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "buildingPlateNumber": "VALIDATION-001",
+    "timezone": "Europe/Helsinki",
+    "address": {
+      "countryCode": "FI",
+      "postalCode": "00100",
+      "city": "Helsinki",
+      "streetAddress": "Validation Test Missing Name 001"
+    }
+  }'
+```
+
+**Expected:** `HTTP 400 Bad Request`; the validation response identifies `Name` as required.
+
+**Observed:** `HTTP 400 Bad Request`
+
+Observed response:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "errors": {
+    "Name": [
+      "The Name field is required."
+    ]
+  }
+}
+```
+
+**Database verification query (Jam SQL Studio)**
+
+```sql
+SELECT
+    (SELECT COUNT(*)
+     FROM public.buildings
+     WHERE building_plate_number = 'VALIDATION-001')
+        AS building_count,
+
+    (SELECT COUNT(*)
+     FROM public.physical_addresses
+     WHERE street_address = 'Validation Test Missing Name 001')
+        AS address_count;
+```
+
+**Observed database result:**
+
+| building_count | address_count |
+|---:|---:|
+| 0 | 0 |
+
+**Assessment:** The API returned the expected validation response, and the database check found no building or physical-address row for this invalid request.
+
+**Result:** PASS
+
