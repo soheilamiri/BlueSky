@@ -25,7 +25,9 @@ function Add-ReportLine {
 
 function Invoke-BuildingApiTest {
     param(
-        [string]$Name,
+        [Parameter(Mandatory)][string]$TestId,
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string[]]$Description,
         [hashtable]$RequestBody,
         [int]$ExpectedStatus,
         [string]$ExpectedErrorKey,
@@ -100,7 +102,9 @@ function Invoke-BuildingApiTest {
     }
 
     $result = [pscustomobject]@{
+        TestId = $TestId
         Name = $Name
+        Description = $Description
         ExpectedStatus = $ExpectedStatus
         ActualStatus = $actualStatus
         Passed = $passed
@@ -110,7 +114,11 @@ function Invoke-BuildingApiTest {
     }
 
     Add-ReportLine "============================================================"
+    Add-ReportLine "TEST ID: $TestId"
     Add-ReportLine "TEST: $Name"
+    foreach ($descriptionLine in $Description) {
+        Add-ReportLine "DESCRIPTION: $descriptionLine"
+    }
     Add-ReportLine "Expected HTTP status: $ExpectedStatus"
     Add-ReportLine "Actual HTTP status:   $actualStatus"
     Add-ReportLine "Result:               $(if ($passed) { 'PASS' } else { 'FAIL' })"
@@ -224,13 +232,41 @@ Add-ReportLine "Positive control creates one building and one physical address."
 Add-ReportLine "Negative tests are expected to return HTTP 400 and create no rows."
 Add-ReportLine ""
 
-Invoke-BuildingApiTest -Name "Valid request with Europe/Helsinki" -RequestBody $ValidBody -ExpectedStatus 201 -ExpectedTimezone "Europe/Helsinki"
-Invoke-BuildingApiTest -Name "Invalid IANA timezone" -RequestBody $InvalidTimezoneBody -ExpectedStatus 400 -ExpectedErrorKey "Timezone"
-Invoke-BuildingApiTest -Name "Missing building name" -RequestBody $MissingNameBody -ExpectedStatus 400 -ExpectedErrorKey "Name"
-Invoke-BuildingApiTest -Name "Whitespace-only building name" -RequestBody $WhitespaceNameBody -ExpectedStatus 400 -ExpectedErrorKey "Name"
-Invoke-BuildingApiTest -Name "Country code is not two uppercase letters" -RequestBody $InvalidCountryBody -ExpectedStatus 400 -ExpectedErrorKey "CountryCode"
-Invoke-BuildingApiTest -Name "Whitespace-only city" -RequestBody $WhitespaceCityBody -ExpectedStatus 400 -ExpectedErrorKey "City"
-Invoke-BuildingApiTest -Name "Whitespace-only street address" -RequestBody $WhitespaceStreetBody -ExpectedStatus 400 -ExpectedErrorKey "StreetAddress"
+Invoke-BuildingApiTest -TestId "BLD-CRE-001" -Name "Valid request with Europe/Helsinki" -Description @(
+    "Submits a complete building-creation request with a valid IANA timezone."
+    "Expects HTTP 201 and the response to preserve Europe/Helsinki."
+    "Acts as the positive control for the database-write verification."
+) -RequestBody $ValidBody -ExpectedStatus 201 -ExpectedTimezone "Europe/Helsinki"
+Invoke-BuildingApiTest -TestId "BLD-VAL-001" -Name "Invalid IANA timezone" -Description @(
+    "Submits a syntactically plausible but nonexistent IANA timezone identifier."
+    "Expects HTTP 400 with a Timezone validation error."
+    "Verifies invalid timezone input is rejected before persistence."
+) -RequestBody $InvalidTimezoneBody -ExpectedStatus 400 -ExpectedErrorKey "Timezone"
+Invoke-BuildingApiTest -TestId "BLD-VAL-002" -Name "Missing building name" -Description @(
+    "Omits the required Name property from an otherwise valid request."
+    "Expects HTTP 400 with a Name validation error."
+    "Verifies missing required input is rejected before persistence."
+) -RequestBody $MissingNameBody -ExpectedStatus 400 -ExpectedErrorKey "Name"
+Invoke-BuildingApiTest -TestId "BLD-VAL-003" -Name "Whitespace-only building name" -Description @(
+    "Supplies spaces only for the required Name property."
+    "Expects HTTP 400 with a Name validation error."
+    "Verifies whitespace-only required input is not accepted."
+) -RequestBody $WhitespaceNameBody -ExpectedStatus 400 -ExpectedErrorKey "Name"
+Invoke-BuildingApiTest -TestId "BLD-VAL-004" -Name "Country code is not two uppercase letters" -Description @(
+    "Supplies a three-letter country code instead of the required two-letter format."
+    "Expects HTTP 400 with a CountryCode validation error."
+    "Verifies the DTO's country-code format rule."
+) -RequestBody $InvalidCountryBody -ExpectedStatus 400 -ExpectedErrorKey "CountryCode"
+Invoke-BuildingApiTest -TestId "BLD-VAL-005" -Name "Whitespace-only city" -Description @(
+    "Supplies spaces only for the required City property."
+    "Expects HTTP 400 with a City validation error."
+    "Verifies invalid required address input is rejected before persistence."
+) -RequestBody $WhitespaceCityBody -ExpectedStatus 400 -ExpectedErrorKey "City"
+Invoke-BuildingApiTest -TestId "BLD-VAL-006" -Name "Whitespace-only street address" -Description @(
+    "Supplies spaces only for the required StreetAddress property."
+    "Expects HTTP 400 with a StreetAddress validation error."
+    "Verifies invalid required address input is rejected before persistence."
+) -RequestBody $WhitespaceStreetBody -ExpectedStatus 400 -ExpectedErrorKey "StreetAddress"
 
 $SqlTemplatePath = Join-Path $PSScriptRoot "Verify-BuildingValidationTests.sql"
 $SqlReportPath = Join-Path $OutputDirectory "Verify-BuildingValidationTests-$RunId.sql"
