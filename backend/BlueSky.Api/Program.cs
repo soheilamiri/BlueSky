@@ -1,4 +1,7 @@
+using System.ComponentModel.DataAnnotations;
+using BlueSky.Api.Contracts.Buildings;
 using BlueSky.Api.Data;
+using BlueSky.Api.Services.Buildings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Npgsql;
@@ -16,6 +19,9 @@ var connectionString = new NpgsqlConnectionStringBuilder
 
 builder.Services.AddDbContext<BlueSkyDbContext>(options =>
     options.UseNpgsql(connectionString));
+
+builder.Services.AddScoped<PhysicalAddressResolver>();
+builder.Services.AddScoped<BuildingCreationService>();
 
 builder.Services.AddOpenApi();
 
@@ -118,6 +124,29 @@ if (app.Environment.IsDevelopment())
 
         return Results.Ok(relationships);
     });
+
+    // Development-only provisioning endpoint. It is not mapped in other environments.
+    app.MapPost("/api/v1/buildings", async (
+        CreateBuildingRequest request,
+        BuildingCreationService buildingService,
+        CancellationToken cancellationToken) =>
+    {
+        var validationErrors = ValidateCreateBuildingRequest(request);
+
+        if (validationErrors.Count > 0)
+        {
+            return Results.ValidationProblem(validationErrors);
+        }
+
+        var building = await buildingService.CreateAsync(request, cancellationToken);
+
+        return building is null
+            ? Results.Conflict(new
+            {
+                error = "A building with this plate number already exists at this physical address."
+            })
+            : Results.Created($"/api/v1/buildings/{building.Id}", building);
+    });
 }
 
 app.MapGet("/health/live", () => Results.Ok(new
@@ -126,6 +155,46 @@ app.MapGet("/health/live", () => Results.Ok(new
 }));
 
 app.Run();
+
+static Dictionary<string, string[]> ValidateCreateBuildingRequest(
+    CreateBuildingRequest request)
+{
+    var validationResults = new List<ValidationResult>();
+
+    Validator.TryValidateObject(
+        request,
+        new ValidationContext(request),
+        validationResults,
+        validateAllProperties: true);
+
+    if (request.Address is null)
+    {
+        validationResults.Add(new ValidationResult(
+            "Address is required.",
+            [nameof(CreateBuildingRequest.Address)]));
+    }
+    else
+    {
+        Validator.TryValidateObject(
+            request.Address,
+            new ValidationContext(request.Address),
+            validationResults,
+            validateAllProperties: true);
+    }
+
+    return validationResults
+        .SelectMany(result =>
+            (result.MemberNames.Any() ? result.MemberNames : ["request"])
+                .Select(member => new
+                {
+                    Member = member,
+                    Error = result.ErrorMessage ?? "The supplied value is invalid."
+                }))
+        .GroupBy(item => item.Member)
+        .ToDictionary(
+            group => group.Key,
+            group => group.Select(item => item.Error).Distinct().ToArray());
+}
 
 static string GetRequiredEnvironmentVariable(string name)
 {
