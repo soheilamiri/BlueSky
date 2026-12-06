@@ -17,6 +17,7 @@ Current migrations:
 
 - `001_identity_and_building_foundation.sql`
 - `002_building_name_validation.sql`
+- `003_physical_address_uniqueness.sql`
 
 Migrations are applied in ascending numerical order.
 
