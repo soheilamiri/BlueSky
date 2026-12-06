@@ -981,3 +981,40 @@ The PowerShell test catalogue now assigns a permanent ID and a three-line descri
 5. Record every execution in this document with actual results. Do not mark tests PASS until the user has executed them and supplied the output.
 
 **Implementation status:** IDs and descriptions added to the seven existing automated API cases and matching database verification rows. Runtime execution of this change is **NOT TESTED**; the next run must confirm that the report prints each ID and description and that the generated SQL displays the matching IDs.
+
+
+## 23. Automated validation suite — permanent ID execution
+
+**Test date:** 2026-12-06  
+**Run ID:** `202612061721444813`  
+**PowerShell report:** `tools/ApiValidationTests/results/BuildingValidation-202612061721444813.txt`  
+**Generated SQL:** `tools/ApiValidationTests/results/Verify-BuildingValidationTests-202612061721444813.sql`  
+**API:** `POST http://localhost:8080/api/v1/buildings`
+
+### HTTP execution
+
+The user executed the updated PowerShell runner after pulling the permanent test-ID changes.
+
+**Observed console summary:** 7 passed, 0 failed.
+
+### PostgreSQL verification
+
+The generated run-specific SQL file was executed in Jam SQL Studio. All seven result rows included their permanent test IDs.
+
+| Test ID | Scenario | Expected buildings | Actual buildings | Expected addresses | Actual addresses | Result |
+|---|---|---:|---:|---:|---:|---|
+| BLD-CRE-001 | Valid request / positive control | 1 | 1 | 1 | 1 | PASS |
+| BLD-VAL-001 | Invalid IANA timezone | 0 | 0 | 0 | 0 | PASS |
+| BLD-VAL-002 | Missing building name | 0 | 0 | 0 | 0 | PASS |
+| BLD-VAL-003 | Whitespace-only building name | 0 | 0 | 0 | 0 | PASS |
+| BLD-VAL-004 | Invalid country-code format | 0 | 0 | 0 | 0 | PASS |
+| BLD-VAL-005 | Whitespace-only city | 0 | 0 | 0 | 0 | PASS |
+| BLD-VAL-006 | Whitespace-only street address | 0 | 0 | 0 | 0 | PASS |
+
+**HTTP summary:** 7 PASS, 0 FAIL.  
+**Database summary:** 7 PASS, 0 FAIL.  
+**Overall result:** **PASS** for all seven current automated scenarios.
+
+**Evidence limitation:** The supplied console output confirms the HTTP summary and generated report path. The SQL output confirms the permanent IDs and database results. The contents of the text report were not included in the supplied evidence, so the report's per-test description rendering is not independently verified here.
+
+**Next step:** Extend the test catalogue with maximum-length boundary cases. Keep the existing IDs unchanged; assign new permanent IDs and add matching database assertions where applicable. Do not change `CreateBuildingRequest.cs` as part of this test-only step.
