@@ -93,6 +93,31 @@ if (app.Environment.IsDevelopment())
 
         return Results.Ok(entities);
     });
+
+    app.MapGet("/diagnostics/ef-model/relationships", (BlueSkyDbContext dbContext) =>
+    {
+        var relationships = dbContext.Model.GetEntityTypes()
+            .SelectMany(entity => entity.GetForeignKeys())
+            .Select(foreignKey => new
+            {
+                DependentEntity = foreignKey.DeclaringEntityType.ClrType.Name,
+                PrincipalEntity = foreignKey.PrincipalEntityType.ClrType.Name,
+                ForeignKeyProperties = foreignKey.Properties
+                    .Select(property => property.Name)
+                    .ToArray(),
+                PrincipalKeyProperties = foreignKey.PrincipalKey.Properties
+                    .Select(property => property.Name)
+                    .ToArray(),
+                IsRequired = foreignKey.IsRequired,
+                DeleteBehavior = foreignKey.DeleteBehavior.ToString(),
+                ConstraintName = foreignKey.GetConstraintName()
+            })
+            .OrderBy(relationship => relationship.DependentEntity)
+            .ThenBy(relationship => relationship.PrincipalEntity)
+            .ToList();
+
+        return Results.Ok(relationships);
+    });
 }
 
 app.MapGet("/health/live", () => Results.Ok(new
