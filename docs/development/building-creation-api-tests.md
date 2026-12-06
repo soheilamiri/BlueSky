@@ -843,3 +843,36 @@ Positive-control response:
 The six invalid requests returned HTTP 400 with the expected validation error keys. No database conclusion is recorded yet: the separate SQL verification for this run is **UNRESOLVED / NOT YET EXECUTED**.
 
 Next action: replace `<RUN_ID>` in `tools/ApiValidationTests/Verify-BuildingValidationTests.sql` with `202612061640003887`, execute it in Jam SQL Studio, and record the seven database results. The expected result is one building and one address for the positive control, and zero rows for each invalid request.
+
+
+## 18. Automated validation suite — database verification
+
+**Run ID:** `202612061640003887`  
+**Verification date:** 2026-12-06  
+**Tool:** Jam SQL Studio  
+**Query:** `tools/ApiValidationTests/Verify-BuildingValidationTests.sql`
+
+Observed database results:
+
+| Scenario | Expected buildings | Actual buildings | Expected addresses | Actual addresses | Result |
+|---|---:|---:|---:|---:|---|
+| Valid request / positive control | 1 | 0 | 1 | 0 | FAIL |
+| Invalid IANA timezone | 0 | 0 | 0 | 0 | PASS |
+| Missing building name | 0 | 0 | 0 | 0 | PASS |
+| Whitespace-only building name | 0 | 0 | 0 | 0 | PASS |
+| Invalid country-code format | 0 | 0 | 0 | 0 | PASS |
+| Whitespace-only city | 0 | 0 | 0 | 0 | PASS |
+| Whitespace-only street address | 0 | 0 | 0 | 0 | PASS |
+
+**Database summary:** 6 PASS, 1 FAIL.
+
+The positive-control HTTP request returned HTTP 201 and reported:
+- Building ID: `ce550e4e-0029-49b4-89c0-1432296d3e86`
+- Physical address ID: `5cb45e5f-3d18-4215-b3d2-4d9c443c10cc`
+- Plate: `AUTOVAL-202612061640003887-01`
+
+However, the SQL verification query found zero matching building and address rows. The cause is **UNRESOLVED**. Possible causes to investigate include Jam SQL Studio being connected to a different database/server than the API, or the positive-control data not being present in the database queried.
+
+**Do not mark the automated suite fully PASS.** HTTP results are 7/7 PASS, but database verification is 6/7 PASS and 1 FAIL. The overall run remains **FAIL / INVESTIGATION REQUIRED** until the positive-control discrepancy is explained.
+
+**Next diagnostic action:** In Jam SQL Studio, inspect `current_database()`, `current_user`, server address/port, and query for plate `AUTOVAL-202612061640003887-01`. Do not rerun the suite or delete test records until the discrepancy is resolved.
