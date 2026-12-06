@@ -44,6 +44,7 @@ public sealed class BuildingEntranceConfiguration
         builder.HasOne(entrance => entrance.Building)
             .WithMany()
             .HasForeignKey(entrance => entrance.BuildingId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_building_entrances_building");
     }
 }
