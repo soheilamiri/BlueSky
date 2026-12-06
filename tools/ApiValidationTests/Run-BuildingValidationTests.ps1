@@ -207,6 +207,7 @@ $WhitespaceStreetBody = @{
         countryCode = "FI"
         postalCode = "00100"
         city = "Helsinki"
+        region = "$StreetPrefix 07"
         streetAddress = "   "
     }
 }
