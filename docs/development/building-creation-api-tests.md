@@ -956,3 +956,28 @@ After executing the seven HTTP tests, the script now:
 **New workflow:** Run the PowerShell script, open the generated run-specific SQL file in Jam SQL Studio, and execute it. No manual placeholder editing is required.
 
 **Implementation status:** Committed; runtime verification of this runner change is **NOT TESTED**. The next suite execution must confirm that the generated SQL file exists, contains the current Run ID without angle brackets, and returns the expected seven database results.
+
+
+## 22. Permanent API test IDs and description standard
+
+The PowerShell test catalogue now assigns a permanent ID and a three-line description to every automated API test. The runner includes both in the execution report, and the database verification query displays the matching ID.
+
+| Test ID | Scenario |
+|---|---|
+| BLD-CRE-001 | Valid building creation / positive control |
+| BLD-VAL-001 | Invalid IANA timezone |
+| BLD-VAL-002 | Missing building name |
+| BLD-VAL-003 | Whitespace-only building name |
+| BLD-VAL-004 | Country-code format violation |
+| BLD-VAL-005 | Whitespace-only city |
+| BLD-VAL-006 | Whitespace-only street address |
+
+**Mandatory rule for future tests:**
+
+1. Every API test must be implemented in `tools/ApiValidationTests/Run-BuildingValidationTests.ps1`.
+2. Every test must have a unique, permanent ID and a brief description of 3–4 lines covering the scenario, expected behavior, and purpose.
+3. IDs must never be reused or renumbered. Existing IDs remain stable when tests are extended or reorganized.
+4. Add corresponding database assertions to `Verify-BuildingValidationTests.sql` whenever the test must verify persistence or absence of writes.
+5. Record every execution in this document with actual results. Do not mark tests PASS until the user has executed them and supplied the output.
+
+**Implementation status:** IDs and descriptions added to the seven existing automated API cases and matching database verification rows. Runtime execution of this change is **NOT TESTED**; the next run must confirm that the report prints each ID and description and that the generated SQL displays the matching IDs.
