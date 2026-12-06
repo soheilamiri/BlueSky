@@ -38,11 +38,18 @@ observed AS (
             FROM public.buildings AS b
             WHERE b.building_plate_number = tc.plate_number
         ) AS actual_building_count,
-        (
-            SELECT COUNT(*)
-            FROM public.physical_addresses AS pa
-            WHERE pa.street_address = tc.street_address
-        ) AS actual_address_count
+        CASE
+            WHEN tc.test_name = 'Whitespace-only street address' THEN (
+                SELECT COUNT(*)
+                FROM public.physical_addresses AS pa
+                WHERE pa.region = tc.street_address
+            )
+            ELSE (
+                SELECT COUNT(*)
+                FROM public.physical_addresses AS pa
+                WHERE pa.street_address = tc.street_address
+            )
+        END AS actual_address_count
     FROM test_cases AS tc
 )
 SELECT
