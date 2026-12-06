@@ -38,6 +38,7 @@ public sealed class ApartmentConfiguration : IEntityTypeConfiguration<Apartment>
         builder.HasOne(apartment => apartment.Floor)
             .WithMany(floor => floor.Apartments)
             .HasForeignKey(apartment => apartment.FloorId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_apartments_floor");
     }
 }
