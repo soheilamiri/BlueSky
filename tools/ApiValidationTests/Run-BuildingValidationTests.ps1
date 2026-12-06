@@ -243,23 +243,41 @@ Add-ReportLine "Failed:      $failedCount"
 Add-ReportLine "Finished:    $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
 Add-ReportLine ""
 Add-ReportLine "DATABASE VERIFICATION"
-Add-ReportLine "Run Verify-BuildingValidationTests.sql in Jam SQL Studio."
-Add-ReportLine "Replace <RUN_ID> in that SQL file with this exact Run ID: $RunId"
+Add-ReportLine "A run-specific SQL file is generated automatically; no manual Run ID replacement is required."
+Add-ReportLine "Generated SQL: $SqlReportPath"
+Add-ReportLine "Open that generated file in Jam SQL Studio and execute the entire query."
 Add-ReportLine "Expected database result: positive control has 1 building and 1 address;"
 Add-ReportLine "all six invalid requests have 0 buildings and 0 addresses."
 Add-ReportLine ""
 Add-ReportLine "HTTP test status and database integrity are separate checks."
 Add-ReportLine "A complete PASS requires both this report and the SQL verification to match expectations."
 
+$SqlTemplatePath = Join-Path $PSScriptRoot "Verify-BuildingValidationTests.sql"
+$SqlReportPath = Join-Path $OutputDirectory "Verify-BuildingValidationTests-$RunId.sql"
+$SqlTemplate = Get-Content -LiteralPath $SqlTemplatePath -Raw
+$SqlForThisRun = $SqlTemplate.Replace("<RUN_ID>", $RunId)
+[System.IO.File]::WriteAllText(
+    $SqlReportPath,
+    $SqlForThisRun,
+    [System.Text.UTF8Encoding]::new($false)
+)
+
 $Report | Out-File -FilePath $ReportPath -Encoding UTF8
 
 Write-Host ""
-Write-Host "Validation suite finished." -ForegroundColor Cyan
-Write-Host "Run ID: $RunId"
-Write-Host "HTTP tests passed: $passedCount / $($Results.Count)"
-Write-Host "HTTP tests failed: $failedCount"
+Write-Host "==================================================" -ForegroundColor Cyan
+Write-Host "BLUESKY BUILDING VALIDATION TEST SUMMARY" -ForegroundColor Cyan
+Write-Host "==================================================" -ForegroundColor Cyan
+Write-Host "Run ID: $RunId" -ForegroundColor Yellow
+Write-Host "HTTP Results: $passedCount PASSED / $failedCount FAILED"
+Write-Host ""
+Write-Host "DATABASE VERIFICATION" -ForegroundColor Cyan
+Write-Host "Generated SQL file (Run ID already inserted):"
+Write-Host $SqlReportPath -ForegroundColor Yellow
+Write-Host "Open this generated file in Jam SQL Studio and execute the entire query."
+Write-Host ""
 Write-Host "Report: $ReportPath"
-Write-Host "Next: run tools/ApiValidationTests/Verify-BuildingValidationTests.sql in Jam SQL Studio."
+Write-Host "==================================================" -ForegroundColor Cyan
 Write-Host ""
 
 if ($failedCount -gt 0) {
