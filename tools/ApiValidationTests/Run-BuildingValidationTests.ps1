@@ -268,6 +268,128 @@ Invoke-BuildingApiTest -TestId "BLD-VAL-006" -Name "Whitespace-only street addre
     "Verifies invalid required address input is rejected before persistence."
 ) -RequestBody $WhitespaceStreetBody -ExpectedStatus 400 -ExpectedErrorKey "StreetAddress"
 
+
+function New-BoundaryValue {
+    param(
+        [Parameter(Mandatory)][string]$Prefix,
+        [Parameter(Mandatory)][int]$Length,
+        [Parameter(Mandatory)][char]$FillCharacter
+    )
+
+    if ($Prefix.Length -gt $Length) {
+        throw "Prefix length exceeds requested boundary length."
+    }
+
+    return $Prefix + ([string]$FillCharacter * ($Length - $Prefix.Length))
+}
+
+function New-BoundaryRequestBody {
+    param(
+        [Parameter(Mandatory)][string]$Field,
+        [Parameter(Mandatory)][string]$Value,
+        [Parameter(Mandatory)][string]$Suffix
+    )
+
+    $body = @{
+        name = "Boundary Test $RunId $Suffix"
+        buildingPlateNumber = "$Prefix-$Suffix"
+        timezone = "Europe/Helsinki"
+        address = @{
+            countryCode = "FI"
+            postalCode = "00100"
+            city = "Helsinki"
+            streetAddress = "$StreetPrefix $Suffix"
+        }
+    }
+
+    switch ($Field) {
+        "Name" { $body.name = $Value }
+        "BuildingPlateNumber" { $body.buildingPlateNumber = $Value }
+        "PostalCode" { $body.address.postalCode = $Value }
+        "City" { $body.address.city = $Value }
+        "StreetAddress" {
+            $body.address.streetAddress = $Value
+            if ($Value.Length -gt 255) {
+                $body.address.region = "$StreetPrefix $Suffix"
+            }
+        }
+        default { throw "Unsupported boundary field: $Field" }
+    }
+
+    return $body
+}
+
+# Exact maximum and maximum + 1 pairs. Timezone is excluded because a valid
+# IANA identifier of exactly 100 characters is not available as a clean
+# length-only test value; its identifier and length rules need separate tests.
+$BoundaryTests = @(
+    @{
+        TestId = "BLD-VAL-007"; Name = "Building name at maximum length (150)"
+        Field = "Name"; Value = (New-BoundaryValue "Name$RunId" 150 'N')
+        Suffix = "08"; ExpectedStatus = 201; ErrorKey = $null
+        Description = @("Submits a building name containing exactly 150 characters.", "Expects HTTP 201 and a persisted building with the full boundary value.", "Verifies the inclusive upper limit for the required Name property.")
+    },
+    @{
+        TestId = "BLD-VAL-008"; Name = "Building name exceeds maximum length (151)"
+        Field = "Name"; Value = (New-BoundaryValue "Name$RunId" 151 'N')
+        Suffix = "09"; ExpectedStatus = 400; ErrorKey = "Name"
+        Description = @("Submits a building name containing 151 characters, one above the limit.", "Expects HTTP 400 with a Name validation error.", "Verifies overlength required input is rejected before database writes.")
+    },
+    @{
+        TestId = "BLD-VAL-009"; Name = "Building plate number at maximum length (50)"
+        Field = "BuildingPlateNumber"; Value = (New-BoundaryValue "$Prefix-09-" 50 'P')
+        Suffix = "10"; ExpectedStatus = 201; ErrorKey = $null
+        Description = @("Submits a building plate number containing exactly 50 characters.", "Expects HTTP 201 and a persisted building with the full boundary value.", "Verifies the inclusive upper limit for BuildingPlateNumber.")
+    },
+    @{
+        TestId = "BLD-VAL-010"; Name = "Building plate number exceeds maximum length (51)"
+        Field = "BuildingPlateNumber"; Value = (New-BoundaryValue "$Prefix-10-" 51 'P')
+        Suffix = "11"; ExpectedStatus = 400; ErrorKey = "BuildingPlateNumber"
+        Description = @("Submits a building plate number containing 51 characters, one above the limit.", "Expects HTTP 400 with a BuildingPlateNumber validation error.", "Verifies overlength plate numbers are rejected before database writes.")
+    },
+    @{
+        TestId = "BLD-VAL-011"; Name = "Postal code at maximum length (20)"
+        Field = "PostalCode"; Value = (New-BoundaryValue "7$RunId" 20 '7')
+        Suffix = "12"; ExpectedStatus = 201; ErrorKey = $null
+        Description = @("Submits an optional postal code containing exactly 20 characters.", "Expects HTTP 201 and a persisted address with the full boundary value.", "Verifies the inclusive upper limit for PostalCode.")
+    },
+    @{
+        TestId = "BLD-VAL-012"; Name = "Postal code exceeds maximum length (21)"
+        Field = "PostalCode"; Value = (New-BoundaryValue "7$RunId" 21 '7')
+        Suffix = "13"; ExpectedStatus = 400; ErrorKey = "PostalCode"
+        Description = @("Submits an optional postal code containing 21 characters, one above the limit.", "Expects HTTP 400 with a PostalCode validation error.", "Verifies an overlength optional value is rejected before database writes.")
+    },
+    @{
+        TestId = "BLD-VAL-013"; Name = "City at maximum length (120)"
+        Field = "City"; Value = (New-BoundaryValue "City$RunId" 120 'C')
+        Suffix = "14"; ExpectedStatus = 201; ErrorKey = $null
+        Description = @("Submits a city containing exactly 120 characters.", "Expects HTTP 201 and a persisted address with the full boundary value.", "Verifies the inclusive upper limit for the required City property.")
+    },
+    @{
+        TestId = "BLD-VAL-014"; Name = "City exceeds maximum length (121)"
+        Field = "City"; Value = (New-BoundaryValue "City$RunId" 121 'C')
+        Suffix = "15"; ExpectedStatus = 400; ErrorKey = "City"
+        Description = @("Submits a city containing 121 characters, one above the limit.", "Expects HTTP 400 with a City validation error.", "Verifies overlength required address input is rejected before database writes.")
+    },
+    @{
+        TestId = "BLD-VAL-015"; Name = "Street address at maximum length (255)"
+        Field = "StreetAddress"; Value = (New-BoundaryValue "Street $RunId " 255 'S')
+        Suffix = "16"; ExpectedStatus = 201; ErrorKey = $null
+        Description = @("Submits a street address containing exactly 255 characters.", "Expects HTTP 201 and a persisted address with the full boundary value.", "Verifies the inclusive upper limit for StreetAddress.")
+    },
+    @{
+        TestId = "BLD-VAL-016"; Name = "Street address exceeds maximum length (256)"
+        Field = "StreetAddress"; Value = (New-BoundaryValue "Street $RunId " 256 'S')
+        Suffix = "17"; ExpectedStatus = 400; ErrorKey = "StreetAddress"
+        Description = @("Submits a street address containing 256 characters, one above the limit.", "Expects HTTP 400 with a StreetAddress validation error.", "Verifies overlength required address input is rejected before database writes.")
+    }
+)
+
+foreach ($boundaryTest in $BoundaryTests) {
+    $boundaryBody = New-BoundaryRequestBody -Field $boundaryTest.Field -Value $boundaryTest.Value -Suffix $boundaryTest.Suffix
+    Invoke-BuildingApiTest -TestId $boundaryTest.TestId -Name $boundaryTest.Name -Description $boundaryTest.Description -RequestBody $boundaryBody -ExpectedStatus $boundaryTest.ExpectedStatus -ExpectedErrorKey $boundaryTest.ErrorKey
+}
+
 $SqlTemplatePath = Join-Path $PSScriptRoot "Verify-BuildingValidationTests.sql"
 $SqlReportPath = Join-Path $OutputDirectory "Verify-BuildingValidationTests-$RunId.sql"
 $SqlTemplate = Get-Content -LiteralPath $SqlTemplatePath -Raw
@@ -292,8 +414,8 @@ Add-ReportLine "DATABASE VERIFICATION"
 Add-ReportLine "A run-specific SQL file is generated automatically; no manual Run ID replacement is required."
 Add-ReportLine "Generated SQL: $SqlReportPath"
 Add-ReportLine "Open that generated file in Jam SQL Studio and execute the entire query."
-Add-ReportLine "Expected database result: positive control has 1 building and 1 address;"
-Add-ReportLine "all six invalid requests have 0 buildings and 0 addresses."
+Add-ReportLine "Expected database result: the positive control and five exact-maximum boundary cases each have 1 building and 1 address;"
+Add-ReportLine "all eleven invalid requests have 0 buildings and 0 addresses."
 Add-ReportLine ""
 Add-ReportLine "HTTP test status and database integrity are separate checks."
 Add-ReportLine "A complete PASS requires both this report and the SQL verification to match expectations."
