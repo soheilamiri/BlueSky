@@ -33,7 +33,7 @@ WITH test_cases (
         ('BLD-VAL-003', 'Whitespace-only building name', 'AUTOVAL-<RUN_ID>-04', 'Validation Suite <RUN_ID> 04', FALSE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-004', 'Invalid country-code format', 'AUTOVAL-<RUN_ID>-05', 'Validation Suite <RUN_ID> 05', FALSE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-005', 'Whitespace-only city', 'AUTOVAL-<RUN_ID>-06', 'Validation Suite <RUN_ID> 06', FALSE, 0, 0, NULL::text, NULL::integer),
-        ('BLD-VAL-006', 'Whitespace-only street address', 'AUTOVAL-<RUN_ID>-07', TRUE, 0, 0, NULL::text, NULL::integer),
+        ('BLD-VAL-006', 'Whitespace-only street address', 'AUTOVAL-<RUN_ID>-07', 'Validation Suite <RUN_ID> 07', TRUE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-007', 'Building name at maximum length (150)', 'AUTOVAL-<RUN_ID>-08', 'Validation Suite <RUN_ID> 08', FALSE, 1, 1, 'name', 150),
         ('BLD-VAL-008', 'Building name exceeds maximum length (151)', 'AUTOVAL-<RUN_ID>-09', 'Validation Suite <RUN_ID> 09', FALSE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-009', 'Building plate number at maximum length (50)', 'AUTOVAL-<RUN_ID>-09-' || repeat('P', 50 - length('AUTOVAL-<RUN_ID>-09-')), 'Validation Suite <RUN_ID> 10', FALSE, 1, 1, 'plate', 50),
