@@ -1,0 +1,295 @@
+# Building Creation API — Development Test Record
+
+**Branch:** `feature/mvp1-database-foundation`  
+**API:** `POST /api/v1/buildings`  
+**Environment:** Development  
+**Base URL:** `http://localhost:8080`  
+**Test date:** 2026-12-06
+
+## 1. Purpose
+
+Record the development-mode HTTP and EF Core integration tests for building creation.
+
+The tests verify that:
+
+- A valid building can be created.
+- The API assigns the `active` status; clients do not supply it.
+- A physical address is normalized and reused.
+- Multiple buildings can share one physical address when their plate numbers differ.
+- The same plate number cannot be registered twice at the same physical address.
+- PostgreSQL remains the final authority for uniqueness.
+
+## 2. Development-only access boundary
+
+The building creation route is mapped inside:
+
+```csharp
+if (app.Environment.IsDevelopment())
+{
+    app.MapPost("/api/v1/buildings", ...);
+}
+```
+
+Therefore, this endpoint is available only when ASP.NET Core runs with `ASPNETCORE_ENVIRONMENT=Development`. It is not mapped in Staging or Production by this implementation.
+
+Authentication is intentionally omitted for local development. Before exposing this functionality in a deployed environment, add authentication and a Platform Administrator authorization policy. Do not enable Development mode in a deployed environment as a substitute for authorization.
+
+## 3. Start the API
+
+Run inside the backend container:
+
+```bash
+cd /workspace/backend/BlueSky.Api
+ASPNETCORE_ENVIRONMENT=Development dotnet run --no-launch-profile
+```
+
+Expected startup indicators:
+
+```text
+Now listening on: http://[::]:8080
+Application started.
+Hosting environment: Development
+```
+
+The message about overriding `HTTP_PORTS` is informational when `ASPNETCORE_URLS` from Docker Compose is configured.
+
+## 4. HTTP test scenarios
+
+The following commands use `curl.exe` and PowerShell line continuation (backtick). Run them from the Windows host where port 8080 is published.
+
+### Test 1 — API liveness
+
+**Command**
+
+```powershell
+curl.exe -i "http://localhost:8080/health/live"
+```
+
+**Expected:** `HTTP 200 OK`
+
+**Observed:** `HTTP 200 OK`
+
+Response:
+
+```json
+{"status":"Healthy"}
+```
+
+**Result:** PASS
+
+### Test 2 — Create the first building
+
+**Purpose:** Verify that a valid request creates a building and a physical address.
+
+**Command**
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/v1/buildings" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "name": "BlueSky Test Building",
+    "buildingPlateNumber": "TEST-001",
+    "timezone": "Europe/Helsinki",
+    "address": {
+      "countryCode": "FI",
+      "postalCode": "00100",
+      "city": "Helsinki",
+      "region": null,
+      "streetAddress": "Testikatu 10",
+      "addressLine2": null
+    }
+  }'
+```
+
+**Expected:** `HTTP 201 Created`
+
+**Observed:** `HTTP 201 Created`
+
+Observed identifiers and values:
+
+| Field | Observed value |
+|---|---|
+| Building ID | `57a7e59c-267f-4a51-bd9f-56bfd3cd1eef` |
+| Name | `BlueSky Test Building` |
+| Plate number | `TEST-001` |
+| Status | `active` |
+| Timezone | `Europe/Helsinki` |
+| Address ID | `5fa8ef17-974a-4e00-b7c2-985828bdcac7` |
+| Created at | `2026-12-06T07:40:12.979961+00:00` |
+
+**Result:** PASS
+
+### Test 3 — Reject a duplicate plate at the same address
+
+**Purpose:** Verify that the same building plate number cannot be registered twice at the same physical address.
+
+**Command**
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/v1/buildings" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "name": "Duplicate Test Building",
+    "buildingPlateNumber": "TEST-001",
+    "timezone": "Europe/Helsinki",
+    "address": {
+      "countryCode": "FI",
+      "postalCode": "00100",
+      "city": "Helsinki",
+      "streetAddress": "Testikatu 10"
+    }
+  }'
+```
+
+**Expected:** `HTTP 409 Conflict`
+
+**Observed:** `HTTP 409 Conflict`
+
+Response:
+
+```json
+{
+  "error": "A building with this plate number already exists at this physical address."
+}
+```
+
+**Result:** PASS
+
+### Test 4 — Allow a different plate at the same address
+
+**Purpose:** Verify that a second building can use the same physical address when its plate number is different.
+
+**Command**
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/v1/buildings" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "name": "BlueSky Second Building",
+    "buildingPlateNumber": "TEST-002",
+    "timezone": "Europe/Helsinki",
+    "address": {
+      "countryCode": "FI",
+      "postalCode": "00100",
+      "city": "Helsinki",
+      "streetAddress": "Testikatu 10"
+    }
+  }'
+```
+
+**Expected:** `HTTP 201 Created`; the response address ID must equal the address ID returned by Test 2.
+
+**Observed:** `HTTP 201 Created`
+
+Observed identifiers and values:
+
+| Field | Observed value |
+|---|---|
+| Building ID | `8f2f5172-8ada-418b-b1a0-6b4d0ae5b1e2` |
+| Name | `BlueSky Second Building` |
+| Plate number | `TEST-002` |
+| Status | `active` |
+| Address ID | `5fa8ef17-974a-4e00-b7c2-985828bdcac7` |
+
+The address ID matches Test 2, confirming that the second building reused the existing physical-address record.
+
+**Result:** PASS
+
+## 5. EF Core integration test scenarios
+
+The repeatable integration test is located at:
+
+`tools/EfCoreIntegrationCheck/`
+
+Run it inside the backend container:
+
+```bash
+cd /workspace/tools/EfCoreIntegrationCheck
+dotnet run
+```
+
+Observed results on 2026-12-06:
+
+| Test | Observed result |
+|---|---|
+| User INSERT and PostgreSQL-generated UUID/timestamp | PASS |
+| User SELECT | PASS |
+| Physical address INSERT/resolve | PASS |
+| Case-insensitive address normalization | PASS |
+| NULL/empty optional address values normalize equivalently | PASS |
+| Eight concurrent address-resolution requests produce one address row | PASS |
+| Building creation and server-assigned `active` status | PASS |
+| Different plate numbers reuse the same address | PASS |
+| Duplicate plate at the same address is rejected | PASS |
+| Test data cleanup | PASS |
+
+The integration test reported:
+
+```text
+BUILDING CREATION INTEGRATION TESTS: PASSED
+Cleanup: test buildings, user and physical address removed
+```
+
+## 6. Database rules exercised
+
+The tests exercise these PostgreSQL constraints:
+
+- `uq_physical_addresses_normalized`: prevents duplicate physical-address rows using normalized country code, postal code, city, region, street address and address line 2. Comparison is case-insensitive, surrounding ASCII spaces are ignored, and NULL/empty optional values are equivalent.
+- `uq_buildings_address_plate`: prevents duplicate building plate numbers for the same `physical_address_id`.
+
+The building plate uniqueness rule remains case-sensitive because the current database constraint is a conventional unique constraint on the stored plate value. No case-insensitive plate-number rule was introduced.
+
+## 7. Test data created by HTTP tests
+
+Unlike the EF Core integration test, the HTTP cURL tests do not automatically clean up their records.
+
+The two successful HTTP requests created these records:
+
+| Record | ID |
+|---|---|
+| First building (TEST-001) | `57a7e59c-267f-4a51-bd9f-56bfd3cd1eef` |
+| Second building (TEST-002) | `8f2f5172-8ada-418b-b1a0-6b4d0ae5b1e2` |
+| Shared physical address | `5fa8ef17-974a-4e00-b7c2-985828bdcac7` |
+
+The duplicate request returned HTTP 409 and did not create a third building.
+
+These records remain in the development database until explicitly removed. Do not run cleanup statements against staging or production.
+
+Optional verification query in Jam SQL Studio:
+
+```sql
+SELECT
+    b.id AS building_id,
+    b.name,
+    b.building_plate_number,
+    b.status,
+    pa.id AS physical_address_id,
+    pa.country_code,
+    pa.city,
+    pa.street_address
+FROM public.buildings AS b
+JOIN public.physical_addresses AS pa
+    ON pa.id = b.physical_address_id
+WHERE b.id IN (
+    '57a7e59c-267f-4a51-bd9f-56bfd3cd1eef',
+    '8f2f5172-8ada-418b-b1a0-6b4d0ae5b1e2'
+)
+ORDER BY b.building_plate_number;
+```
+
+Expected: two building rows with different plate numbers and the same `physical_address_id`.
+
+## 8. Overall outcome
+
+**HTTP API tests:** 4/4 PASS  
+**EF Core integration scenarios:** PASS
+
+The development building-creation flow has been verified through both the HTTP API and the application/database integration test.
+
+## 9. Remaining work (not covered by these tests)
+
+- Authentication and Platform Administrator authorization.
+- Staging and Production deployment configuration.
+- Automated API test project and CI execution.
+- Additional validation tests, including malformed JSON, whitespace-only values and invalid timezone identifiers.
+- Controlled cleanup or reset strategy for local development test data.
