@@ -294,7 +294,7 @@ The development building-creation flow has been verified through both the HTTP A
 - Authentication and Platform Administrator authorization.
 - Staging and Production deployment configuration.
 - Automated API test project and CI execution.
-- Additional validation tests, including malformed JSON, maximum-length boundaries, unsupported country-code membership, and whitespace-only required address fields. The two-letter uppercase country-code format is verified by Test 10; whitespace-only city rejection is verified by Test 11. IANA timezone validation is implemented and verified by Tests 8 and 9.
+- Additional validation tests, including malformed JSON, maximum-length boundaries, unsupported country-code membership, and whitespace-only required address fields. The two-letter uppercase country-code format is verified by Test 10; whitespace-only city rejection is verified by Test 11. IANA timezone validation is implemented and verified by Tests 8 and 9. The automated suite's first execution remains pending.
 - Controlled cleanup or reset strategy for local development test data.
 
 ## 10. Validation test log
@@ -774,3 +774,36 @@ SELECT
 **Assessment:** The API rejected the whitespace-only city, and the database check confirmed that neither a building nor a physical-address row was inserted.
 
 **Result:** PASS
+
+
+## 15. Repeatable PowerShell API validation suite
+
+Two repeatable test files were added:
+
+- `tools/ApiValidationTests/Run-BuildingValidationTests.ps1`
+- `tools/ApiValidationTests/Verify-BuildingValidationTests.sql`
+
+The PowerShell script submits seven HTTP scenarios to the Development-only building creation endpoint:
+
+1. Valid request using `Europe/Helsinki` — expects HTTP 201 and the same timezone in the response.
+2. Invalid IANA timezone — expects HTTP 400 and a `Timezone` validation key.
+3. Missing building name — expects HTTP 400 and a `Name` validation key.
+4. Whitespace-only building name — expects HTTP 400 and a `Name` validation key.
+5. Three-letter country code — expects HTTP 400 and a `CountryCode` validation key.
+6. Whitespace-only city — expects HTTP 400 and a `City` validation key.
+7. Whitespace-only street address — expects HTTP 400 and a `StreetAddress` validation key.
+
+Each run generates a unique run ID and unique plate/address values. The script saves request bodies, HTTP status codes, response bodies, individual PASS/FAIL results, and a summary to a timestamped text report under `tools/ApiValidationTests/results/`.
+
+Run from Windows PowerShell on the host while the API is running in Development mode:
+
+```powershell
+cd ~/BlueSky
+.	oolsApiValidationTestsRun-BuildingValidationTests.ps1
+```
+
+The generated report prints a Run ID. Copy that value into every `<RUN_ID>` placeholder in `Verify-BuildingValidationTests.sql`, then execute the SQL in Jam SQL Studio.
+
+The SQL query is read-only. It expects one building and one physical-address row for the positive control, and zero rows for each of the six invalid requests. HTTP test success alone is not sufficient; the database verification must also pass.
+
+**Automation status:** Files added; execution and PowerShell-version compatibility are NOT TESTED yet. Do not treat the suite as verified until the user runs it and reviews both outputs.
