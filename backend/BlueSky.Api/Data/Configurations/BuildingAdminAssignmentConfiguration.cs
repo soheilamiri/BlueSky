@@ -49,11 +49,13 @@ public sealed class BuildingAdminAssignmentConfiguration
         builder.HasOne(assignment => assignment.Building)
             .WithMany()
             .HasForeignKey(assignment => assignment.BuildingId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_building_admin_assignments_building");
 
         builder.HasOne(assignment => assignment.User)
             .WithMany()
             .HasForeignKey(assignment => assignment.UserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_building_admin_assignments_user");
     }
 }
