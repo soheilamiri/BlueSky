@@ -1,5 +1,7 @@
 using BlueSky.Api.Data;
+using BlueSky.Api.Domain.Buildings;
 using BlueSky.Api.Domain.Identity;
+using BlueSky.Api.Services.Buildings;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -18,6 +20,9 @@ var options = new DbContextOptionsBuilder<BlueSkyDbContext>()
     .Options;
 
 var testEmail = $"efcore.integration.{Guid.NewGuid():N}@bluesky.local";
+var addressToken = Guid.NewGuid().ToString("N");
+var testStreetAddress = $"Integration Test Street {addressToken}";
+Guid? testAddressId = null;
 var testPassed = false;
 
 try
@@ -47,7 +52,7 @@ try
             throw new InvalidOperationException("PostgreSQL did not generate created_at.");
         }
 
-        Console.WriteLine($"INSERT: succeeded");
+        Console.WriteLine("USER INSERT: succeeded");
         Console.WriteLine($"Generated UUID: {user.Id}");
         Console.WriteLine($"Generated created_at: {user.CreatedAt:O}");
     }
@@ -66,12 +71,106 @@ try
             throw new InvalidOperationException("Retrieved user values did not match the inserted record.");
         }
 
-        Console.WriteLine("SELECT: succeeded");
-        Console.WriteLine($"Retrieved email: {retrievedUser.Email}");
-        Console.WriteLine("EF Core integration test: PASSED");
-
-        testPassed = true;
+        Console.WriteLine("USER SELECT: succeeded");
     }
+
+    var firstAddress = new PhysicalAddress
+    {
+        CountryCode = "FI",
+        PostalCode = "00100",
+        City = "Helsinki",
+        Region = null,
+        StreetAddress = testStreetAddress,
+        AddressLine2 = null
+    };
+
+    await using (var dbContext = new BlueSkyDbContext(options))
+    {
+        var resolver = new PhysicalAddressResolver(dbContext);
+        testAddressId = await resolver.ResolveIdAsync(
+            firstAddress,
+            CancellationToken.None);
+    }
+
+    if (testAddressId == Guid.Empty)
+    {
+        throw new InvalidOperationException("Address resolver returned an empty UUID.");
+    }
+
+    Console.WriteLine($"ADDRESS INSERT/RESOLVE: succeeded ({testAddressId})");
+
+    // Case differences and NULL/empty optional values must resolve to the same row.
+    await using (var dbContext = new BlueSkyDbContext(options))
+    {
+        var resolver = new PhysicalAddressResolver(dbContext);
+        var equivalentAddressId = await resolver.ResolveIdAsync(
+            new PhysicalAddress
+            {
+                CountryCode = "fi",
+                PostalCode = "00100",
+                City = "HELSINKI",
+                Region = "",
+                StreetAddress = testStreetAddress.ToUpperInvariant(),
+                AddressLine2 = "   "
+            },
+            CancellationToken.None);
+
+        if (equivalentAddressId != testAddressId)
+        {
+            throw new InvalidOperationException(
+                "Equivalent address values did not resolve to the same physical-address record.");
+        }
+    }
+
+    Console.WriteLine("ADDRESS NORMALIZATION: succeeded");
+
+    // Independent DbContext instances simulate simultaneous API requests.
+    var concurrentResults = await Task.WhenAll(
+        Enumerable.Range(0, 8).Select(async index =>
+        {
+            await using var dbContext = new BlueSkyDbContext(options);
+            var resolver = new PhysicalAddressResolver(dbContext);
+
+            return await resolver.ResolveIdAsync(
+                new PhysicalAddress
+                {
+                    CountryCode = index % 2 == 0 ? "FI" : "fi",
+                    PostalCode = "00100",
+                    City = index % 2 == 0 ? "Helsinki" : "HELSINKI",
+                    Region = index % 2 == 0 ? null : "",
+                    StreetAddress = index % 2 == 0
+                        ? testStreetAddress
+                        : testStreetAddress.ToUpperInvariant(),
+                    AddressLine2 = index % 2 == 0 ? null : " "
+                },
+                CancellationToken.None);
+        }));
+
+    if (concurrentResults.Any(id => id != testAddressId))
+    {
+        throw new InvalidOperationException(
+            "Concurrent requests did not all resolve to the same physical-address record.");
+    }
+
+    await using (var verificationContext = new BlueSkyDbContext(options))
+    {
+        var matchingAddressCount = await verificationContext.PhysicalAddresses
+            .CountAsync(address =>
+                address.CountryCode.ToLower() == "fi" &&
+                address.City.ToLower() == "helsinki" &&
+                address.StreetAddress.ToLower() == testStreetAddress.ToLower());
+
+        if (matchingAddressCount != 1)
+        {
+            throw new InvalidOperationException(
+                $"Expected exactly one physical-address record; found {matchingAddressCount}.");
+        }
+    }
+
+    Console.WriteLine("ADDRESS CONCURRENCY: succeeded (8 requests, 1 row)");
+    Console.WriteLine("EF Core and address resolver integration tests: PASSED");
+
+    testPassed = true;
 }
 finally
 {
@@ -88,9 +187,19 @@ finally
             await cleanupContext.SaveChangesAsync();
         }
 
-        Console.WriteLine(testUser is null
-            ? "Cleanup: no test record remained"
-            : "Cleanup: test record deleted");
+        if (testAddressId.HasValue)
+        {
+            var testAddress = await cleanupContext.PhysicalAddresses
+                .SingleOrDefaultAsync(address => address.Id == testAddressId.Value);
+
+            if (testAddress is not null)
+            {
+                cleanupContext.PhysicalAddresses.Remove(testAddress);
+                await cleanupContext.SaveChangesAsync();
+            }
+        }
+
+        Console.WriteLine("Cleanup: test user and physical address removed");
     }
     catch (Exception cleanupException)
     {
