@@ -249,6 +249,8 @@ The two successful HTTP requests created these records:
 |---|---|
 | First building (TEST-001) | `57a7e59c-267f-4a51-bd9f-56bfd3cd1eef` |
 | Second building (TEST-002) | `8f2f5172-8ada-418b-b1a0-6b4d0ae5b1e2` |
+| Invalid-timezone test building (VALIDATION-003) | `fd4becc7-778e-4405-8867-2a59a329bd45` |
+| Invalid-timezone test address | `58f8f988-44ee-4810-9c9f-79fcf78f5723` |
 | Shared physical address | `5fa8ef17-974a-4e00-b7c2-985828bdcac7` |
 
 The duplicate request returned HTTP 409 and did not create a third building.
@@ -282,7 +284,7 @@ Expected: two building rows with different plate numbers and the same `physical_
 ## 8. Overall outcome
 
 **Initial HTTP API scenarios:** 4/4 PASS  
-**Validation scenarios:** 2/2 PASS  
+**Validation scenarios:** 2 PASS, 1 FAIL (invalid timezone accepted)  
 **EF Core integration scenarios:** PASS
 
 The development building-creation flow has been verified through both the HTTP API and the application/database integration test. The two validation tests confirmed that missing and whitespace-only building names are rejected before database writes.
@@ -292,7 +294,7 @@ The development building-creation flow has been verified through both the HTTP A
 - Authentication and Platform Administrator authorization.
 - Staging and Production deployment configuration.
 - Automated API test project and CI execution.
-- Additional validation tests, including malformed JSON, maximum-length boundaries, invalid country-code formats, whitespace-only required address fields and invalid timezone identifiers.
+- Additional validation tests, including malformed JSON, maximum-length boundaries, invalid country-code formats and whitespace-only required address fields. Invalid timezone validation is a confirmed defect requiring implementation and retest.
 - Controlled cleanup or reset strategy for local development test data.
 
 ## 10. Validation test log
@@ -429,3 +431,64 @@ SELECT
 **Assessment:** The API rejected the whitespace-only name, and the database verification confirmed that neither a building nor a physical-address row was inserted.
 
 **Result:** PASS
+
+
+### Test 7 — Reject an invalid timezone identifier
+
+**Test date:** 2026-12-06  
+**Objective:** Verify that the API rejects a timezone identifier that is not present in the server's timezone database.
+
+**PowerShell command**
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/v1/buildings" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "name": "Invalid Timezone Test",
+    "buildingPlateNumber": "VALIDATION-003",
+    "timezone": "Europe/InvalidCity",
+    "address": {
+      "countryCode": "FI",
+      "postalCode": "00100",
+      "city": "Helsinki",
+      "streetAddress": "Validation Test Invalid Timezone 003"
+    }
+  }'
+```
+
+**Expected:** `HTTP 400 Bad Request`; the validation response identifies `Timezone` as invalid.
+
+**Observed:** `HTTP 201 Created`
+
+Observed response:
+
+```json
+{
+  "id": "fd4becc7-778e-4405-8867-2a59a329bd45",
+  "name": "Invalid Timezone Test",
+  "buildingPlateNumber": "VALIDATION-003",
+  "status": "active",
+  "timezone": "Europe/InvalidCity",
+  "createdAt": "2026-12-06T07:57:30.850323+00:00",
+  "address": {
+    "id": "58f8f988-44ee-4810-9c9f-79fcf78f5723",
+    "countryCode": "FI",
+    "postalCode": "00100",
+    "city": "Helsinki",
+    "region": null,
+    "streetAddress": "Validation Test Invalid Timezone 003",
+    "addressLine2": null
+  }
+}
+```
+
+**Assessment:** The request was accepted and persisted even though `Europe/InvalidCity` is not a valid timezone identifier. The current request validation checks presence and length but not timezone validity.
+
+**Database impact:** The created building and physical-address records are retained in the development database:
+
+| Record | ID |
+|---|---|
+| Building | `fd4becc7-778e-4405-8867-2a59a329bd45` |
+| Physical address | `58f8f988-44ee-4810-9c9f-79fcf78f5723` |
+
+**Result:** FAIL — timezone identifier validation is not implemented. This test must be rerun after the validation change.
