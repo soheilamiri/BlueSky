@@ -14,11 +14,24 @@ public sealed class BlueSkyDbContext(DbContextOptions<BlueSkyDbContext> options)
 
     public DbSet<Building> Buildings => Set<Building>();
 
+    public DbSet<BuildingEntrance> BuildingEntrances => Set<BuildingEntrance>();
+
+    public DbSet<BuildingAdminAssignment> BuildingAdminAssignments
+        => Set<BuildingAdminAssignment>();
+
+    public DbSet<Floor> Floors => Set<Floor>();
+
+    public DbSet<Apartment> Apartments => Set<Apartment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new UserConfiguration());
         modelBuilder.ApplyConfiguration(new PhysicalAddressConfiguration());
         modelBuilder.ApplyConfiguration(new BuildingConfiguration());
+        modelBuilder.ApplyConfiguration(new BuildingEntranceConfiguration());
+        modelBuilder.ApplyConfiguration(new BuildingAdminAssignmentConfiguration());
+        modelBuilder.ApplyConfiguration(new FloorConfiguration());
+        modelBuilder.ApplyConfiguration(new ApartmentConfiguration());
 
         base.OnModelCreating(modelBuilder);
     }
