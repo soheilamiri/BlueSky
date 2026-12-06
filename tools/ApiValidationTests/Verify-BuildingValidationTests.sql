@@ -8,7 +8,7 @@ Template instructions:
 4. Do not execute this template directly; its <RUN_ID> placeholders are replaced in the generated copy.
 
 Expected:
-- The valid positive-control request and five exact-maximum boundary requests: 1 building and 1 physical address each.
+- The valid positive-control request and seven exact-maximum boundary requests: 1 building and 1 physical address each.
 - Each invalid request: 0 buildings and 0 physical addresses.
 - Exact-maximum positive cases must persist the boundary value at the expected character length.
 
@@ -43,7 +43,11 @@ WITH test_cases (
         ('BLD-VAL-013', 'City at maximum length (120)', 'AUTOVAL-<RUN_ID>-14', 'Validation Suite <RUN_ID> 14', FALSE, 1, 1, 'city', 120),
         ('BLD-VAL-014', 'City exceeds maximum length (121)', 'AUTOVAL-<RUN_ID>-15', 'Validation Suite <RUN_ID> 15', FALSE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-015', 'Street address at maximum length (255)', 'AUTOVAL-<RUN_ID>-16', 'Street <RUN_ID> ' || repeat('S', 255 - length('Street <RUN_ID> ')), FALSE, 1, 1, 'street_address', 255),
-        ('BLD-VAL-016', 'Street address exceeds maximum length (256)', 'AUTOVAL-<RUN_ID>-17', 'Validation Suite <RUN_ID> 17', TRUE, 0, 0, NULL::text, NULL::integer)
+        ('BLD-VAL-016', 'Street address exceeds maximum length (256)', 'AUTOVAL-<RUN_ID>-17', 'Validation Suite <RUN_ID> 17', TRUE, 0, 0, NULL::text, NULL::integer),
+        ('BLD-VAL-017', 'Region at maximum length (120)', 'AUTOVAL-<RUN_ID>-18', 'Validation Suite <RUN_ID> 18', FALSE, 1, 1, 'region', 120),
+        ('BLD-VAL-018', 'Region exceeds maximum length (121)', 'AUTOVAL-<RUN_ID>-19', 'Validation Suite <RUN_ID> 19', FALSE, 0, 0, NULL::text, NULL::integer),
+        ('BLD-VAL-019', 'Address line 2 at maximum length (255)', 'AUTOVAL-<RUN_ID>-20', 'Validation Suite <RUN_ID> 20', FALSE, 1, 1, 'address_line2', 255),
+        ('BLD-VAL-020', 'Address line 2 exceeds maximum length (256)', 'AUTOVAL-<RUN_ID>-21', 'Validation Suite <RUN_ID> 21', FALSE, 0, 0, NULL::text, NULL::integer)
 ),
 observed AS (
     SELECT
@@ -75,6 +79,8 @@ observed AS (
                         WHEN 'postal_code' THEN char_length(pa.postal_code)
                         WHEN 'city' THEN char_length(pa.city)
                         WHEN 'street_address' THEN char_length(pa.street_address)
+                        WHEN 'region' THEN char_length(pa.region)
+                        WHEN 'address_line2' THEN char_length(pa.address_line2)
                     END
                 )
                 FROM public.buildings AS b
@@ -108,7 +114,7 @@ FROM observed
 ORDER BY test_id;
 
 /*
-Expected: seventeen rows, all database_result = PASS.
-For the five exact-maximum tests, actual_boundary_length must equal the
+Expected: twenty-one rows, all database_result = PASS.
+For the seven exact-maximum tests, actual_boundary_length must equal the
 configured maximum. This query never deletes test data.
 */
