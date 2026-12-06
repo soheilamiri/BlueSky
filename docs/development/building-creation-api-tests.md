@@ -284,7 +284,7 @@ Expected: two building rows with different plate numbers and the same `physical_
 ## 8. Overall outcome
 
 **Initial HTTP API scenarios:** 4/4 PASS  
-**Validation scenarios:** 2 PASS, 1 FAIL (invalid timezone accepted)  
+**Validation scenarios:** 3 PASS, 1 historical FAIL (invalid timezone accepted before the fix)  
 **EF Core integration scenarios:** PASS
 
 The development building-creation flow has been verified through both the HTTP API and the application/database integration test. The two validation tests confirmed that missing and whitespace-only building names are rejected before database writes.
@@ -294,7 +294,7 @@ The development building-creation flow has been verified through both the HTTP A
 - Authentication and Platform Administrator authorization.
 - Staging and Production deployment configuration.
 - Automated API test project and CI execution.
-- Additional validation tests, including malformed JSON, maximum-length boundaries, invalid country-code formats and whitespace-only required address fields. IANA timezone validation has been implemented; Test 7 remains FAIL until the updated API is rebuilt and the request is retested.
+- Additional validation tests, including malformed JSON, maximum-length boundaries, invalid country-code formats and whitespace-only required address fields. IANA timezone validation is implemented and the invalid-timezone rejection is now verified by Test 8; valid IANA timezone acceptance remains to be verified.
 - Controlled cleanup or reset strategy for local development test data.
 
 ## 10. Validation test log
@@ -502,3 +502,84 @@ Observed response:
 - The attribute requires an IANA identifier that can be mapped through .NET's IANA-to-Windows timezone conversion and resolved by `TimeZoneInfo.FindSystemTimeZoneById`.
 - Missing and whitespace-only timezone values remain the responsibility of the existing `[Required]` attribute.
 - Test 7 remains recorded as FAIL based on the observed pre-fix HTTP 201 response. Do not mark it PASS until the updated API is rebuilt and the invalid identifier is rejected, and a valid identifier such as `Europe/Helsinki` is confirmed to remain accepted.
+
+
+## 12. Post-fix IANA timezone validation
+
+### Test 8 — Reject an invalid IANA timezone and prevent database writes
+
+**Test date:** 2026-12-06  
+**Objective:** Retest the invalid timezone after implementing `IanaTimeZoneAttribute`, and verify that request validation prevents both building and physical-address insertion.
+
+**Build and startup:** The updated API build succeeded. The API was restarted in Development mode.
+
+**PowerShell command**
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/v1/buildings" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "name": "Invalid Timezone Test After Fix",
+    "buildingPlateNumber": "VALIDATION-004",
+    "timezone": "Europe/InvalidCity",
+    "address": {
+      "countryCode": "FI",
+      "postalCode": "00100",
+      "city": "Helsinki",
+      "streetAddress": "Validation Test Invalid Timezone 004"
+    }
+  }'
+```
+
+**Expected:** `HTTP 400 Bad Request`; the validation response identifies `Timezone` as invalid.
+
+**Observed:** `HTTP 400 Bad Request`
+
+Observed response:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "errors": {
+    "Timezone": [
+      "The Timezone field must contain a valid IANA timezone identifier."
+    ]
+  }
+}
+```
+
+**Database verification query (Jam SQL Studio)**
+
+```sql
+SELECT
+    (
+        SELECT COUNT(*)
+        FROM public.buildings
+        WHERE building_plate_number = 'VALIDATION-004'
+    ) AS building_count,
+    (
+        SELECT COUNT(*)
+        FROM public.physical_addresses
+        WHERE street_address = 'Validation Test Invalid Timezone 004'
+    ) AS address_count;
+```
+
+**Observed database result:**
+
+| building_count | address_count |
+|---:|---:|
+| 0 | 0 |
+
+**Assessment:** The API rejected the invalid IANA identifier, and neither the building nor its physical-address row was inserted.
+
+**Result:** PASS
+
+**Historical note:** Test 7 remains FAIL as an accurate record of the pre-fix behavior. Test 8 verifies that the defect is fixed for invalid timezone input.
+
+### Test 9 — Accept a valid IANA timezone
+
+**Status:** NOT TESTED
+
+**Objective:** Confirm that a valid IANA timezone such as `Europe/Helsinki` is accepted after the validation change. Do not mark this test PASS until an HTTP 201 response and the returned timezone value are observed.
