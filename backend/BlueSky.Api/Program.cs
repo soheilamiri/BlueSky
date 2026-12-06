@@ -45,6 +45,21 @@ if (app.Environment.IsDevelopment())
 
         return Results.Ok(new { userCount });
     });
+
+    app.MapGet("/diagnostics/ef-model", (BlueSkyDbContext dbContext) =>
+    {
+        var entities = dbContext.Model.GetEntityTypes()
+            .Select(entity => new
+            {
+                Entity = entity.ClrType.Name,
+                Table = entity.GetTableName(),
+                Schema = entity.GetSchema()
+            })
+            .OrderBy(entity => entity.Table)
+            .ToList();
+
+        return Results.Ok(entities);
+    });
 }
 
 app.MapGet("/health/live", () => Results.Ok(new
