@@ -284,7 +284,7 @@ Expected: two building rows with different plate numbers and the same `physical_
 ## 8. Overall outcome
 
 **Initial HTTP API scenarios:** 4/4 PASS  
-**Validation scenarios:** 3 PASS, 1 historical FAIL (invalid timezone accepted before the fix)  
+**Validation scenarios:** 4 PASS, 1 historical FAIL (invalid timezone accepted before the fix)  
 **EF Core integration scenarios:** PASS
 
 The development building-creation flow has been verified through both the HTTP API and the application/database integration test. The two validation tests confirmed that missing and whitespace-only building names are rejected before database writes.
@@ -294,7 +294,7 @@ The development building-creation flow has been verified through both the HTTP A
 - Authentication and Platform Administrator authorization.
 - Staging and Production deployment configuration.
 - Automated API test project and CI execution.
-- Additional validation tests, including malformed JSON, maximum-length boundaries, invalid country-code formats and whitespace-only required address fields. IANA timezone validation is implemented and the invalid-timezone rejection is now verified by Test 8; valid IANA timezone acceptance remains to be verified.
+- Additional validation tests, including malformed JSON, maximum-length boundaries, invalid country-code formats and whitespace-only required address fields. IANA timezone validation is implemented and the invalid-timezone rejection is now verified by Test 8; valid IANA timezone acceptance is verified by Test 9.
 - Controlled cleanup or reset strategy for local development test data.
 
 ## 10. Validation test log
@@ -580,6 +580,53 @@ SELECT
 
 ### Test 9 — Accept a valid IANA timezone
 
-**Status:** NOT TESTED
+**Test date:** 2026-12-06  
+**Objective:** Confirm that a valid IANA timezone such as `Europe/Helsinki` is accepted after the validation change.
 
-**Objective:** Confirm that a valid IANA timezone such as `Europe/Helsinki` is accepted after the validation change. Do not mark this test PASS until an HTTP 201 response and the returned timezone value are observed.
+**PowerShell command**
+
+```powershell
+curl.exe -i -X POST "http://localhost:8080/api/v1/buildings" `
+  -H "Content-Type: application/json" `
+  -d '{
+    "name": "Valid Timezone Test",
+    "buildingPlateNumber": "VALIDATION-005",
+    "timezone": "Europe/Helsinki",
+    "address": {
+      "countryCode": "FI",
+      "postalCode": "00100",
+      "city": "Helsinki",
+      "streetAddress": "Validation Test Valid Timezone 005"
+    }
+  }'
+```
+
+**Expected:** `HTTP 201 Created`; the response returns `Europe/Helsinki` unchanged.
+
+**Observed:** `HTTP 201 Created`
+
+Observed response:
+
+```json
+{
+  "id": "16ee5e38-7b83-469a-8c7e-9559ed5b16da",
+  "name": "Valid Timezone Test",
+  "buildingPlateNumber": "VALIDATION-005",
+  "status": "active",
+  "timezone": "Europe/Helsinki",
+  "createdAt": "2026-12-06T08:06:57.142729+00:00",
+  "address": {
+    "id": "1632e8e8-2a8d-4c5d-9158-354d3801d404",
+    "countryCode": "FI",
+    "postalCode": "00100",
+    "city": "Helsinki",
+    "region": null,
+    "streetAddress": "Validation Test Valid Timezone 005",
+    "addressLine2": null
+  }
+}
+```
+
+**Assessment:** The API accepted the valid IANA identifier and returned it unchanged. The building was created with server-assigned `active` status.
+
+**Result:** PASS
