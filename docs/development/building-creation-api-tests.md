@@ -1149,3 +1149,45 @@ The PowerShell request builder now supports both properties. The SQL verificatio
 - `tools/ApiValidationTests/Verify-BuildingValidationTests.sql`
 
 **Next execution:** Pull the changes, run the PowerShell suite, then execute the generated run-specific SQL in Jam SQL Studio. A complete pass requires all 21 HTTP tests and all 21 database rows to pass. No PASS status is claimed for these four new tests until the user supplies execution evidence. `CreateBuildingRequest.cs` was not changed.
+
+
+## 27. Automated validation suite — optional address-field database verification
+
+**Verification date:** 2026-12-06  
+**Run ID:** `202612061831269454`  
+**Tool:** Jam SQL Studio  
+**Generated SQL:** `tools/ApiValidationTests/results/Verify-BuildingValidationTests-202612061831269454.sql`
+
+The user supplied the complete 21-row SQL verification result. Every row returned `database_result = PASS`.
+
+| Test ID | Scenario | Expected buildings | Actual buildings | Expected addresses | Actual addresses | Expected length | Actual length | Database result |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| BLD-CRE-001 | Valid request / positive control | 1 | 1 | 1 | 1 | — | — | PASS |
+| BLD-VAL-001 | Invalid IANA timezone | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-002 | Missing building name | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-003 | Whitespace-only building name | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-004 | Invalid country-code format | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-005 | Whitespace-only city | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-006 | Whitespace-only street address | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-007 | Building name at maximum length (150) | 1 | 1 | 1 | 1 | 150 | 150 | PASS |
+| BLD-VAL-008 | Building name exceeds maximum length (151) | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-009 | Building plate number at maximum length (50) | 1 | 1 | 1 | 1 | 50 | 50 | PASS |
+| BLD-VAL-010 | Building plate number exceeds maximum length (51) | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-011 | Postal code at maximum length (20) | 1 | 1 | 1 | 1 | 20 | 20 | PASS |
+| BLD-VAL-012 | Postal code exceeds maximum length (21) | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-013 | City at maximum length (120) | 1 | 1 | 1 | 1 | 120 | 120 | PASS |
+| BLD-VAL-014 | City exceeds maximum length (121) | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-015 | Street address at maximum length (255) | 1 | 1 | 1 | 1 | 255 | 255 | PASS |
+| BLD-VAL-016 | Street address exceeds maximum length (256) | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-017 | Region at maximum length (120) | 1 | 1 | 1 | 1 | 120 | 120 | PASS |
+| BLD-VAL-018 | Region exceeds maximum length (121) | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-019 | Address line 2 at maximum length (255) | 1 | 1 | 1 | 1 | 255 | 255 | PASS |
+| BLD-VAL-020 | Address line 2 exceeds maximum length (256) | 0 | 0 | 0 | 0 | — | — | PASS |
+
+**Database verification summary:** 21 PASS, 0 FAIL.
+
+**Boundary verification:** All seven exact-maximum values were persisted at their expected character lengths: Name 150, BuildingPlateNumber 50, PostalCode 20, City 120, StreetAddress 255, Region 120, and AddressLine2 255. All thirteen invalid cases had zero matching building and address rows.
+
+**Assessment:** PostgreSQL persistence and no-write assertions passed for all 21 cases. The SQL result does not independently report HTTP status codes; therefore this section records the database verification as PASS and does not infer a separate HTTP summary from the SQL output alone.
+
+**Overall database result for Run ID `202612061831269454`: PASS — 21/21 checks.**
