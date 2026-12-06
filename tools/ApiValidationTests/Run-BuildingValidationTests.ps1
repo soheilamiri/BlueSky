@@ -37,36 +37,37 @@ function Invoke-BuildingApiTest {
     $responseBody = ""
     $transportError = $null
 
+    $client = $null
+    $request = $null
+    $response = $null
+
     try {
-        $response = Invoke-WebRequest -Uri "$BaseUrl/api/v1/buildings" -Method Post -ContentType "application/json" -Body $json -UseBasicParsing -TimeoutSec 30
+        # Read the response content before disposing the response. HttpClient
+        # does not throw for HTTP 4xx/5xx, so validation responses remain readable.
+        $client = New-Object System.Net.Http.HttpClient
+        $client.Timeout = [TimeSpan]::FromSeconds(30)
+
+        $request = New-Object System.Net.Http.HttpRequestMessage(
+            [System.Net.Http.HttpMethod]::Post,
+            "$BaseUrl/api/v1/buildings"
+        )
+        $request.Content = New-Object System.Net.Http.StringContent(
+            $json,
+            [System.Text.Encoding]::UTF8,
+            "application/json"
+        )
+
+        $response = $client.SendAsync($request).GetAwaiter().GetResult()
         $actualStatus = [int]$response.StatusCode
-        $responseBody = [string]$response.Content
+        $responseBody = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
     }
     catch {
-        $httpResponse = $_.Exception.Response
-
-        if ($null -ne $httpResponse) {
-            $actualStatus = [int]$httpResponse.StatusCode
-
-            # Windows PowerShell commonly exposes HttpWebResponse; PowerShell 7
-            # commonly exposes HttpResponseMessage.
-            if ($null -ne $httpResponse.Content -and $httpResponse.Content -is [System.Net.Http.HttpContent]) {
-                $responseBody = $httpResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-            }
-            elseif ($null -ne $httpResponse.GetResponseStream()) {
-                $stream = $httpResponse.GetResponseStream()
-                $reader = New-Object System.IO.StreamReader($stream)
-                try {
-                    $responseBody = $reader.ReadToEnd()
-                }
-                finally {
-                    $reader.Dispose()
-                }
-            }
-        }
-        else {
-            $transportError = $_.Exception.Message
-        }
+        $transportError = $_.Exception.GetBaseException().Message
+    }
+    finally {
+        if ($null -ne $response) { $response.Dispose() }
+        if ($null -ne $request) { $request.Dispose() }
+        if ($null -ne $client) { $client.Dispose() }
     }
 
     $passed = ($actualStatus -eq $ExpectedStatus)
