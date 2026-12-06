@@ -802,7 +802,7 @@ cd ~/BlueSky
 .	oolsApiValidationTestsRun-BuildingValidationTests.ps1
 ```
 
-The generated report prints a Run ID. Copy that value into every `<RUN_ID>` placeholder in `Verify-BuildingValidationTests.sql`, then execute the SQL in Jam SQL Studio.
+The generated report prints the Run ID. The PowerShell script also creates a run-specific SQL file under `tools/ApiValidationTests/results/`, named `Verify-BuildingValidationTests-<RunId>.sql`, with the Run ID already substituted. Open that generated SQL file in Jam SQL Studio and execute it; do not execute the template file directly and do not manually replace the Run ID.
 
 The SQL query is read-only. It expects one building and one physical-address row for the positive control, and zero rows for each of the six invalid requests. HTTP test success alone is not sufficient; the database verification must also pass.
 
@@ -939,3 +939,20 @@ After correcting the Run ID substitution by removing the angle brackets around t
 - Overall: **PASS**.
 
 The earlier FAIL and UNRESOLVED entries in Sections 18 and 19 are retained as chronological diagnostic history; this Section 20 records their resolution and the final verified outcome. No HTTP test rerun was needed.
+
+
+## 21. Run-specific database verification SQL generation
+
+The PowerShell runner was updated to remove manual Run ID substitution.
+
+After executing the seven HTTP tests, the script now:
+- Generates a unique Run ID.
+- Replaces every `<RUN_ID>` token in the SQL template automatically.
+- Writes a run-specific SQL file to the configured output directory:
+  `Verify-BuildingValidationTests-<RunId>.sql`.
+- Prints the Run ID, HTTP summary, generated SQL path, and text-report path in the console.
+- Includes the generated SQL path and execution instructions in the text report.
+
+**New workflow:** Run the PowerShell script, open the generated run-specific SQL file in Jam SQL Studio, and execute it. No manual placeholder editing is required.
+
+**Implementation status:** Committed; runtime verification of this runner change is **NOT TESTED**. The next suite execution must confirm that the generated SQL file exists, contains the current Run ID without angle brackets, and returns the expected seven database results.
