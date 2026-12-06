@@ -1,3 +1,4 @@
+using BlueSky.Api.Contracts.Buildings;
 using BlueSky.Api.Data;
 using BlueSky.Api.Domain.Buildings;
 using BlueSky.Api.Domain.Identity;
@@ -23,6 +24,7 @@ var testEmail = $"efcore.integration.{Guid.NewGuid():N}@bluesky.local";
 var addressToken = Guid.NewGuid().ToString("N");
 var testStreetAddress = $"Integration Test Street {addressToken}";
 Guid? testAddressId = null;
+var testBuildingIds = new List<Guid>();
 var testPassed = false;
 
 try
@@ -42,14 +44,10 @@ try
 
         generatedUserId = user.Id;
 
-        if (user.Id == Guid.Empty)
+        if (user.Id == Guid.Empty || user.CreatedAt == default)
         {
-            throw new InvalidOperationException("PostgreSQL did not generate the user UUID.");
-        }
-
-        if (user.CreatedAt == default)
-        {
-            throw new InvalidOperationException("PostgreSQL did not generate created_at.");
+            throw new InvalidOperationException(
+                "PostgreSQL did not generate the expected user values.");
         }
 
         Console.WriteLine("USER INSERT: succeeded");
@@ -68,21 +66,14 @@ try
             retrievedUser.Id != generatedUserId ||
             retrievedUser.CreatedAt == default)
         {
-            throw new InvalidOperationException("Retrieved user values did not match the inserted record.");
+            throw new InvalidOperationException(
+                "Retrieved user values did not match the inserted record.");
         }
 
         Console.WriteLine("USER SELECT: succeeded");
     }
 
-    var firstAddress = new PhysicalAddress
-    {
-        CountryCode = "FI",
-        PostalCode = "00100",
-        City = "Helsinki",
-        Region = null,
-        StreetAddress = testStreetAddress,
-        AddressLine2 = null
-    };
+    var firstAddress = CreateTestAddress(testStreetAddress);
 
     await using (var dbContext = new BlueSkyDbContext(options))
     {
@@ -99,7 +90,6 @@ try
 
     Console.WriteLine($"ADDRESS INSERT/RESOLVE: succeeded ({testAddressId})");
 
-    // Case differences and NULL/empty optional values must resolve to the same row.
     await using (var dbContext = new BlueSkyDbContext(options))
     {
         var resolver = new PhysicalAddressResolver(dbContext);
@@ -118,13 +108,12 @@ try
         if (equivalentAddressId != testAddressId)
         {
             throw new InvalidOperationException(
-                "Equivalent address values did not resolve to the same physical-address record.");
+                "Equivalent address values did not resolve to the same record.");
         }
     }
 
     Console.WriteLine("ADDRESS NORMALIZATION: succeeded");
 
-    // Independent DbContext instances simulate simultaneous API requests.
     var concurrentResults = await Task.WhenAll(
         Enumerable.Range(0, 8).Select(async index =>
         {
@@ -149,7 +138,7 @@ try
     if (concurrentResults.Any(id => id != testAddressId))
     {
         throw new InvalidOperationException(
-            "Concurrent requests did not all resolve to the same physical-address record.");
+            "Concurrent requests did not all resolve to the same address record.");
     }
 
     await using (var verificationContext = new BlueSkyDbContext(options))
@@ -163,13 +152,77 @@ try
         if (matchingAddressCount != 1)
         {
             throw new InvalidOperationException(
-                $"Expected exactly one physical-address record; found {matchingAddressCount}.");
+                $"Expected one address record; found {matchingAddressCount}.");
         }
     }
 
     Console.WriteLine("ADDRESS CONCURRENCY: succeeded (8 requests, 1 row)");
-    Console.WriteLine("EF Core and address resolver integration tests: PASSED");
 
+    var firstBuilding = await CreateBuildingAsync(
+        options,
+        testStreetAddress,
+        "TEST-001");
+    testBuildingIds.Add(firstBuilding.Id);
+
+    if (firstBuilding.Status != "active" ||
+        firstBuilding.Address.Id != testAddressId)
+    {
+        throw new InvalidOperationException(
+            "First building did not use the resolved address and server-assigned active status.");
+    }
+
+    Console.WriteLine("BUILDING CREATE: succeeded (server assigned active status)");
+
+    var secondBuilding = await CreateBuildingAsync(
+        options,
+        testStreetAddress.ToUpperInvariant(),
+        "TEST-002");
+    testBuildingIds.Add(secondBuilding.Id);
+
+    if (secondBuilding.Address.Id != firstBuilding.Address.Id)
+    {
+        throw new InvalidOperationException(
+            "A second plate at the same address did not reuse the address record.");
+    }
+
+    Console.WriteLine("BUILDING SAME ADDRESS / DIFFERENT PLATE: succeeded");
+
+    await using (var dbContext = new BlueSkyDbContext(options))
+    {
+        var service = new BuildingCreationService(
+            dbContext,
+            new PhysicalAddressResolver(dbContext));
+
+        var duplicateResult = await service.CreateAsync(
+            CreateBuildingRequest(testStreetAddress, "TEST-001"),
+            CancellationToken.None);
+
+        if (duplicateResult is not null)
+        {
+            testBuildingIds.Add(duplicateResult.Id);
+            throw new InvalidOperationException(
+                "Duplicate building plate at the same address was not rejected.");
+        }
+    }
+
+    Console.WriteLine("BUILDING DUPLICATE PLATE: correctly rejected");
+
+    await using (var verificationContext = new BlueSkyDbContext(options))
+    {
+        var testBuildings = await verificationContext.Buildings
+            .Where(building => testBuildingIds.Contains(building.Id))
+            .ToListAsync();
+
+        if (testBuildings.Count != 2 ||
+            testBuildings.Any(building => building.Status != "active") ||
+            testBuildings.Select(building => building.PhysicalAddressId).Distinct().Count() != 1)
+        {
+            throw new InvalidOperationException(
+                "Building creation verification failed.");
+        }
+    }
+
+    Console.WriteLine("BUILDING CREATION INTEGRATION TESTS: PASSED");
     testPassed = true;
 }
 finally
@@ -177,6 +230,16 @@ finally
     try
     {
         await using var cleanupContext = new BlueSkyDbContext(options);
+
+        var testBuildings = await cleanupContext.Buildings
+            .Where(building => testBuildingIds.Contains(building.Id))
+            .ToListAsync();
+
+        if (testBuildings.Count > 0)
+        {
+            cleanupContext.Buildings.RemoveRange(testBuildings);
+            await cleanupContext.SaveChangesAsync();
+        }
 
         var testUser = await cleanupContext.Users
             .SingleOrDefaultAsync(user => user.Email == testEmail);
@@ -199,7 +262,7 @@ finally
             }
         }
 
-        Console.WriteLine("Cleanup: test user and physical address removed");
+        Console.WriteLine("Cleanup: test buildings, user and physical address removed");
     }
     catch (Exception cleanupException)
     {
@@ -211,6 +274,49 @@ finally
 if (!testPassed)
 {
     Environment.ExitCode = 1;
+}
+
+static PhysicalAddress CreateTestAddress(string streetAddress) => new()
+{
+    CountryCode = "FI",
+    PostalCode = "00100",
+    City = "Helsinki",
+    Region = null,
+    StreetAddress = streetAddress,
+    AddressLine2 = null
+};
+
+static CreateBuildingRequest CreateBuildingRequest(
+    string streetAddress,
+    string plateNumber) => new()
+{
+    Name = "Integration Test Building",
+    BuildingPlateNumber = plateNumber,
+    Timezone = "Europe/Helsinki",
+    Address = new CreatePhysicalAddressRequest
+    {
+        CountryCode = "FI",
+        PostalCode = "00100",
+        City = "Helsinki",
+        StreetAddress = streetAddress
+    }
+};
+
+static async Task<BuildingResponse> CreateBuildingAsync(
+    DbContextOptions<BlueSkyDbContext> options,
+    string streetAddress,
+    string plateNumber)
+{
+    await using var dbContext = new BlueSkyDbContext(options);
+    var service = new BuildingCreationService(
+        dbContext,
+        new PhysicalAddressResolver(dbContext));
+
+    return await service.CreateAsync(
+        CreateBuildingRequest(streetAddress, plateNumber),
+        CancellationToken.None)
+        ?? throw new InvalidOperationException(
+            "Building creation unexpectedly returned a conflict.");
 }
 
 static string GetRequiredEnvironmentVariable(string name)
