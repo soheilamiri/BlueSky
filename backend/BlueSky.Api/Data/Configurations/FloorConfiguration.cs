@@ -33,6 +33,7 @@ public sealed class FloorConfiguration : IEntityTypeConfiguration<Floor>
         builder.HasOne(floor => floor.Building)
             .WithMany()
             .HasForeignKey(floor => floor.BuildingId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_floors_building");
     }
 }
