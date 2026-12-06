@@ -1049,3 +1049,78 @@ Each case has a permanent ID and a three-line description. The script creates un
 - `tools/ApiValidationTests/Verify-BuildingValidationTests.sql`
 
 **Next execution:** Pull the changes, run the PowerShell suite, then execute the generated run-specific SQL in Jam SQL Studio. A complete pass requires 17 HTTP tests and 17 database rows to pass. Do not mark this catalogue PASS until both outputs are reviewed. `CreateBuildingRequest.cs` was not changed.
+
+
+## 25. Automated validation suite — maximum-length boundary execution
+
+**Test date:** 2026-12-06  
+**Run ID:** `202612061800511570`  
+**PowerShell report:** `tools/ApiValidationTests/results/BuildingValidation-202612061800511570.txt`  
+**Generated SQL:** `tools/ApiValidationTests/results/Verify-BuildingValidationTests-202612061800511570.sql`  
+**API:** `POST http://localhost:8080/api/v1/buildings`
+
+### HTTP execution
+
+The user supplied the complete generated PowerShell report. All 17 tests returned their expected HTTP status and validation behavior.
+
+| Test ID | Scenario | Expected HTTP | Actual HTTP | Result |
+|---|---|---:|---:|---|
+| BLD-CRE-001 | Valid request / positive control | 201 | 201 | PASS |
+| BLD-VAL-001 | Invalid IANA timezone | 400 | 400 | PASS |
+| BLD-VAL-002 | Missing building name | 400 | 400 | PASS |
+| BLD-VAL-003 | Whitespace-only building name | 400 | 400 | PASS |
+| BLD-VAL-004 | Invalid country-code format | 400 | 400 | PASS |
+| BLD-VAL-005 | Whitespace-only city | 400 | 400 | PASS |
+| BLD-VAL-006 | Whitespace-only street address | 400 | 400 | PASS |
+| BLD-VAL-007 | Building name at maximum length (150) | 201 | 201 | PASS |
+| BLD-VAL-008 | Building name exceeds maximum (151) | 400 | 400 | PASS |
+| BLD-VAL-009 | Building plate number at maximum length (50) | 201 | 201 | PASS |
+| BLD-VAL-010 | Building plate number exceeds maximum (51) | 400 | 400 | PASS |
+| BLD-VAL-011 | Postal code at maximum length (20) | 201 | 201 | PASS |
+| BLD-VAL-012 | Postal code exceeds maximum (21) | 400 | 400 | PASS |
+| BLD-VAL-013 | City at maximum length (120) | 201 | 201 | PASS |
+| BLD-VAL-014 | City exceeds maximum (121) | 400 | 400 | PASS |
+| BLD-VAL-015 | Street address at maximum length (255) | 201 | 201 | PASS |
+| BLD-VAL-016 | Street address exceeds maximum (256) | 400 | 400 | PASS |
+
+**HTTP summary:** 17 PASS, 0 FAIL.
+
+### PostgreSQL verification
+
+The generated run-specific SQL was executed in Jam SQL Studio. All 17 rows returned `database_result = PASS`.
+
+| Test ID | Expected buildings | Actual buildings | Expected addresses | Actual addresses | Expected length | Actual length | Result |
+|---|---:|---:|---:|---:|---:|---:|---|
+| BLD-CRE-001 | 1 | 1 | 1 | 1 | — | — | PASS |
+| BLD-VAL-001 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-002 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-003 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-004 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-005 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-006 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-007 | 1 | 1 | 1 | 1 | 150 | 150 | PASS |
+| BLD-VAL-008 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-009 | 1 | 1 | 1 | 1 | 50 | 50 | PASS |
+| BLD-VAL-010 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-011 | 1 | 1 | 1 | 1 | 20 | 20 | PASS |
+| BLD-VAL-012 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-013 | 1 | 1 | 1 | 1 | 120 | 120 | PASS |
+| BLD-VAL-014 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-015 | 1 | 1 | 1 | 1 | 255 | 255 | PASS |
+| BLD-VAL-016 | 0 | 0 | 0 | 0 | — | — | PASS |
+
+**Database summary:** 17 PASS, 0 FAIL.
+
+### Overall result
+
+- HTTP API validation: **17/17 PASS**.
+- PostgreSQL persistence / no-write verification: **17/17 PASS**.
+- Maximum-length acceptance: all five exact-boundary values were persisted at their expected lengths.
+- Over-limit rejection: all five maximum + 1 requests returned HTTP 400 and produced no building or address rows.
+- Positive control: one building and one physical-address row were created.
+
+**Overall suite result: PASS — 17 HTTP tests and 17 database checks.**
+
+The historical failed timezone test in Section 10 records the pre-fix behavior and remains valid historical evidence. The post-fix timezone checks in this run passed; the historical entry is not a current suite failure.
+
+**Scope note:** This run verifies the DTO's declared string-length boundaries and the tested validation rules. It does not verify ISO 3166-1 country-code membership, authorization, malformed JSON behavior, or production deployment security. No changes were made to `CreateBuildingRequest.cs` for this test execution.
