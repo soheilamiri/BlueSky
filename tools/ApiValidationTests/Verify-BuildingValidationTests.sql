@@ -15,6 +15,7 @@ This query is read-only. It does not delete test data.
 */
 
 WITH test_cases (
+    test_id,
     test_name,
     plate_number,
     street_address,
@@ -22,13 +23,13 @@ WITH test_cases (
     expected_address_count
 ) AS (
     VALUES
-        ('Valid request / positive control', 'AUTOVAL-<RUN_ID>-01', 'Validation Suite <RUN_ID> 01', 1, 1),
-        ('Invalid IANA timezone', 'AUTOVAL-<RUN_ID>-02', 'Validation Suite <RUN_ID> 02', 0, 0),
-        ('Missing building name', 'AUTOVAL-<RUN_ID>-03', 'Validation Suite <RUN_ID> 03', 0, 0),
-        ('Whitespace-only building name', 'AUTOVAL-<RUN_ID>-04', 'Validation Suite <RUN_ID> 04', 0, 0),
-        ('Invalid country-code format', 'AUTOVAL-<RUN_ID>-05', 'Validation Suite <RUN_ID> 05', 0, 0),
-        ('Whitespace-only city', 'AUTOVAL-<RUN_ID>-06', 'Validation Suite <RUN_ID> 06', 0, 0),
-        ('Whitespace-only street address', 'AUTOVAL-<RUN_ID>-07', 'Validation Suite <RUN_ID> 07', 0, 0)
+        ('BLD-CRE-001', 'Valid request / positive control', 'AUTOVAL-<RUN_ID>-01', 'Validation Suite <RUN_ID> 01', 1, 1),
+        ('BLD-VAL-001', 'Invalid IANA timezone', 'AUTOVAL-<RUN_ID>-02', 'Validation Suite <RUN_ID> 02', 0, 0),
+        ('BLD-VAL-002', 'Missing building name', 'AUTOVAL-<RUN_ID>-03', 'Validation Suite <RUN_ID> 03', 0, 0),
+        ('BLD-VAL-003', 'Whitespace-only building name', 'AUTOVAL-<RUN_ID>-04', 'Validation Suite <RUN_ID> 04', 0, 0),
+        ('BLD-VAL-004', 'Invalid country-code format', 'AUTOVAL-<RUN_ID>-05', 'Validation Suite <RUN_ID> 05', 0, 0),
+        ('BLD-VAL-005', 'Whitespace-only city', 'AUTOVAL-<RUN_ID>-06', 'Validation Suite <RUN_ID> 06', 0, 0),
+        ('BLD-VAL-006', 'Whitespace-only street address', 'AUTOVAL-<RUN_ID>-07', 'Validation Suite <RUN_ID> 07', 0, 0)
 ),
 observed AS (
     SELECT
@@ -53,6 +54,7 @@ observed AS (
     FROM test_cases AS tc
 )
 SELECT
+    test_id,
     test_name,
     expected_building_count,
     actual_building_count,
