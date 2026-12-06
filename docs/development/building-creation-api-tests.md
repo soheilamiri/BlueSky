@@ -1018,3 +1018,34 @@ The generated run-specific SQL file was executed in Jam SQL Studio. All seven re
 **Evidence limitation:** The supplied console output confirms the HTTP summary and generated report path. The SQL output confirms the permanent IDs and database results. The contents of the text report were not included in the supplied evidence, so the report's per-test description rendering is not independently verified here.
 
 **Next step:** Extend the test catalogue with maximum-length boundary cases. Keep the existing IDs unchanged; assign new permanent IDs and add matching database assertions where applicable. Do not change `CreateBuildingRequest.cs` as part of this test-only step.
+
+
+## 24. Maximum-length boundary test catalogue
+
+**Implementation date:** 2026-12-06  
+**Status:** Added to the PowerShell runner and SQL verification template; execution is **NOT TESTED**.
+
+Ten new cases test five string properties at their declared maximum and at maximum + 1:
+
+| Test ID | Property | Input length | Expected HTTP | Expected database result |
+|---|---|---:|---:|---|
+| BLD-VAL-007 | Name | 150 | 201 | 1 building, 1 address; persisted name length 150 |
+| BLD-VAL-008 | Name | 151 | 400 | 0 buildings, 0 addresses |
+| BLD-VAL-009 | BuildingPlateNumber | 50 | 201 | 1 building, 1 address; persisted plate length 50 |
+| BLD-VAL-010 | BuildingPlateNumber | 51 | 400 | 0 buildings, 0 addresses |
+| BLD-VAL-011 | PostalCode | 20 | 201 | 1 building, 1 address; persisted postal-code length 20 |
+| BLD-VAL-012 | PostalCode | 21 | 400 | 0 buildings, 0 addresses |
+| BLD-VAL-013 | City | 120 | 201 | 1 building, 1 address; persisted city length 120 |
+| BLD-VAL-014 | City | 121 | 400 | 0 buildings, 0 addresses |
+| BLD-VAL-015 | StreetAddress | 255 | 201 | 1 building, 1 address; persisted street-address length 255 |
+| BLD-VAL-016 | StreetAddress | 256 | 400 | 0 buildings, 0 addresses |
+
+Each case has a permanent ID and a three-line description. The script creates unique values for each run. The SQL template checks row counts and, for the five accepted boundary values, verifies the persisted character length.
+
+**Timezone exclusion:** The 100-character timezone limit is not included in this batch. A fabricated 100-character timezone would fail IANA identifier validation independently, so it would not isolate the length boundary. Timezone identifier validity remains covered by BLD-VAL-001 and the valid-timezone positive control.
+
+**Files changed:**
+- `tools/ApiValidationTests/Run-BuildingValidationTests.ps1`
+- `tools/ApiValidationTests/Verify-BuildingValidationTests.sql`
+
+**Next execution:** Pull the changes, run the PowerShell suite, then execute the generated run-specific SQL in Jam SQL Studio. A complete pass requires 17 HTTP tests and 17 database rows to pass. Do not mark this catalogue PASS until both outputs are reviewed. `CreateBuildingRequest.cs` was not changed.
