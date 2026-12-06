@@ -1,11 +1,11 @@
 /*
 BlueSky building creation API validation suite — database verification
 
-Instructions:
+Template instructions:
 1. Run Run-BuildingValidationTests.ps1 from Windows PowerShell.
-2. Copy the Run ID from the generated text report.
-3. Replace every <RUN_ID> below with that exact value (do not include angle brackets).
-4. Execute this entire query in Jam SQL Studio.
+2. The PowerShell script generates a run-specific SQL copy in tools/ApiValidationTests/results/ and inserts the Run ID automatically.
+3. Open the generated Verify-BuildingValidationTests-<RunId>.sql file in Jam SQL Studio and execute the entire query.
+4. Do not execute this template directly; its <RUN_ID> placeholders are replaced in the generated copy.
 
 Expected:
 - The valid positive-control request: 1 building and 1 physical address.
