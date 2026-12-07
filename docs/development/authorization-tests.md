@@ -45,7 +45,7 @@ The following files were inspected on `feature/mvp1-database-foundation`:
 ### 2.3 Existing identity and assignment data
 
 - `users` stores a local UUID, email, optional email verification timestamp, status, and creation timestamp.
-- The `user_external_identities` table, `UserExternalIdentity` entity, and EF Core mapping have been added in migration 004 and the application model. Migration 004 was executed successfully in Jam SQL Studio. PostgreSQL verification confirms all five expected columns, their data types, NOT NULL requirements, and the `gen_random_uuid()` / `now()` defaults. Constraint inspection confirms the primary key, the `user_id` foreign-key constraint, both issuer/subject CHECK constraints, and all five NOT NULL constraints. Index inspection confirms the expected primary-key index, the unique bytewise/case-sensitive `(issuer COLLATE "C", subject COLLATE "C")` index, and the `user_id` lookup index. Constraint-definition inspection confirms that the foreign key references `public.users(id)` with `ON DELETE RESTRICT`, and that issuer and subject must each contain a non-whitespace character. The primary key, all five NOT NULL constraints, and all three expected indexes are verified. Only migration-history recording remains pending.
+- The `user_external_identities` table, `UserExternalIdentity` entity, and EF Core mapping have been added in migration 004 and the application model. Migration 004 was executed successfully in Jam SQL Studio. PostgreSQL verification confirms all five expected columns, their data types, NOT NULL requirements, and the `gen_random_uuid()` / `now()` defaults. Constraint inspection confirms the primary key, the `user_id` foreign-key constraint, both issuer/subject CHECK constraints, and all five NOT NULL constraints. Index inspection confirms the expected primary-key index, the unique bytewise/case-sensitive `(issuer COLLATE "C", subject COLLATE "C")` index, and the `user_id` lookup index. Constraint-definition inspection confirms that the foreign key references `public.users(id)` with `ON DELETE RESTRICT`, and that issuer and subject must each contain a non-whitespace character. The primary key, all five NOT NULL constraints, and all three expected indexes are verified. Migration-history recording is also verified: `public.schema_migrations` contains version `004` with filename `004_user_external_identities.sql` and applied timestamp `2026-12-07 06:57:18.730 +00:00`.
 - `building_admin_assignments` stores building ID, user ID, effective-from, effective-to, and history.
 - Foreign keys connect assignments to a building and a local user.
 - The migration's temporal exclusion constraint prevents overlapping assignment periods for the same building in MVP1.
@@ -79,7 +79,7 @@ Microsoft Entra External ID remains the approved provider direction. Tenant prov
 | Expired/future assignment access denial | No, not through API | No authorization evaluator consumes effective assignments |
 | Platform Administrator API access | No | No persisted platform-role model or protected platform operation |
 | Real Entra token validation | Deferred | External tenant is not provisioned |
-| Provider-independent identity persistence | Schema and EF model verified; issuer/subject resolution logic not implemented | Migration 004 is executed; columns, defaults, constraints, and indexes verified |
+| Provider-independent identity persistence | Schema, EF model, and migration-history record verified; issuer/subject resolution logic not implemented | Migration 004 is executed and recorded; columns, defaults, constraints, indexes, and migration-history row verified |
 | Provider-independent authorization logic | Can be implemented and tested next | It can use controlled test principals and local assignment data without pretending to validate Entra tokens |
 
 ## 4. Permanent authorization test catalogue
@@ -116,10 +116,10 @@ Do not expose a test authentication handler or test-only identity bypass in prod
 ## 6. Step 4 current status
 
 **Repository inspection: COMPLETE.**  
-**Identity mapping schema and EF model: IMPLEMENTED IN SOURCE; BACKEND BUILD PASSED; MIGRATION 004 EXECUTED; COLUMNS, DEFAULTS, CONSTRAINT DEFINITIONS, AND INDEXES VERIFIED.**  
-**Migration history check: initial inspection showed migrations 001, 002, and 003; migration 004 must be recorded only after all schema checks pass.**  
+**Identity mapping schema and EF model: IMPLEMENTED IN SOURCE; BACKEND BUILD PASSED; MIGRATION 004 EXECUTED AND RECORDED; COLUMNS, DEFAULTS, CONSTRAINT DEFINITIONS, AND INDEXES VERIFIED.**  
+**Migration history: VERIFIED — version `004`, filename `004_user_external_identities.sql`, applied at `2026-12-07 06:57:18.730 +00:00`.**  
 **Authorization API tests: NOT TESTED — prerequisites are not implemented.**  
 **Database assignment constraints: present, but not a substitute for API authorization.**  
 **Real Entra token tests: DEFERRED until tenant provisioning.**
 
-The next implementation milestone is to inspect the existing migration-history rows and record migration 004 consistently with the established convention. Platform Administrator schema and bootstrap/transfer design remain a separate prerequisite for platform-level authorization tests.
+The next implementation milestone is to design and implement trusted issuer + subject identity resolution. First-time user provisioning versus linking to an existing local account must be decided before writing that logic. Platform Administrator schema and bootstrap/transfer design remain a separate prerequisite for platform-level authorization tests.
