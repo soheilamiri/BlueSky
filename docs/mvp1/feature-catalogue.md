@@ -122,12 +122,13 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 - A resident may request at most one invitation resend per hour, measured from the last successfully issued invitation email including the initial invitation. Failed email delivery does not start or reset the cooldown.
 - Successfully issuing a replacement invitation immediately invalidates all previous invitation links for that account invitation and starts a new seven-day validity period. Resending does not change membership approval, account status, or building access.
 - Immediately revoke any outstanding invitation when the associated membership is rejected or revoked, the associated contract expires or is revoked, or the local account is administratively disabled. Token validation/acceptance must check current revocation state; an unexpired but revoked token is invalid.
+- If the existing contract is renewed and the renewal is recorded before expiry, preserve the Approved membership and continuous building access; do not require a new request, repeat email verification, or repeat administrator approval. Do not revoke an outstanding invitation solely because the old expiry date was replaced by the timely renewal.
 - The resident accepts the invitation and authenticates through Microsoft Entra External ID; BlueSky links the validated exact issuer + subject pair to the pre-approved local account.
 - Unknown external identities are denied; email alone never links accounts or establishes authorization.
 - Building access requires an active local account, Approved membership, and an eligible active contract.
 - A successful login alone does not create an account, approve membership, or grant building access; unknown identities are denied.
 - The Platform Administrator creates/invites Building Administrator accounts and assigns them to buildings; Building Administrators may invite residents only within their own buildings.
-- Resident invitation validity is approved as seven days from successful issuance. Invitation revocation, single-use behavior, token security, and resend/rate limiting remain to be specified before implementation. Public request-form abuse controls must also be specified before implementation.
+- Resident invitation validity is approved as seven days from successful issuance. Invitation revocation, single-use behavior, token security, and resend/rate limiting are approved design requirements but are not yet implemented. Public request-form abuse controls must also be specified before implementation.
 - An unverified email cannot enter Building Administrator review or complete membership activation.
 - Contract ID submission creates pending membership, not automatic access.
 - Only the authorized Building Administrator can approve or reject membership.
