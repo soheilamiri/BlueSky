@@ -27,7 +27,7 @@ Migrations are applied in ascending numerical order.
 The current MVP1 database foundation includes the following tables:
 
 1. `users`
-2. `user_external_identities` (migration 004 executed; columns/defaults and constraint presence verified; index definitions and constraint semantics pending verification)
+2. `user_external_identities` (migration 004 executed; columns/defaults, constraint presence, and index definitions verified; constraint semantics pending verification)
 3. `physical_addresses`
 4. `buildings`
 5. `building_entrances`
@@ -88,7 +88,7 @@ Migrations must be tested against PostgreSQL before being considered validated.
 
 A migration is not considered fully verified merely because its SQL executed successfully or its table columns exist. Verify all expected constraints and indexes, then record the migration in `schema_migrations` using the existing tracking-table structure.
 
-**Migration 004 current status:** SQL execution succeeded in Jam SQL Studio. Inspection confirmed the five expected columns, data types, NOT NULL requirements, and UUID/timestamp defaults. Constraint inspection confirmed the primary key, `user_id` foreign-key constraint, issuer/subject CHECK constraints, and all five NOT NULL constraints. The foreign-key target/delete behavior, exact CHECK expressions, index definitions, and migration-history recording remain pending.
+**Migration 004 current status:** SQL execution succeeded in Jam SQL Studio. Inspection confirmed the five expected columns, data types, NOT NULL requirements, and UUID/timestamp defaults. Constraint inspection confirmed the primary key, `user_id` foreign-key constraint, issuer/subject CHECK constraints, and all five NOT NULL constraints. Index inspection confirms the primary-key index, the unique bytewise/case-sensitive `(issuer COLLATE "C", subject COLLATE "C")` index, and the `user_id` lookup index. The foreign-key target/delete behavior, exact CHECK expressions, and migration-history recording remain pending.
 
 ## Rollback
 
