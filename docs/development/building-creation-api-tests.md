@@ -1252,3 +1252,24 @@ The test expects a `CountryCode` validation error. Its plate and street values u
 
 **Next step:** Build the API with the package restored. Do not mark BLD-VAL-021 as passed until the build succeeds and the complete 22-case API and SQL verification suite has been rerun.
 
+
+
+### ISO 3166-1 semantic validation — build verification
+
+**Verification date:** 2026-12-07  
+**Status:** **PASS — build only.** Runtime behavior remains NOT TESTED.
+
+The user ran `dotnet build` inside the backend container from `/workspace/backend/BlueSky.Api` after pulling the ISO country-code validation changes.
+
+**Observed build output:**
+
+```text
+Restore complete (109.7s)
+  BlueSky.Api net10.0 succeeded (6.7s) → bin/Debug/net10.0/BlueSky.Api.dll
+
+Build succeeded in 117.4s
+```
+
+**Assessment:** NuGet restore completed and the .NET 10 API project compiled successfully with `HawkN.Iso.Countries` 8.0.2 and the new dependency-injected validation flow. This confirms compilation and package integration; it does not verify the runtime validation response or database behavior.
+
+**Next step:** Restart the Development API using the newly built assembly, execute the complete 22-case PowerShell suite, then run its generated SQL verifier in Jam SQL Studio. BLD-VAL-021 must return HTTP 400 with a `CountryCode` validation error and zero matching building/address rows. Do not mark the semantic-validation test PASS until both HTTP and database evidence are reviewed.
