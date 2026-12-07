@@ -20,9 +20,8 @@ if (-not $ssh) {
 
 $target = "$SshUser@$SshHost"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$logDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "BlueSky-TestResults"
+$logDirectory = $PSScriptRoot
 $logPath = Join-Path $logDirectory "database-integrity-$timestamp.log"
-New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
 
 function Invoke-RemoteCommand {
     param(
