@@ -32,6 +32,7 @@ WITH test_cases (
         ('BLD-VAL-002', 'Missing building name', 'AUTOVAL-<RUN_ID>-03', 'Validation Suite <RUN_ID> 03', FALSE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-003', 'Whitespace-only building name', 'AUTOVAL-<RUN_ID>-04', 'Validation Suite <RUN_ID> 04', FALSE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-004', 'Invalid country-code format', 'AUTOVAL-<RUN_ID>-05', 'Validation Suite <RUN_ID> 05', FALSE, 0, 0, NULL::text, NULL::integer),
+        ('BLD-VAL-021', 'Country code has valid format but is not assigned', 'AUTOVAL-<RUN_ID>-22', 'Validation Suite <RUN_ID> 22', FALSE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-005', 'Whitespace-only city', 'AUTOVAL-<RUN_ID>-06', 'Validation Suite <RUN_ID> 06', FALSE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-006', 'Whitespace-only street address', 'AUTOVAL-<RUN_ID>-07', 'Validation Suite <RUN_ID> 07', TRUE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-007', 'Building name at maximum length (150)', 'AUTOVAL-<RUN_ID>-08', 'Validation Suite <RUN_ID> 08', FALSE, 1, 1, 'name', 150),
@@ -114,7 +115,7 @@ FROM observed
 ORDER BY test_id;
 
 /*
-Expected: twenty-one rows, all database_result = PASS.
+Expected: twenty-two rows, all database_result = PASS.
 For the seven exact-maximum tests, actual_boundary_length must equal the
 configured maximum. This query never deletes test data.
 */
