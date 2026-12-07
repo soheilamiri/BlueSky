@@ -65,7 +65,10 @@
 | BR-133 | The requester must verify the submitted contact email before the membership request becomes visible or reviewable by a Building Administrator. | Confirmed |
 | BR-134 | Successful email verification changes the request state to `Pending`; only then may BlueSky route it to the currently effective Building Administrator for the selected building. | Confirmed |
 | BR-135 | Email verification proves access to the submitted mailbox only; it does not prove identity, Contract ID ownership, contract eligibility, membership approval, or authorization. Email must not be used as an identity key. | Confirmed |
-| BR-136 | Email verification links must expire and be single-use. The exact validity duration and resend/rate-limit policy remain open and must be defined before implementation. | Confirmed |
+| BR-136 | Membership-request email verification links are valid for 24 hours from issuance and are single-use. | Confirmed |
+| BR-137 | A resident may request at most one verification-email resend per hour; the cooldown begins with the last successfully issued email, including the initial email. A failed send does not start or reset the cooldown. | Confirmed |
+| BR-138 | Issuing a replacement verification link immediately invalidates every earlier link for the same membership request. | Confirmed |
+| BR-139 | The resend rate limit applies to resend requests, not link-opening or link-validation attempts; invalid link attempts do not consume the resend allowance. | Confirmed |
 | BR-026 | Spouse and household accounts are excluded from MVP1. | Confirmed |
 | BR-027 | Registration and building membership are separate processes. | Confirmed |
 | BR-028 | Contract ID must be verified against management records. | Confirmed |
