@@ -224,8 +224,10 @@ The architecture separates authentication from application authorization:
 ### 8.3 MVP1 platform roles and future service-desk role
 
 **Approved MVP1 policy (2026-12-07):**
-- MVP1 has exactly one active **Platform Administrator** at a time.
+- MVP1 must have exactly one active **Platform Administrator** across the entire BlueSky platform at all times. The initial Platform Administrator is the founder/operator of BlueSky.
 - The Platform Administrator is responsible for platform-wide administration, including platform-level building provisioning and the assignment of Building Administrators.
+- A Platform Administrator transfer must be performed as one atomic database transaction: close the outgoing assignment and create the incoming assignment together. The platform must not pass through a state with zero or two active Platform Administrators.
+- The initial administrator must be established through a controlled bootstrap process; bootstrap must not remain an ordinary public or unauthenticated provisioning endpoint.
 - MVP1 does not include a **Platform Operator** role or service-desk operator permissions.
 - Platform Administrator privileges and Building Administrator privileges remain distinct. A Building Administrator is scoped to the assigned building and does not gain platform-wide access.
 
@@ -238,12 +240,14 @@ The architecture separates authentication from application authorization:
 
 **Data-model decision boundary:**
 - The single-active-Platform-Administrator rule is an approved business policy.
-- The physical database table design and enforcement mechanism for platform-role assignments are **not approved yet**. This document does not authorize a specific table, index, exclusion constraint, or role schema.
+- A PostgreSQL temporal exclusion constraint is the approved approach for preventing overlapping active Platform Administrator assignment periods.
+- Important limitation: an exclusion constraint prevents overlap (two active assignments) but, by itself, cannot guarantee continuous coverage (at least one active assignment). The transfer workflow and database permissions/transaction boundary must also prevent ending the current assignment without creating its replacement.
+- The physical table design and exact database enforcement details for platform-role assignments are **not approved yet**. This document does not authorize a specific table structure, index definition, or migration.
 - The provider-independent identity mapping and platform authorization schema must be designed separately and reviewed before a SQL migration is written.
 - Preserve role-assignment history when the schema is designed; do not overwrite historical assignments.
 
 **Building Administrator cardinality in MVP1:**
-- MVP1 permits exactly one active Building Administrator per building.
+- MVP1 permits exactly one active Building Administrator per building, independently of the single global Platform Administrator.
 - Preserve assignment history.
 - Supporting multiple active Building Administrators per building is a future capability and requires a deliberate schema and authorization change; it is not part of MVP1.
 
