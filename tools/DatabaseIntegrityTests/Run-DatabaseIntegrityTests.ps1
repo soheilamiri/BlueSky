@@ -38,6 +38,15 @@ if ($LASTEXITCODE -ne 0 -or $containerState -ne "true") {
     throw "Docker container '$ContainerName' is not running."
 }
 
+$databaseName = docker exec $ContainerName printenv DB_NAME
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($databaseName)) {
+    throw "Could not read DB_NAME from container. Refusing to run."
+}
+$confirmation = Read-Host "Type database name [$databaseName] to confirm this is your intended DEVELOPMENT database"
+if ($confirmation -cne $databaseName) {
+    throw "Database name confirmation did not match. No tests were executed."
+}
+
 $command = "cd /workspace/tools/DatabaseIntegrityCheck && dotnet run"
 $output = & docker exec $ContainerName bash -lc $command 2>&1
 $dockerExitCode = $LASTEXITCODE
