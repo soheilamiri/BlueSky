@@ -196,6 +196,18 @@ $InvalidCountryBody = @{
     }
 }
 
+$UnassignedCountryBody = @{
+    name = "Validation Suite Unassigned Country Code"
+    buildingPlateNumber = "$Prefix-22"
+    timezone = "Europe/Helsinki"
+    address = @{
+        countryCode = "QQ"
+        postalCode = "00100"
+        city = "Helsinki"
+        streetAddress = "$StreetPrefix 22"
+    }
+}
+
 $WhitespaceCityBody = @{
     name = "Validation Suite Whitespace City"
     buildingPlateNumber = "$Prefix-06"
@@ -257,6 +269,11 @@ Invoke-BuildingApiTest -TestId "BLD-VAL-004" -Name "Country code is not two uppe
     "Expects HTTP 400 with a CountryCode validation error."
     "Verifies the DTO's country-code format rule."
 ) -RequestBody $InvalidCountryBody -ExpectedStatus 400 -ExpectedErrorKey "CountryCode"
+Invoke-BuildingApiTest -TestId "BLD-VAL-021" -Name "Country code has valid format but is not assigned" -Description @(
+    "Supplies QQ, a two-letter code in an ISO 3166-1 user-assigned range rather than an officially assigned country code."
+    "Expects HTTP 400 with a CountryCode validation error."
+    "Distinguishes semantic country-code validation from the existing two-uppercase-letter format check."
+) -RequestBody $UnassignedCountryBody -ExpectedStatus 400 -ExpectedErrorKey "CountryCode"
 Invoke-BuildingApiTest -TestId "BLD-VAL-005" -Name "Whitespace-only city" -Description @(
     "Supplies spaces only for the required City property."
     "Expects HTTP 400 with a City validation error."
@@ -441,7 +458,7 @@ Add-ReportLine "A run-specific SQL file is generated automatically; no manual Ru
 Add-ReportLine "Generated SQL: $SqlReportPath"
 Add-ReportLine "Open that generated file in Jam SQL Studio and execute the entire query."
 Add-ReportLine "Expected database result: the positive control and seven exact-maximum boundary cases each have 1 building and 1 address;"
-Add-ReportLine "all thirteen invalid requests have 0 buildings and 0 addresses."
+Add-ReportLine "all fourteen invalid requests have 0 buildings and 0 addresses."
 Add-ReportLine ""
 Add-ReportLine "HTTP test status and database integrity are separate checks."
 Add-ReportLine "A complete PASS requires both this report and the SQL verification to match expectations."
