@@ -60,6 +60,7 @@
 | BR-128 | A resident may submit a pre-account membership request containing the selected building, Contract ID, full name, contact email, and contact mobile. | Confirmed |
 | BR-129 | The Building Administrator must verify both the Contract ID and the submitted full name against the building's management records before approving a membership request. | Confirmed |
 | BR-130 | Contact email and contact mobile are contact details only; neither is an identity credential or a basis for account linking or building authorization. | Confirmed |
+| BR-131 | If a membership request's building has no currently effective Building Administrator assignment, BlueSky must retain the request as Pending and escalate it to the Platform Administrator; it must not discard the request or route it to an arbitrary administrator. | Confirmed |
 | BR-026 | Spouse and household accounts are excluded from MVP1. | Confirmed |
 | BR-027 | Registration and building membership are separate processes. | Confirmed |
 | BR-028 | Contract ID must be verified against management records. | Confirmed |
