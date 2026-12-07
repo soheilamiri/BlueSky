@@ -1345,3 +1345,22 @@ The user supplied the Jam SQL Studio verification row:
 This confirms that semantic country-code validation rejects an unassigned two-letter code before the building creation service persists data. The test ID and expected behavior were not changed.
 
 **Suite status:** This evidence closes BLD-VAL-021 only. The complete 22-case suite remains **UNVERIFIED** until the results for the other 21 cases are reviewed.
+
+
+### Full 22-case API validation — HTTP execution report
+
+**Execution date:** 2026-12-07  
+**Evidence supplied:** User-reported PowerShell suite summary.
+
+**HTTP suite result:** 22/22 PASS, 0 FAIL.
+
+The user reports that all 22 permanent API test cases in `Run-BuildingValidationTests.ps1` passed, including BLD-VAL-021 for unassigned country code `QQ`. The detailed per-test HTTP report and run ID were not supplied in this update, so this entry records the reported aggregate result rather than reproducing individual response evidence.
+
+**Database verification:** **PENDING.** The full 22-row SQL verification output for this same execution has not yet been supplied. The previously recorded BLD-VAL-021 SQL result is PASS, but it does not establish database outcomes for the other 21 cases in this run.
+
+**Current milestone status:**
+- HTTP API validation: **22/22 PASS (user-reported)**
+- PostgreSQL persistence/no-write verification: **PENDING full-run evidence**
+- Overall 22-case validation milestone: **NOT CLOSED**
+
+**Next step:** Execute the generated run-specific SQL file for this PowerShell run in Jam SQL Studio and provide the 22-row result table. A full database PASS requires every row to show `database_result = PASS`.
