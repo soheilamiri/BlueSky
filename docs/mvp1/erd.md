@@ -210,6 +210,7 @@ Do not add chat, internal notes, resident-configurable notification preferences,
 
 ## 6. Related documentation
 
+- [Product Roadmap — MVP2 to MVP5](../product-roadmap.md)
 - [MVP1 Scope](mvp1-scope.md)
 - [Feature Catalogue](feature-catalogue.md)
 - [Business Rules](business-rules.md)
