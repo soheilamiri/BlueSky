@@ -1,6 +1,6 @@
 # BlueSky — MVP1 Entity Relationship Model
 
-**Version:** 1.2  
+**Version:** 1.3  
 **Status:** Logical data model; physical PostgreSQL design baseline  
 **Date:** 2026-12-07
 
@@ -32,13 +32,18 @@ Design principles:
 | apartments | Apartments on a floor | id, floor_id, apartment_number, status |
 
 MVP1 authorization cardinality decisions:
-- Exactly one active Platform Administrator must exist across BlueSky at all times; the founder/operator is the initial Platform Administrator.
-- A Platform Administrator transfer closes the outgoing assignment and creates the incoming assignment atomically; the platform must never have zero or two active Platform Administrators.
-- Exactly one active Building Administrator exists per building in MVP1; retain assignment history.
-- Multiple active Building Administrators per building are a possible future capability, not an MVP1 requirement.
-- A separate Platform Operator role for future service-desk support is a planned future capability, not an MVP1 role.
+- Exactly one active Platform Administrator must exist globally through MVP1–MVP4; the founder/operator is the initial Platform Administrator. Multiple active Platform Administrators may be permitted in MVP5 or MVP6, subject to a deliberate policy and authorization change.
+- A Platform Administrator transfer closes the outgoing assignment and creates the incoming assignment atomically; the platform must never have zero or two active Platform Administrators while the single-admin policy is in force.
+- Exactly one active Building Administrator exists per building in MVP1. Multiple active Building Administrators per building are planned for MVP3 or MVP4.
+- A separate Platform Operator role for future service-desk support is planned, but is not an MVP1 role and is distinct from Platform Administrator.
+- Preserve assignment history for all administrator roles.
 
-These are approved business-policy decisions, not approval of a physical platform-role schema. A PostgreSQL temporal exclusion constraint is the approved approach for preventing overlapping Platform Administrator assignment periods. An exclusion constraint alone cannot guarantee that at least one administrator always exists; an atomic replacement workflow and restricted mutation path must prevent a vacancy. This ERD intentionally does not define a platform-role assignment table or its exact constraints. The table structure, role-assignment history model, and detailed database enforcement remain open for separate design review.
+These are approved business-policy decisions, not approval of a physical platform-role schema. A PostgreSQL temporal exclusion constraint is the approved approach for preventing overlapping Platform Administrator assignment periods while the single-admin policy applies. An exclusion constraint alone cannot guarantee that at least one administrator always exists; an atomic replacement workflow and restricted mutation path must prevent a vacancy. This ERD intentionally does not define a platform-role assignment table or its exact constraints. The table structure, role-assignment history model, and detailed database enforcement remain open for separate design review.
+
+**Building Administrator database evolution:**
+- MVP1's current temporal exclusion constraint is scoped to `building_id`, so overlapping active assignments for the same building are prevented.
+- Before enabling multiple active Building Administrators in MVP3 or MVP4, a numbered SQL migration must replace that constraint with a temporal exclusion constraint scoped to `(building_id, user_id)`. Different users may then have overlapping assignments for one building, while one user's own assignment periods for that building cannot overlap.
+- The API authorization model must recognize all currently effective Building Administrator assignments after that migration. The MVP1 single-administrator rule remains enforced by the existing database constraint until the planned migration is applied.
 
 A physical address may contain multiple buildings. A building belongs to exactly one physical address. Building plate number is unique within the physical address, not globally. Each building may have multiple entrances. Portal access codes are secrets: store using an appropriate secret-protection mechanism, restrict access, audit changes, and never include them in ordinary resident API responses.
 
