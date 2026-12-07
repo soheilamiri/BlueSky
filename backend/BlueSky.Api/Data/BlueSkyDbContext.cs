@@ -10,6 +10,9 @@ public sealed class BlueSkyDbContext(DbContextOptions<BlueSkyDbContext> options)
 {
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<UserExternalIdentity> UserExternalIdentities
+        => Set<UserExternalIdentity>();
+
     public DbSet<PhysicalAddress> PhysicalAddresses => Set<PhysicalAddress>();
 
     public DbSet<Building> Buildings => Set<Building>();
@@ -26,6 +29,7 @@ public sealed class BlueSkyDbContext(DbContextOptions<BlueSkyDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new UserConfiguration());
+        modelBuilder.ApplyConfiguration(new UserExternalIdentityConfiguration());
         modelBuilder.ApplyConfiguration(new PhysicalAddressConfiguration());
         modelBuilder.ApplyConfiguration(new BuildingConfiguration());
         modelBuilder.ApplyConfiguration(new BuildingEntranceConfiguration());
