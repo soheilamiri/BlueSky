@@ -1273,3 +1273,21 @@ Build succeeded in 117.4s
 **Assessment:** NuGet restore completed and the .NET 10 API project compiled successfully with `HawkN.Iso.Countries` 8.0.2 and the new dependency-injected validation flow. This confirms compilation and package integration; it does not verify the runtime validation response or database behavior.
 
 **Next step:** Restart the Development API using the newly built assembly, execute the complete 22-case PowerShell suite, then run its generated SQL verifier in Jam SQL Studio. BLD-VAL-021 must return HTTP 400 with a `CountryCode` validation error and zero matching building/address rows. Do not mark the semantic-validation test PASS until both HTTP and database evidence are reviewed.
+
+
+### BLD-VAL-021 — post-implementation database verification
+
+**Verification date:** 2026-12-07  
+**Evidence supplied:** Jam SQL Studio result for BLD-VAL-021.
+
+| Test ID | Scenario | Expected buildings | Actual buildings | Expected addresses | Actual addresses | Database result |
+|---|---|---:|---:|---:|---:|---|
+| BLD-VAL-021 | Country code has valid format but is not assigned (`QQ`) | 0 | 0 | 0 | 0 | PASS |
+
+**Assessment:** The database contains no building or physical-address row matching the BLD-VAL-021 test fixture. This verifies the no-persistence requirement for the unassigned country code.
+
+**Evidence limitation:** The supplied SQL result does not include the HTTP status or response body. Therefore, the expected HTTP 400 response and `CountryCode` validation error remain **UNVERIFIED**. Results for the other 21 suite cases were not included in this evidence.
+
+**Current status:** BLD-VAL-021 database assertion **PASS**; BLD-VAL-021 HTTP assertion **UNVERIFIED**; complete 22-case suite **UNVERIFIED**.
+
+**Next step:** Provide the PowerShell runner's per-test output or report for BLD-VAL-021 and the overall suite summary. Do not mark the complete suite PASS until all HTTP cases and database assertions have been reviewed.
