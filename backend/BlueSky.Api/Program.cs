@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using BlueSky.Api.Contracts.Buildings;
 using BlueSky.Api.Data;
 using BlueSky.Api.Services.Buildings;
+using HawkN.Iso.Countries;
+using HawkN.Iso.Countries.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Npgsql;
@@ -22,6 +24,7 @@ builder.Services.AddDbContext<BlueSkyDbContext>(options =>
 
 builder.Services.AddScoped<PhysicalAddressResolver>();
 builder.Services.AddScoped<BuildingCreationService>();
+builder.Services.AddCountryCodeService();
 
 builder.Services.AddOpenApi();
 
@@ -129,9 +132,10 @@ if (app.Environment.IsDevelopment())
     app.MapPost("/api/v1/buildings", async (
         CreateBuildingRequest request,
         BuildingCreationService buildingService,
+        ICountryCodeService countryCodeService,
         CancellationToken cancellationToken) =>
     {
-        var validationErrors = ValidateCreateBuildingRequest(request);
+        var validationErrors = ValidateCreateBuildingRequest(request, countryCodeService);
 
         if (validationErrors.Count > 0)
         {
@@ -157,7 +161,8 @@ app.MapGet("/health/live", () => Results.Ok(new
 app.Run();
 
 static Dictionary<string, string[]> ValidateCreateBuildingRequest(
-    CreateBuildingRequest request)
+    CreateBuildingRequest request,
+    ICountryCodeService countryCodeService)
 {
     var validationResults = new List<ValidationResult>();
 
@@ -180,6 +185,21 @@ static Dictionary<string, string[]> ValidateCreateBuildingRequest(
             new ValidationContext(request.Address),
             validationResults,
             validateAllProperties: true);
+
+        // The regex attribute checks Alpha-2 syntax; the country service checks assignment.
+        var countryCode = request.Address.CountryCode;
+        if (countryCode is { Length: 2 } &&
+            countryCode.All(character => character is >= 'A' and <= 'Z'))
+        {
+            var countryCodeResult = countryCodeService.ValidateByCode(countryCode, out _);
+
+            if (!countryCodeResult.IsValid)
+            {
+                validationResults.Add(new ValidationResult(
+                    "The CountryCode field must contain an assigned ISO 3166-1 alpha-2 country code.",
+                    [nameof(CreatePhysicalAddressRequest.CountryCode)]));
+            }
+        }
     }
 
     return validationResults
