@@ -33,6 +33,7 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 | F-013 | Contract-storage relationship | Zero or multiple storage assignments | Must | System |
 | F-014 | Pre-account membership request | Resident submits selected building, Contract ID, full name, contact email, and contact mobile through a public form before account activation; request does not create an account or grant access | Must | Resident |
 | F-046 | Duplicate membership request prevention | Enforce one active request per Contract ID; return a neutral response for duplicates, preserve rejected/revoked history, and permit a new request after rejection or revocation | Must | System |
+| F-047 | Membership resubmission after rejection | Allow immediate new submission after rejection without a waiting period; require fresh CAPTCHA, email verification, and Building Administrator review while preserving the rejected request | Must | Resident / System |
 | F-045 | Unverified mobile contact collection | Collect the resident's mobile number as a contact detail; do not require SMS OTP or mobile ownership verification in MVP1 | Must | Resident / System |
 | F-044 | Mandatory public-form CAPTCHA | Require successful server-side CAPTCHA validation for every public pre-account membership-request submission before acceptance; reject missing or invalid challenges | Must | System |
 | F-015 | Contract verification | Verify both Contract ID and submitted full name against management records | Must | Building Admin |
