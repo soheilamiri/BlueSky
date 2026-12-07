@@ -27,7 +27,7 @@ Migrations are applied in ascending numerical order.
 The current MVP1 database foundation includes the following tables:
 
 1. `users`
-2. `user_external_identities` (added by migration 004; application schema verification pending)
+2. `user_external_identities` (migration 004 executed; initial column/default verification passed; constraints and indexes pending verification)
 3. `physical_addresses`
 4. `buildings`
 5. `building_entrances`
@@ -42,7 +42,7 @@ The current database has been inspected and the following properties verified:
 - UUID primary keys with `gen_random_uuid()` defaults.
 - Foreign-key relationships with `ON DELETE RESTRICT`.
 - Case-insensitive unique user email addresses.
-- External identity uniqueness by exact, case-sensitive `(issuer, subject)` pair (migration 004; execution not yet verified).
+- External identity uniqueness by exact, case-sensitive `(issuer, subject)` pair (defined by migration 004; database index verification pending).
 - Unique building plate numbers within the same physical address.
 - Check constraints for required text fields.
 - Exclusion constraint preventing overlapping administrator assignments for the same building.
@@ -86,7 +86,9 @@ The MVP1 schema baseline and the two current migrations have passed the manual s
 
 Migrations must be tested against PostgreSQL before being considered validated.
 
-A migration is not considered successful merely because its SQL file was created.
+A migration is not considered fully verified merely because its SQL executed successfully or its table columns exist. Verify all expected constraints and indexes, then record the migration in `schema_migrations` using the existing tracking-table structure.
+
+**Migration 004 current status:** SQL execution succeeded in Jam SQL Studio. Initial inspection confirmed the five expected columns, data types, NOT NULL requirements, and UUID/timestamp defaults. Foreign-key and CHECK constraints, index definitions, and migration-history recording are still pending.
 
 ## Rollback
 
