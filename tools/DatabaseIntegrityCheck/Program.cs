@@ -281,12 +281,12 @@ async Task DeleteRestrictionAsync()
             command.Parameters.AddWithValue("id", addressId);
             await command.ExecuteNonQueryAsync();
         }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation
+        catch (PostgresException ex) when (ex.SqlState == "23001"
                                            && ex.ConstraintName == "fk_buildings_physical_address")
         { rejected = true; }
 
         if (!rejected)
-            throw new InvalidOperationException("A physical address referenced by a building was deleted.");
+            throw new InvalidOperationException("Expected PostgreSQL RESTRICT violation (SQLSTATE 23001) from fk_buildings_physical_address when deleting a referenced address.");
     }
     finally { await tx.RollbackAsync(); }
 }
