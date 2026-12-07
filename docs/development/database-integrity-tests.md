@@ -69,7 +69,7 @@ The script:
 4. Requires the operator to type the exact database name.
 5. Runs the .NET integration harness inside the remote backend container.
 6. Validates that exactly the seven expected test IDs each appear once and each reports PASS.
-7. Saves complete output and connection metadata on Windows under `%TEMP%\BlueSky-TestResults\database-integrity-<timestamp>.log`.
+7. Saves the test output and connection metadata beside the PowerShell runner: `tools/DatabaseIntegrityTests/database-integrity-<timestamp>.log`.
 8. Returns a non-zero error if SSH, Docker, the harness, or result validation fails.
 
 To target a differently named backend container:
