@@ -118,6 +118,7 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 - If no active Building Administrator assignment exists, the request remains Pending and is escalated to the Platform Administrator; it is not discarded or routed arbitrarily. This fallback is an approved MVP1 business rule.
 - BlueSky prepares the pending local account/invitation and sends the resident invitation only after membership approval for an eligible contract.
 - A resident account invitation is valid for seven days from successful issuance and is rejected at or after its expiry instant, even if unused. Expiry does not automatically approve, reject, or delete the underlying membership.
+- A resident account invitation is single-use. Successful acceptance permanently consumes its token; replay from any browser or device is rejected. Failed or incomplete acceptance does not consume it. Token consumption and account activation occur atomically to prevent concurrent duplicate activation.
 - The resident accepts the invitation and authenticates through Microsoft Entra External ID; BlueSky links the validated exact issuer + subject pair to the pre-approved local account.
 - Unknown external identities are denied; email alone never links accounts or establishes authorization.
 - Building access requires an active local account, Approved membership, and an eligible active contract.
