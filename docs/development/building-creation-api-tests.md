@@ -1191,3 +1191,29 @@ The user supplied the complete 21-row SQL verification result. Every row returne
 **Assessment:** PostgreSQL persistence and no-write assertions passed for all 21 cases. The SQL result does not independently report HTTP status codes; therefore this section records the database verification as PASS and does not infer a separate HTTP summary from the SQL output alone.
 
 **Overall database result for Run ID `202612061831269454`: PASS — 21/21 checks.**
+
+
+## 28. ISO 3166-1 country-code semantic validation — test-first case
+
+**Implementation date:** 2026-12-07  
+**Status:** Test added; execution **NOT TESTED**. Application validation is not yet changed.
+
+The current DTO constraint `^[A-Z]{2}$` verifies only the two-uppercase-letter syntax. It does not distinguish officially assigned ISO 3166-1 alpha-2 codes from user-assigned code ranges.
+
+One test was added to isolate that semantic gap:
+
+| Test ID | Input | Expected HTTP | Expected database result |
+|---|---|---:|---|
+| BLD-VAL-021 | `QQ` — two uppercase letters in an ISO user-assigned range, not an officially assigned country code | 400 | 0 buildings, 0 physical addresses |
+
+The test expects a `CountryCode` validation error. Its plate and street values use the run-specific suffix `22`, so the SQL verifier can confirm that the rejected request created no records.
+
+**Files changed:**
+- `tools/ApiValidationTests/Run-BuildingValidationTests.ps1`
+- `tools/ApiValidationTests/Verify-BuildingValidationTests.sql`
+
+**Current expected suite size:** 22 HTTP cases and 22 database verification rows: eight positive requests and fourteen rejected requests.
+
+**Important:** The API currently has only the two-letter format annotation. Until semantic validation is implemented, BLD-VAL-021 is expected to expose the gap and may return HTTP 201. Do not treat that expected red test as a regression in the existing 21 cases. Existing test IDs are unchanged.
+
+**Next step:** Execute the suite once to establish the current behavior. Then implement assigned-code validation in a separate code change and rerun the same permanent test ID. Do not change the test's expected behavior to accommodate the current implementation.
