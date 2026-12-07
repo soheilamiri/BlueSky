@@ -1422,3 +1422,52 @@ The user supplied the complete 22-row result table for the generated SQL verific
 **Scope boundary:** This milestone validates the tested request-validation and persistence behavior of the Development building-creation endpoint. It does not establish authentication/authorization, production deployment security, concurrency under this API test suite, or end-to-end frontend behavior.
 
 **Next development stage:** Review and implement the building-creation authorization boundary before exposing the endpoint beyond local Development. The current route is Development-only and has no authentication; production use must not rely on the environment restriction as an authorization control.
+
+
+## Backend test inventory — Step 1
+
+**Review date:** 2026-12-07  
+**Branch:** `feature/mvp1-database-foundation`  
+**Review type:** Repository inspection only; no tests were executed during this inventory.
+
+### Existing test and verification assets
+
+| ID | Asset | Type | Current coverage | Assessment |
+|---|---|---|---|---|
+| INV-001 | `tools/ApiValidationTests/Run-BuildingValidationTests.ps1` | PowerShell HTTP test runner | 22 permanent building-creation API cases covering valid creation, required fields, whitespace, timezone, country-code format/assignment, and string-length boundaries | Existing automated API validation catalogue; latest recorded run is 22/22 HTTP PASS and 22/22 PostgreSQL verification PASS |
+| INV-002 | `tools/ApiValidationTests/Verify-BuildingValidationTests.sql` | Manual SQL verification script | Verifies persisted building/address counts and boundary lengths for the API test fixtures | Companion database verifier; executed manually in Jam SQL Studio |
+| INV-003 | `tools/EfCoreIntegrationCheck/Program.cs` | Standalone .NET console integration-check utility | User insert/select, physical-address insert/resolve, normalization, eight concurrent address resolutions, building creation, same-address/different-plate behavior, duplicate plate rejection, and cleanup | Existing integration checks; not a test-framework project and no permanent per-case test IDs or structured result catalogue |
+| INV-004 | `tools/DbConnectionCheck/Program.cs` | Standalone .NET console smoke-check utility | Opens PostgreSQL connection and reports database/user/server version | Connectivity smoke check only; not an application test |
+| INV-005 | `database/README.md` migration smoke-test record | Manual database verification documentation | Fresh isolated database migration smoke test and schema-property inspection | Manual evidence; not an automated migration test |
+| INV-006 | `docs/development/backend-container-setup.md` | Environment/setup documentation | Build, run, health endpoint and development environment checks | Documents setup verification; not a test suite |
+
+### Test-framework and CI inventory
+
+- No dedicated .NET test project was found in the repository tree.
+- No xUnit, NUnit, or MSTest project/configuration was found.
+- The two projects under `tools/` are executable console utilities, not test-framework projects.
+- No frontend test project is present in the inspected repository tree.
+- No GitHub Actions workflow files were present in the inspected repository tree.
+- The PowerShell API suite and SQL verifier are separate assets; the SQL checks are not automatically invoked by the PowerShell runner.
+
+### Known coverage gaps carried into Steps 2–5
+
+| Gap ID | Area | Current evidence | Required follow-up |
+|---|---|---|---|
+| INV-GAP-001 | Transaction rollback | No explicit rollback/failure-injection test found | Add a deterministic test proving partial building/address writes are rolled back |
+| INV-GAP-002 | Building Administrator authorization | No authenticated API test harness or authorization test found | Test authorized access and denial for a non-admin identity |
+| INV-GAP-003 | Cross-building isolation | No test found | Prove an administrator assigned to Building A cannot access Building B |
+| INV-GAP-004 | Platform Administrator authorization | No platform-role authorization test found | Define and test platform-level access boundaries when the role model is implemented |
+| INV-GAP-005 | Platform Administrator transfer | No transfer workflow or test found | Defer until the platform administrator assignment workflow exists |
+| INV-GAP-006 | Real Entra External ID authentication | External tenant is not yet provisioned | Deferred until tenant setup; do not simulate this as a real-token test |
+| INV-GAP-007 | Automated test framework / CI | No dedicated test project or workflow found | Decide and establish an automated test project and CI execution path after reviewing the existing utilities |
+| INV-GAP-008 | Production security configuration | Setup and code exist, but no consolidated production security test/review record found | Review environment-only endpoints, authentication enforcement, secrets, database privileges, and deployment settings |
+
+### Step 1 conclusion
+
+The repository has meaningful manual and executable verification assets, but it does not yet have a conventional automated .NET test suite or CI test pipeline. The existing 22-case building API validation suite is the strongest repeatable test catalogue. The EF Core integration utility already covers several database/service behaviors, but its results are currently grouped into one console run rather than separately identified test cases.
+
+No existing test was changed, removed, or rerun as part of this inventory. Existing test IDs remain permanent and must not be renumbered. New executable tests must follow the repository's permanent-ID convention and be added to the appropriate test catalogue.
+
+**Step 1 status: COMPLETE — repository inventory reviewed.**  
+**Next step: Step 2 — database integrity regression.** Begin by reviewing the existing migration constraints and integration utility, then design one explicit rollback test before execution. Do not mark any unexecuted check as PASS.
