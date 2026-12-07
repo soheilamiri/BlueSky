@@ -45,7 +45,7 @@ The following files were inspected on `feature/mvp1-database-foundation`:
 ### 2.3 Existing identity and assignment data
 
 - `users` stores a local UUID, email, optional email verification timestamp, status, and creation timestamp.
-- The current `User` entity and EF configuration do not store an external identity issuer/subject mapping.
+- The `user_external_identities` table, `UserExternalIdentity` entity, and EF Core mapping have been added in migration 004 and the application model. The migration has not yet been applied or verified against PostgreSQL.
 - `building_admin_assignments` stores building ID, user ID, effective-from, effective-to, and history.
 - Foreign keys connect assignments to a building and a local user.
 - The migration's temporal exclusion constraint prevents overlapping assignment periods for the same building in MVP1.
@@ -77,6 +77,7 @@ Microsoft Entra External ID remains the approved provider direction. Tenant prov
 | Expired/future assignment access denial | No, not through API | No authorization evaluator consumes effective assignments |
 | Platform Administrator API access | No | No persisted platform-role model or protected platform operation |
 | Real Entra token validation | Deferred | External tenant is not provisioned |
+| Provider-independent identity persistence | Implemented in source; database verification pending | Migration 004 and EF mapping are committed; issuer/subject resolution logic is not implemented yet |
 | Provider-independent authorization logic | Can be implemented and tested next | It can use controlled test principals and local assignment data without pretending to validate Entra tokens |
 
 ## 4. Permanent authorization test catalogue
@@ -100,7 +101,7 @@ For BLD-SEC-003, the API must choose a consistent response policy. Returning 404
 
 ## 5. Recommended implementation sequence
 
-1. **Define the provider-independent authorization boundary.** Establish how an authenticated external identity maps to a local BlueSky user using stable issuer plus subject. Email is not an identity key.
+1. **Persist provider-independent identity mapping. COMPLETE IN SOURCE; NOT YET DATABASE-VERIFIED.** Migration 004, entity, EF configuration, and DbContext registration are committed. Next, apply and verify the migration, then implement lookup/resolution from validated issuer + subject to a local user. Email is not an identity key.
 2. **Implement Building Administrator authorization evaluation.** Resolve the local user and evaluate the current assignment using server time and the half-open interval `effective_from <= now < effective_to`; a null `effective_to` means no scheduled end.
 3. **Create a protected building-scoped test endpoint or testable application operation.** Do not use the current unauthenticated Development provisioning endpoint as evidence of authorization.
 4. **Create a dedicated automated test project and test authentication handler.** Use controlled principals for provider-independent authorization tests. Clearly label these as authorization tests, not Entra token-validation tests.
@@ -113,6 +114,7 @@ Do not expose a test authentication handler or test-only identity bypass in prod
 ## 6. Step 4 current status
 
 **Repository inspection: COMPLETE.**  
+**Identity mapping schema and EF model: IMPLEMENTED IN SOURCE; BUILD AND DATABASE VERIFICATION PENDING.**  
 **Authorization API tests: NOT TESTED — prerequisites are not implemented.**  
 **Database assignment constraints: present, but not a substitute for API authorization.**  
 **Real Entra token tests: DEFERRED until tenant provisioning.**
