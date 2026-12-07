@@ -219,16 +219,25 @@ The architecture separates authentication from application authorization:
 - Email is a contact and communication attribute, not the external identity key. Email changes must not silently create a new BlueSky user or transfer an account.
 - **MVP1 onboarding policy (approved 2026-12-07):** the Platform Administrator creates/invites Building Administrator accounts and assigns them to buildings; a Building Administrator may invite residents only within their own building. A resident must authenticate through Microsoft Entra External ID and activate/link only an approved pre-existing local account or invitation. A valid login alone must not auto-create a BlueSky user or grant building access. Unknown identities are denied. Email alone must never link accounts or establish authorization.
 **Approved resident onboarding sequence (2026-12-07):**
-  1. The resident submits a membership request identifying the building and Contract ID. The exact pre-account request channel is still to be designed.
-  2. The Building Administrator for that building verifies the Contract ID against management records.
-  3. The Building Administrator approves or rejects the membership request. Approval is permitted only for an eligible, active contract, and one Contract ID may have at most one Approved membership.
-  4. After approval, BlueSky creates or prepares the pending local account/invitation and sends the invitation to the resident's verified contact channel.
-  5. The resident accepts the invitation and authenticates through Microsoft Entra External ID.
-  6. BlueSky validates the token and links the authenticated identity to the pre-approved local account using the exact issuer + subject pair. The invitation must not let the client choose or overwrite that identity mapping.
-  7. Building access is granted only when the local account is active, membership is Approved, and the associated contract remains eligible and active.
+  1. The resident submits a pre-account membership request through a public BlueSky form. The form collects the selected building, Contract ID, full name, contact email, and contact mobile. These are membership-request and contact details; email and mobile are not identity credentials.
+  2. BlueSky resolves the selected building to its internal `building_id` and stores the request as Pending. The request does not create a user account, approve membership, or grant building access.
+  3. BlueSky routes the request server-side to the active Building Administrator assignment for that `building_id`. The resident cannot choose an administrator or supply an administrator ID. The API must evaluate the current effective assignment, not trust client-supplied role or assignment data.
+  4. The Building Administrator reviews the request for their own building and verifies both the Contract ID and the submitted full name against management records.
+  5. The Building Administrator approves or rejects the request. Approval is permitted only for an eligible, active contract, and one Contract ID may have at most one Approved membership.
+  6. After approval, BlueSky creates or prepares the pending local account/invitation and sends the invitation to the resident's verified contact channel.
+  7. The resident accepts the invitation and authenticates through Microsoft Entra External ID.
+  8. BlueSky validates the token and links the authenticated identity to the pre-approved local account using the exact issuer + subject pair. The invitation must not let the client choose or overwrite that identity mapping.
+  9. Building access is granted only when the local account is active, membership is Approved, and the associated contract remains eligible and active.
+
+**Proposed server-side request routing behavior:**
+- The public form should let the resident select an existing building from BlueSky's available building list; the backend resolves that selection to the canonical internal `building_id`. A free-text building name must not be used as the authorization or routing key.
+- The backend stores the request with that `building_id`, then resolves the currently effective Building Administrator assignment for the same building.
+- The administrator dashboard/API must return only requests belonging to buildings for which the authenticated administrator has a currently effective assignment.
+- If no active Building Administrator assignment exists, retain the request as Pending and escalate it to the Platform Administrator for assignment/handling; do not discard it or route it to an arbitrary administrator.
+- The resident-facing response should not disclose whether a Contract ID or full name matches management records.
 - A valid Entra login alone never creates an account, approves membership, or grants building access. Unknown identities and expired, revoked, or otherwise invalid invitations are denied.
 - The Platform Administrator creates/invites Building Administrator accounts and assigns them to buildings. A Building Administrator may invite residents only within their own building; they cannot create or assign another Building Administrator.
-- Invitation token generation/storage, expiry, revocation, resend/rate-limit behavior, verified contact-channel rules, and the unauthenticated membership-request channel remain design items. Define them before implementing invitation persistence or onboarding endpoints.
+- Invitation token generation/storage, expiry, revocation, resend/rate-limit behavior, and verified contact-channel rules remain design items. Define them before implementing invitation persistence or onboarding endpoints. The public pre-account membership-request form and its required fields are approved; the server-side building-ID routing behavior above is the proposed technical design.
 - Building authorization is evaluated by the API against current, effective `building_admin_assignments` for the requested building. A client-supplied building ID or an unverified role claim must never establish building access.
 - Platform-level privileges are separate from building assignments and must be explicitly represented and managed by BlueSky. The current schema does not yet contain a platform-role assignment model; its design is a prerequisite to implementation.
 - Tenant isolation must be enforced server-side for every building-scoped query and operation.
