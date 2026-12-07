@@ -1471,3 +1471,14 @@ No existing test was changed, removed, or rerun as part of this inventory. Exist
 
 **Step 1 status: COMPLETE — repository inventory reviewed.**  
 **Next step: Step 2 — database integrity regression.** Begin by reviewing the existing migration constraints and integration utility, then design one explicit rollback test before execution. Do not mark any unexecuted check as PASS.
+
+
+## 23. Related database-integrity test suite
+
+Database constraint, transaction, referential-integrity, normalization, and concurrency regression tests are maintained separately in:
+
+- \`docs/development/database-integrity-tests.md\` — permanent test catalogue and execution record.
+- \`tools/DatabaseIntegrityTests/Run-DatabaseIntegrityTests.ps1\` — PowerShell runner.
+- \`tools/DatabaseIntegrityCheck/\` — .NET PostgreSQL integration harness.
+
+The database-integrity suite complements the HTTP API validation suite. Do not treat a successful HTTP response as proof that all database constraints and transaction behaviors are correct; use both test records.
