@@ -1,8 +1,8 @@
 # BlueSky — MVP1 Entity Relationship Model
 
-**Version:** 1.1  
+**Version:** 1.2  
 **Status:** Logical data model; physical PostgreSQL design baseline  
-**Date:** 2026-11-21
+**Date:** 2026-12-07
 
 ## 1. Purpose and design principles
 
@@ -30,6 +30,14 @@ Design principles:
 | building_admin_assignments | Current and historical administrator assignment | id, building_id, user_id, effective_from, effective_to |
 | floors | Floors within a building | id, building_id, floor_label |
 | apartments | Apartments on a floor | id, floor_id, apartment_number, status |
+
+MVP1 authorization cardinality decisions:
+- Exactly one active Platform Administrator exists at a time across the BlueSky platform.
+- Exactly one active Building Administrator exists per building in MVP1; retain assignment history.
+- Multiple active Building Administrators per building are a possible future capability, not an MVP1 requirement.
+- A separate Platform Operator role for future service-desk support is a planned future capability, not an MVP1 role.
+
+These are approved business-policy decisions, not approval of a physical platform-role schema. This ERD intentionally does not define a platform-role assignment table or its constraints. The table structure, role-assignment history model, and database enforcement for the single-active-Platform-Administrator rule remain open for separate design review.
 
 A physical address may contain multiple buildings. A building belongs to exactly one physical address. Building plate number is unique within the physical address, not globally. Each building may have multiple entrances. Portal access codes are secrets: store using an appropriate secret-protection mechanism, restrict access, audit changes, and never include them in ordinary resident API responses.
 
