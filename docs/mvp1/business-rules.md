@@ -61,6 +61,11 @@
 | BR-129 | The Building Administrator must verify both the Contract ID and the submitted full name against the building's management records before approving a membership request. | Confirmed |
 | BR-130 | Contact email and contact mobile are contact details only; neither is an identity credential or a basis for account linking or building authorization. | Confirmed |
 | BR-131 | If a membership request's building has no currently effective Building Administrator assignment, BlueSky must retain the request as Pending and escalate it to the Platform Administrator; it must not discard the request or route it to an arbitrary administrator. | Confirmed |
+| BR-132 | A submitted pre-account membership request starts in the `EmailVerificationPending` state and does not create a user account, membership approval, or building access. | Confirmed |
+| BR-133 | The requester must verify the submitted contact email before the membership request becomes visible or reviewable by a Building Administrator. | Confirmed |
+| BR-134 | Successful email verification changes the request state to `Pending`; only then may BlueSky route it to the currently effective Building Administrator for the selected building. | Confirmed |
+| BR-135 | Email verification proves access to the submitted mailbox only; it does not prove identity, Contract ID ownership, contract eligibility, membership approval, or authorization. Email must not be used as an identity key. | Confirmed |
+| BR-136 | Email verification links must expire and be single-use. The exact validity duration and resend/rate-limit policy remain open and must be defined before implementation. | Confirmed |
 | BR-026 | Spouse and household accounts are excluded from MVP1. | Confirmed |
 | BR-027 | Registration and building membership are separate processes. | Confirmed |
 | BR-028 | Contract ID must be verified against management records. | Confirmed |
