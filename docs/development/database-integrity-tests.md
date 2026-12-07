@@ -42,26 +42,43 @@ The confirmation prompt is a safeguard, not a substitute for checking that the s
 
 ### Run from Windows PowerShell at the repository root
 
-\`\`\`powershell
+The PowerShell client runs on Windows and uses Windows OpenSSH to connect to the WSL Ubuntu Docker host. Docker commands and the .NET harness execute remotely on Ubuntu; test output and the log are returned to Windows. Docker Desktop, PowerShell inside WSL, and direct PostgreSQL access from Windows are not required.
+
+Prerequisites:
+- Windows OpenSSH Client is installed and `ssh.exe` is available in PATH.
+- Windows can connect to the Ubuntu host using SSH.
+- The SSH account can run Docker commands without interactive `sudo` (for example, through membership in the `docker` group).
+- The backend container is running and the repository is mounted at `/workspace` inside it.
+
+Run:
+
+```powershell
 .\tools\DatabaseIntegrityTests\Run-DatabaseIntegrityTests.ps1
-\`\`\`
+```
+
+The default SSH target is `sysadmin@172.27.98.92`. Override it when needed:
+
+```powershell
+.\tools\DatabaseIntegrityTests\Run-DatabaseIntegrityTests.ps1 -SshHost "172.27.98.92" -SshUser "sysadmin" -SshPort 22
+```
 
 The script:
-1. Prints the seven permanent test IDs and descriptions.
-2. Checks that \`bluesky_backend\` is running.
-3. reads \`DB_NAME\` from the container and requires the operator to type the exact name.
-4. Runs the .NET integration harness inside the backend container.
-5. Prints individual PASS/FAIL results and the aggregate result.
-6. Saves the complete console output to \`%TEMP%\\BlueSky-TestResults\\database-integrity-<timestamp>.log\`.
-7. Returns a non-zero error when a test fails or the harness cannot complete.
+1. Connects to WSL using Windows OpenSSH.
+2. Verifies that the remote Docker Engine is reachable and the backend container is running.
+3. Reads `DB_NAME` and verifies that the required database environment variables exist without printing credentials.
+4. Requires the operator to type the exact database name.
+5. Runs the .NET integration harness inside the remote backend container.
+6. Validates that exactly the seven expected test IDs each appear once and each reports PASS.
+7. Saves complete output and connection metadata on Windows under `%TEMP%\BlueSky-TestResults\database-integrity-<timestamp>.log`.
+8. Returns a non-zero error if SSH, Docker, the harness, or result validation fails.
 
 To target a differently named backend container:
 
-\`\`\`powershell
+```powershell
 .\tools\DatabaseIntegrityTests\Run-DatabaseIntegrityTests.ps1 -ContainerName "your-container-name"
-\`\`\`
+```
 
-Do not pass a database password on the command line. The harness reads the existing container environment variables.
+Do not pass a database password on the command line. The harness reads the existing container environment variables on Ubuntu. The script intentionally does not use `sudo` or expose an unauthenticated Docker TCP endpoint.
 
 ## 4. Permanent test catalogue
 
@@ -197,4 +214,5 @@ A runner/build/connection failure is not a PASS. Record the affected cases as UN
 
 | Date | Change |
 |---|---|
-| 2026-12-07 | Created seven permanent database-integrity test IDs, .NET execution harness, PowerShell runner, and initial NOT TESTED record |
+| 2026-12-07 | Created seven permanent database-integrity test IDs, .NET execution harness, initial PowerShell runner, and NOT TESTED record |
+| 2026-12-07 | Changed the PowerShell runner to a Windows SSH client for remote Docker execution on WSL Ubuntu; added result-ID validation and Windows-side logging |
