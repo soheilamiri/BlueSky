@@ -238,7 +238,10 @@ The architecture separates authentication from application authorization:
 - After successful verification, the request status becomes `Pending`; only then does the backend resolve the currently effective Building Administrator assignment for the same `building_id`.
 - The administrator dashboard/API must return only verified, reviewable requests belonging to buildings for which the authenticated administrator has a currently effective assignment.
 - If no active Building Administrator assignment exists after verification, retain the request as Pending and escalate it to the Platform Administrator for assignment/handling; do not discard it or route it to an arbitrary administrator. This fallback behavior is approved.
-- Verification links must expire and must not be reusable. The exact validity duration and resend/rate-limit policy remain open and must be specified before implementation.
+- Each membership-request email verification link is valid for 24 hours from issuance and is single-use.
+- The resident may request a resend, but no more than one resend request is allowed per hour. The cooldown is measured from the last successfully issued verification email; the initial email starts the cooldown. A failed email send does not start or reset the cooldown.
+- A successfully issued replacement link immediately invalidates every earlier verification link for the same membership request. Resending does not change the request status, make it visible to a Building Administrator, create an account, approve membership, or grant building access.
+- The one-hour rate limit applies to resend requests, not to attempts to open or validate a link. Invalid link attempts do not consume the resend allowance.
 - The resident-facing response should not disclose whether a Contract ID or full name matches management records.
 - A valid Entra login alone never creates an account, approves membership, or grants building access. Unknown identities and expired, revoked, or otherwise invalid invitations are denied.
 - The Platform Administrator creates/invites Building Administrator accounts and assigns them to buildings. A Building Administrator may invite residents only within their own building; they cannot create or assign another Building Administrator.
