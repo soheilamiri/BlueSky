@@ -229,11 +229,11 @@ The architecture separates authentication from application authorization:
   8. BlueSky validates the token and links the authenticated identity to the pre-approved local account using the exact issuer + subject pair. The invitation must not let the client choose or overwrite that identity mapping.
   9. Building access is granted only when the local account is active, membership is Approved, and the associated contract remains eligible and active.
 
-**Proposed server-side request routing behavior:**
+**Approved server-side request routing behavior (2026-12-07):**
 - The public form should let the resident select an existing building from BlueSky's available building list; the backend resolves that selection to the canonical internal `building_id`. A free-text building name must not be used as the authorization or routing key.
 - The backend stores the request with that `building_id`, then resolves the currently effective Building Administrator assignment for the same building.
 - The administrator dashboard/API must return only requests belonging to buildings for which the authenticated administrator has a currently effective assignment.
-- If no active Building Administrator assignment exists, retain the request as Pending and escalate it to the Platform Administrator for assignment/handling; do not discard it or route it to an arbitrary administrator.
+- If no active Building Administrator assignment exists, retain the request as Pending and escalate it to the Platform Administrator for assignment/handling; do not discard it or route it to an arbitrary administrator. This fallback behavior is approved.
 - The resident-facing response should not disclose whether a Contract ID or full name matches management records.
 - A valid Entra login alone never creates an account, approves membership, or grants building access. Unknown identities and expired, revoked, or otherwise invalid invitations are denied.
 - The Platform Administrator creates/invites Building Administrator accounts and assigns them to buildings. A Building Administrator may invite residents only within their own building; they cannot create or assign another Building Administrator.
