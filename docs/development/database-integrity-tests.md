@@ -1,7 +1,7 @@
 # BlueSky — Database Integrity Test Record
 
 **Version:** 1.0  
-**Status:** Test catalogue created; first execution pending  
+**Status:** First remote execution completed; harness correction pending rerun  
 **Branch:** \`feature/mvp1-database-foundation\`  
 **Environment:** Existing local development PostgreSQL database  
 **Test runner:** \`tools/DatabaseIntegrityTests/Run-DatabaseIntegrityTests.ps1\`  
@@ -215,4 +215,4 @@ A runner/build/connection failure is not a PASS. Record the affected cases as UN
 | Date | Change |
 |---|---|
 | 2026-12-07 | Created seven permanent database-integrity test IDs, .NET execution harness, initial PowerShell runner, and NOT TESTED record |
-| 2026-12-07 | Changed the PowerShell runner to a Windows SSH client for remote Docker execution on WSL Ubuntu; added result-ID validation and Windows-side logging |
+| 2026-12-07 | Changed the PowerShell runner to a Windows SSH client for remote Docker execution on WSL Ubuntu; added result-ID validation and Windows-side logging |\n| 2026-12-07 | Recorded first remote execution: 6/7 PASS; corrected DB-DEL-001 expected SQLSTATE from 23503 to PostgreSQL RESTRICT code 23001; changed logs to the runner directory |
