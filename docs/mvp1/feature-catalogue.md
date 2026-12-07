@@ -119,6 +119,8 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 - BlueSky prepares the pending local account/invitation and sends the resident invitation only after membership approval for an eligible contract.
 - A resident account invitation is valid for seven days from successful issuance and is rejected at or after its expiry instant, even if unused. Expiry does not automatically approve, reject, or delete the underlying membership.
 - A resident account invitation is single-use. Successful acceptance permanently consumes its token; replay from any browser or device is rejected. Failed or incomplete acceptance does not consume it. Token consumption and account activation occur atomically to prevent concurrent duplicate activation.
+- A resident may request at most one invitation resend per hour, measured from the last successfully issued invitation email including the initial invitation. Failed email delivery does not start or reset the cooldown.
+- Successfully issuing a replacement invitation immediately invalidates all previous invitation links for that account invitation and starts a new seven-day validity period. Resending does not change membership approval, account status, or building access.
 - The resident accepts the invitation and authenticates through Microsoft Entra External ID; BlueSky links the validated exact issuer + subject pair to the pre-approved local account.
 - Unknown external identities are denied; email alone never links accounts or establishes authorization.
 - Building access requires an active local account, Approved membership, and an eligible active contract.
