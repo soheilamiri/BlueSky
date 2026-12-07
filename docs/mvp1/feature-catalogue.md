@@ -7,6 +7,8 @@
 
 ## 1. Priority definitions
 
+Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](../product-roadmap.md). Items listed as excluded or assigned to a later MVP are not part of MVP1 scope.
+
 - **Must:** Required for MVP1.
 - **Supporting:** Required technical or quality capability.
 - **Excluded:** Not part of MVP1.
