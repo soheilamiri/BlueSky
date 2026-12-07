@@ -119,4 +119,4 @@ This document is the central roadmap for releases after MVP1. It records planned
 
 | Date | Change |
 |---|---|
-| 2026-12-07 | Created roadmap and permanent IDs for MVP2–MVP5 and cross-release role backlog |
+| 2026-12-07 | Created roadmap and permanent IDs for MVP2–MVP5 and cross-release role backlog; added MVP2-04 for an isolated development/test environment |
