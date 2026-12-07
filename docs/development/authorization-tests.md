@@ -45,7 +45,7 @@ The following files were inspected on `feature/mvp1-database-foundation`:
 ### 2.3 Existing identity and assignment data
 
 - `users` stores a local UUID, email, optional email verification timestamp, status, and creation timestamp.
-- The `user_external_identities` table, `UserExternalIdentity` entity, and EF Core mapping have been added in migration 004 and the application model. The migration has not yet been applied or verified against PostgreSQL.
+- The `user_external_identities` table, `UserExternalIdentity` entity, and EF Core mapping have been added in migration 004 and the application model. Migration 004 was executed successfully in Jam SQL Studio. Initial PostgreSQL verification confirms all five expected columns, their data types, NOT NULL requirements, and the `gen_random_uuid()` / `now()` defaults. Foreign-key and CHECK constraints, index definitions, and migration-history recording remain pending verification.
 - `building_admin_assignments` stores building ID, user ID, effective-from, effective-to, and history.
 - Foreign keys connect assignments to a building and a local user.
 - The migration's temporal exclusion constraint prevents overlapping assignment periods for the same building in MVP1.
@@ -103,7 +103,7 @@ For BLD-SEC-003, the API must choose a consistent response policy. Returning 404
 
 ## 5. Recommended implementation sequence
 
-1. **Persist provider-independent identity mapping. COMPLETE IN SOURCE; BUILD PASSED; DATABASE VERIFICATION PENDING.** Migration 004, entity, EF configuration, and DbContext registration are committed. The backend compiled successfully in the Linux backend container using `dotnet build`. The user confirmed that `public.schema_migrations` currently contains only versions 001, 002, and 003; migration 004 has not been applied. Next, inspect the target schema and migration execution procedure, then apply and verify migration 004. Afterward implement lookup/resolution from validated issuer + subject to a local user. Email is not an identity key.
+1. **Persist provider-independent identity mapping. SOURCE IMPLEMENTED; BUILD PASSED; MIGRATION 004 EXECUTED; INITIAL COLUMN VERIFICATION PASSED; CONSTRAINT/INDEX VERIFICATION PENDING.** Migration 004, entity, EF configuration, and DbContext registration are committed. The backend compiled successfully in the Linux backend container using `dotnet build`. Migration 004 was executed successfully in Jam SQL Studio. The `user_external_identities` column inspection returned all five expected columns and defaults. Next, verify the foreign key, CHECK constraints, and indexes, then record migration 004 in `public.schema_migrations` using its actual `(version, filename, applied_at)` structure. Afterward implement lookup/resolution from validated issuer + subject to a local user. Email is not an identity key.
 2. **Implement Building Administrator authorization evaluation.** Resolve the local user and evaluate the current assignment using server time and the half-open interval `effective_from <= now < effective_to`; a null `effective_to` means no scheduled end.
 3. **Create a protected building-scoped test endpoint or testable application operation.** Do not use the current unauthenticated Development provisioning endpoint as evidence of authorization.
 4. **Create a dedicated automated test project and test authentication handler.** Use controlled principals for provider-independent authorization tests. Clearly label these as authorization tests, not Entra token-validation tests.
@@ -116,10 +116,10 @@ Do not expose a test authentication handler or test-only identity bypass in prod
 ## 6. Step 4 current status
 
 **Repository inspection: COMPLETE.**  
-**Identity mapping schema and EF model: IMPLEMENTED IN SOURCE; BACKEND BUILD PASSED; DATABASE VERIFICATION PENDING.**  
-**Migration history check: COMPLETE — database records migrations 001, 002, and 003; migration 004 is not recorded.**  
+**Identity mapping schema and EF model: IMPLEMENTED IN SOURCE; BACKEND BUILD PASSED; MIGRATION 004 EXECUTED; INITIAL COLUMN VERIFICATION PASSED; CONSTRAINT/INDEX VERIFICATION PENDING.**  
+**Migration history check: initial inspection showed migrations 001, 002, and 003; migration 004 must be recorded only after all schema checks pass.**  
 **Authorization API tests: NOT TESTED — prerequisites are not implemented.**  
 **Database assignment constraints: present, but not a substitute for API authorization.**  
 **Real Entra token tests: DEFERRED until tenant provisioning.**
 
-The next implementation milestone is to inspect the current database schema and the repository's migration execution convention before applying migration 004. Platform Administrator schema and bootstrap/transfer design remain a separate prerequisite for platform-level authorization tests.
+The next implementation milestone is to finish verifying migration 004's constraints and indexes, then record it in the existing migration-history table. Platform Administrator schema and bootstrap/transfer design remain a separate prerequisite for platform-level authorization tests.
