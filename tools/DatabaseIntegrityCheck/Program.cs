@@ -20,7 +20,9 @@ var options = new DbContextOptionsBuilder<BlueSkyDbContext>()
     .UseNpgsql(connectionString)
     .Options;
 
+var runStartedAt = DateTimeOffset.UtcNow;
 var runToken = Guid.NewGuid().ToString("N");
+Console.WriteLine($"Started at (UTC): {runStartedAt:O}");
 var results = new List<(string Id, string Description, string Status, string Detail)>();
 
 await Run("DB-TXN-001", "Address insert is rolled back when the subsequent building write fails",
@@ -51,6 +53,7 @@ foreach (var result in results)
 var passed = results.Count(x => x.Status == "PASS");
 var failed = results.Count(x => x.Status == "FAIL");
 Console.WriteLine($"TOTAL: {passed}/7 PASS; {failed}/7 FAIL");
+Console.WriteLine($"Finished at (UTC): {DateTimeOffset.UtcNow:O}");
 Environment.ExitCode = failed == 0 ? 0 : 1;
 
 async Task Run(string id, string description, Func<Task> action)
