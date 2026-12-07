@@ -1,0 +1,120 @@
+# BlueSky — Authorization Test Readiness and Plan
+
+**Version:** 1.0  
+**Status:** Assessment complete; authorization tests NOT TESTED  
+**Branch:** `feature/mvp1-database-foundation`  
+**Review date:** 2026-12-07
+
+## 1. Purpose
+
+Record the current authorization implementation assessment and define permanent, repeatable security test cases for MVP1. This document distinguishes existing database structures from implemented API security. A database assignment row alone does not enforce API access.
+
+## 2. Repository inspection findings
+
+The following files were inspected on `feature/mvp1-database-foundation`:
+
+- `backend/BlueSky.Api/Program.cs`
+- `backend/BlueSky.Api/Domain/Identity/User.cs`
+- `backend/BlueSky.Api/Domain/Buildings/BuildingAdminAssignment.cs`
+- `backend/BlueSky.Api/Data/Configurations/UserConfiguration.cs`
+- `backend/BlueSky.Api/Data/Configurations/BuildingAdminAssignmentConfiguration.cs`
+- `backend/BlueSky.Api/Data/BlueSkyDbContext.cs`
+- `database/migrations/001_identity_and_building_foundation.sql`
+- `docs/mvp1/architecture.md`
+- `docs/mvp1/erd.md`
+
+### 2.1 Authentication pipeline
+
+**Finding: NOT IMPLEMENTED.**
+
+- `Program.cs` does not register an ASP.NET Core authentication scheme.
+- No JWT bearer validation, token validation parameters, or authentication middleware are configured.
+- No authorization services, policies, or authorization middleware are configured.
+- No endpoint uses `RequireAuthorization`, an authorization attribute, or an equivalent policy.
+- The API currently has no authenticated principal that can be mapped to a BlueSky user.
+
+### 2.2 Existing endpoint exposure
+
+- `POST /api/v1/buildings` is mapped only inside `app.Environment.IsDevelopment()`.
+- This endpoint performs request validation and calls `BuildingCreationService`, but does not check the caller's identity or role.
+- Development-only diagnostics are also mapped inside the Development block.
+- `GET /health/live` is mapped outside the Development block and is intentionally a liveness endpoint, not a protected business operation.
+
+**Security interpretation:** The Development environment condition is an environment boundary, not authentication or authorization. The building-creation endpoint must not be exposed in a deployed environment until a real authentication and Platform Administrator authorization boundary is implemented.
+
+### 2.3 Existing identity and assignment data
+
+- `users` stores a local UUID, email, optional email verification timestamp, status, and creation timestamp.
+- The current `User` entity and EF configuration do not store an external identity issuer/subject mapping.
+- `building_admin_assignments` stores building ID, user ID, effective-from, effective-to, and history.
+- Foreign keys connect assignments to a building and a local user.
+- The migration's temporal exclusion constraint prevents overlapping assignment periods for the same building in MVP1.
+- The current database model can represent Building Administrator assignment history, but no API authorization code reads these assignments to decide access.
+
+### 2.4 Platform Administrator model
+
+**Finding: NOT IMPLEMENTED IN THE DATABASE OR API.**
+
+- The approved business policy requires exactly one active Platform Administrator globally through MVP1–MVP4.
+- The current schema has no platform-role assignment table or equivalent persisted privilege model.
+- No bootstrap, assignment, or transfer workflow exists in the inspected API.
+- A Building Administrator assignment must not be treated as a Platform Administrator privilege.
+
+The exact platform-role schema remains an open design item. Do not invent a table or claim that Platform Administrator access is testable until the model and controlled mutation workflow are designed.
+
+### 2.5 External identity provider
+
+Microsoft Entra External ID remains the approved provider direction. Tenant provisioning and real provider integration are deferred until the Azure subscription/tenant is available. This does not prevent designing and testing provider-independent authorization logic, but a fake test identity must never be reported as a real Entra token test.
+
+## 3. Testability assessment
+
+| Area | Can it be tested now? | Reason |
+|---|---|---|
+| PostgreSQL Building Administrator assignment constraints | Yes, at database level | Assignment table, foreign keys, period check, and exclusion constraint exist |
+| Current authenticated API access | No | No authentication handler or authenticated principal |
+| Building Administrator authorization through API | No | No authorization policies or protected building-scoped endpoint |
+| Cross-building API isolation | No | No protected building-scoped read/write endpoint to exercise |
+| Expired/future assignment access denial | No, not through API | No authorization evaluator consumes effective assignments |
+| Platform Administrator API access | No | No persisted platform-role model or protected platform operation |
+| Real Entra token validation | Deferred | External tenant is not provisioned |
+| Provider-independent authorization logic | Can be implemented and tested next | It can use controlled test principals and local assignment data without pretending to validate Entra tokens |
+
+## 4. Permanent authorization test catalogue
+
+Test IDs are permanent. Do not reuse or renumber them. Each executable test must be added to the relevant test runner and must record its actual result. Until implementation and execution, all cases remain NOT TESTED.
+
+| Test ID | Description | Expected result | Current status |
+|---|---|---|---|
+| BLD-SEC-001 | Reject an unauthenticated request to a protected business endpoint | HTTP 401 | NOT TESTED — no authentication pipeline/protected endpoint |
+| BLD-SEC-002 | Allow an active Building Administrator to access an operation for their assigned building | Authorized response | NOT TESTED — no authorization evaluator/protected endpoint |
+| BLD-SEC-003 | Deny a Building Administrator access to a different building | HTTP 403 or consistently selected non-disclosing 404 | NOT TESTED — no protected building-scoped endpoint |
+| BLD-SEC-004 | Deny an authenticated user with no Building Administrator assignment | HTTP 403 | NOT TESTED — no authorization evaluator/protected endpoint |
+| BLD-SEC-005 | Deny access after a Building Administrator assignment has expired | HTTP 403 | NOT TESTED — no authorization evaluator |
+| BLD-SEC-006 | Deny access before a future Building Administrator assignment becomes effective | HTTP 403 | NOT TESTED — no authorization evaluator |
+| BLD-SEC-007 | Permit access only while the assignment is effective at the evaluated instant | Authorized response only within the half-open effective period | NOT TESTED — no authorization evaluator |
+| BLD-SEC-008 | Allow Platform Administrator access to platform-level building provisioning | Authorized response | NOT TESTED — platform-role model and protected operation absent |
+| BLD-SEC-009 | Prevent a Building Administrator from invoking a platform-only operation | HTTP 403 | NOT TESTED — platform-role model and protected operation absent |
+| BLD-SEC-010 | Reject invalid, expired, wrong-issuer, or wrong-audience external access tokens | HTTP 401 | DEFERRED — real Entra integration requires the external tenant |
+
+For BLD-SEC-003, the API must choose a consistent response policy. Returning 404 can reduce resource-existence disclosure; returning 403 is also valid if that is the deliberate API convention. Do not implement mixed behavior.
+
+## 5. Recommended implementation sequence
+
+1. **Define the provider-independent authorization boundary.** Establish how an authenticated external identity maps to a local BlueSky user using stable issuer plus subject. Email is not an identity key.
+2. **Implement Building Administrator authorization evaluation.** Resolve the local user and evaluate the current assignment using server time and the half-open interval `effective_from <= now < effective_to`; a null `effective_to` means no scheduled end.
+3. **Create a protected building-scoped test endpoint or testable application operation.** Do not use the current unauthenticated Development provisioning endpoint as evidence of authorization.
+4. **Create a dedicated automated test project and test authentication handler.** Use controlled principals for provider-independent authorization tests. Clearly label these as authorization tests, not Entra token-validation tests.
+5. **Execute BLD-SEC-001 through BLD-SEC-007** when the required protected operation and evaluator exist.
+6. **Design the Platform Administrator persisted role and restricted bootstrap/transfer workflow** before implementing BLD-SEC-008 and BLD-SEC-009.
+7. **Integrate Entra External ID and execute BLD-SEC-010** only after tenant provisioning and application registration.
+
+Do not expose a test authentication handler or test-only identity bypass in production configuration. Do not use a client-supplied user ID, building ID, email, or role claim as proof of authorization.
+
+## 6. Step 4 current status
+
+**Repository inspection: COMPLETE.**  
+**Authorization API tests: NOT TESTED — prerequisites are not implemented.**  
+**Database assignment constraints: present, but not a substitute for API authorization.**  
+**Real Entra token tests: DEFERRED until tenant provisioning.**
+
+The next implementation milestone is the provider-independent Building Administrator authorization boundary and a testable protected operation. Platform Administrator schema and bootstrap/transfer design remain a separate prerequisite for platform-level authorization tests.
