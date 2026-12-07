@@ -18,9 +18,9 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 
 | ID | Feature | Description | Priority | Actor |
 |---|---|---|---|---|
-| F-001 | User registration | Register using email and password | Must | Resident |
+| F-001 | Invitation-based account activation | Activate a pre-approved local account through an authorized invitation; no open self-registration or automatic account creation from login | Must | Invited user / System |
 | F-002 | Email verification | Verify email address | Must | Resident |
-| F-003 | Authentication | Login and password reset | Must | All |
+| F-003 | Authentication | Authenticate through Microsoft Entra External ID; resolve the local account by validated issuer + subject | Must | All |
 | F-004 | Building provisioning | Create a building manually | Must | Platform Admin |
 | F-005 | Administrator assignment | Assign one Building Administrator | Must | Platform Admin |
 | F-006 | Floor management | Create and maintain floors | Must | Building Admin |
@@ -100,6 +100,12 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 - A common-area location does not require an apartment reference.
 
 ### Identity and membership
+- MVP1 account onboarding is invitation-based; open self-registration and automatic account creation from login are not permitted.
+- The Platform Administrator creates/invites Building Administrator accounts and assigns them to buildings.
+- A Building Administrator may invite residents only within their own building.
+- A resident must authenticate through Microsoft Entra External ID and activate/link only an approved pre-existing local account or invitation.
+- Unknown external identities are denied; email alone never links accounts or establishes authorization.
+- Invitation expiry, revocation, token security, and the relationship between resident invitations, contract verification, and membership approval must be specified before implementation.
 - An unverified email cannot complete membership activation.
 - Contract ID submission creates pending membership, not automatic access.
 - Only the authorized Building Administrator can approve or reject membership.
