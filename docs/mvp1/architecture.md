@@ -1,8 +1,8 @@
 # BlueSky — MVP1 Architecture
 
-**Version:** 1.2  
+**Version:** 1.3  
 **Status:** Approved stack; proposed application structure  
-**Date:** 2026-12-05
+**Date:** 2026-12-07
 
 ## 1. Architecture goals
 
@@ -221,7 +221,33 @@ The architecture separates authentication from application authorization:
 - Platform-level privileges are separate from building assignments and must be explicitly represented and managed by BlueSky. The current schema does not yet contain a platform-role assignment model; its design is a prerequisite to implementation.
 - Tenant isolation must be enforced server-side for every building-scoped query and operation.
 
-### 8.3 Implementation boundary before External ID is available
+### 8.3 MVP1 platform roles and future service-desk role
+
+**Approved MVP1 policy (2026-12-07):**
+- MVP1 has exactly one active **Platform Administrator** at a time.
+- The Platform Administrator is responsible for platform-wide administration, including platform-level building provisioning and the assignment of Building Administrators.
+- MVP1 does not include a **Platform Operator** role or service-desk operator permissions.
+- Platform Administrator privileges and Building Administrator privileges remain distinct. A Building Administrator is scoped to the assigned building and does not gain platform-wide access.
+
+**Future service-desk capability (not part of MVP1):**
+- BlueSky may introduce a separate **Platform Operator** role to support service-desk operations.
+- Platform Operator must be a distinct least-privilege role, not an alias for Platform Administrator.
+- Its permissions, permitted support actions, access to customer/building data, audit requirements, and escalation boundaries must be defined and approved before implementation.
+- Support access should be limited to what is necessary to resolve service requests; sensitive actions such as changing platform configuration, granting roles, or assigning Building Administrators remain reserved for explicitly authorized platform administration.
+- The future role must not be enabled merely by adding a role name; authorization policies and auditable actions must be implemented with it.
+
+**Data-model decision boundary:**
+- The single-active-Platform-Administrator rule is an approved business policy.
+- The physical database table design and enforcement mechanism for platform-role assignments are **not approved yet**. This document does not authorize a specific table, index, exclusion constraint, or role schema.
+- The provider-independent identity mapping and platform authorization schema must be designed separately and reviewed before a SQL migration is written.
+- Preserve role-assignment history when the schema is designed; do not overwrite historical assignments.
+
+**Building Administrator cardinality in MVP1:**
+- MVP1 permits exactly one active Building Administrator per building.
+- Preserve assignment history.
+- Supporting multiple active Building Administrators per building is a future capability and requires a deliberate schema and authorization change; it is not part of MVP1.
+
+### 8.4 Implementation boundary before External ID is available
 
 Until the External ID tenant is provisioned:
 - Continue designing and implementing provider-independent identity mapping and authorization data structures only after their schema and rules are reviewed.
@@ -229,7 +255,7 @@ Until the External ID tenant is provisioned:
 - Keep provider-specific issuer, audience, authority, and client configuration out of business-domain code and source control.
 - Defer end-to-end authentication and real-token validation tests until a real External ID tenant and application registration are available. Provider-independent authorization logic can be tested earlier with controlled test identities.
 
-### 8.4 Required authorization boundaries
+### 8.5 Required authorization boundaries
 
 
 ### Platform Administrator
