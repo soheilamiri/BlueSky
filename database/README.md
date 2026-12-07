@@ -18,6 +18,7 @@ Current migrations:
 - `001_identity_and_building_foundation.sql`
 - `002_building_name_validation.sql`
 - `003_physical_address_uniqueness.sql`
+- `004_user_external_identities.sql`
 
 Migrations are applied in ascending numerical order.
 
@@ -26,12 +27,13 @@ Migrations are applied in ascending numerical order.
 The current MVP1 database foundation includes the following tables:
 
 1. `users`
-2. `physical_addresses`
-3. `buildings`
-4. `building_entrances`
-5. `building_admin_assignments`
-6. `floors`
-7. `apartments`
+2. `user_external_identities` (added by migration 004; application schema verification pending)
+3. `physical_addresses`
+4. `buildings`
+5. `building_entrances`
+6. `building_admin_assignments`
+7. `floors`
+8. `apartments`
 
 ### Verified Schema Properties
 
@@ -40,6 +42,7 @@ The current database has been inspected and the following properties verified:
 - UUID primary keys with `gen_random_uuid()` defaults.
 - Foreign-key relationships with `ON DELETE RESTRICT`.
 - Case-insensitive unique user email addresses.
+- External identity uniqueness by exact, case-sensitive `(issuer, subject)` pair (migration 004; execution not yet verified).
 - Unique building plate numbers within the same physical address.
 - Check constraints for required text fields.
 - Exclusion constraint preventing overlapping administrator assignments for the same building.
