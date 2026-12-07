@@ -231,6 +231,7 @@ The architecture separates authentication from application authorization:
   10. Building access is granted only when the local account is active, membership is Approved, and the associated contract remains eligible and active.
 
 **Approved server-side request routing behavior (2026-12-07):**
+- Every public membership-request submission must include a CAPTCHA challenge. The backend must validate the challenge with the CAPTCHA provider before accepting/persisting the request; missing or invalid CAPTCHA validation must reject the submission. CAPTCHA is an anti-automation control only: it does not verify identity, mailbox ownership, Contract ID ownership, membership eligibility, or authorization. The CAPTCHA provider and integration configuration remain to be selected.
 - The public form should let the resident select an existing building from BlueSky's available building list; the backend resolves that selection to the canonical internal `building_id`. A free-text building name must not be used as the authorization or routing key.
 - The backend stores the request with that `building_id` and status `EmailVerificationPending`. The submitted building selection is resolved to the canonical internal ID; a free-text building name is not a routing or authorization key.
 - BlueSky sends an email verification link to the submitted contact email. The request is not eligible for administrator review and must not appear in the Building Administrator dashboard/API until the email verification succeeds.
