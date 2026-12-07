@@ -74,6 +74,7 @@
 | BR-142 | A resident account invitation is single-use: successful acceptance permanently consumes its token; unsuccessful or incomplete acceptance does not consume it, and token consumption plus account activation must be atomic to prevent concurrent duplicate activation. | Confirmed |
 | BR-143 | A resident may request at most one invitation resend per hour; the cooldown starts from the last successfully issued invitation email, including the initial invitation, and a failed send does not start or reset it. | Confirmed |
 | BR-144 | Successfully issuing a replacement invitation immediately invalidates all earlier invitation links for the same account invitation and starts a new seven-day validity period; resending does not change membership approval, account status, or building access. | Confirmed |
+| BR-145 | Immediately revoke any outstanding resident account invitation when its membership is rejected or revoked, its associated contract expires or is revoked, or its local user account is administratively disabled. A token must not be accepted after invitation revocation, even if its original expiry time has not been reached. | Confirmed |
 | BR-026 | Spouse and household accounts are excluded from MVP1. | Confirmed |
 | BR-027 | Registration and building membership are separate processes. | Confirmed |
 | BR-028 | Contract ID must be verified against management records. | Confirmed |
