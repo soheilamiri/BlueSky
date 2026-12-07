@@ -32,6 +32,10 @@ This document is the central roadmap for releases after MVP1. It records planned
    **Status:** Discovery required  
    Evaluate payment providers, supported countries/currencies, fees, settlement, refunds, data protection, and applicable legal/compliance obligations before selecting an integration.
 
+4. **MVP2-04 — Separate development and test environment**  
+   **Status:** Planned technical improvement  
+   Provision an isolated development/test environment, including a separate PostgreSQL database and environment-specific configuration, secrets, and test data. Move destructive, concurrency, migration, and integration testing away from the shared local development database where appropriate. Define environment provisioning, reset/seed strategy, access controls, and cost ownership before implementation. This is a planned MVP2 item; the MVP1 database-integrity suite initially runs against the current local development database with unique test data, transaction rollback, cleanup, and an explicit database-name confirmation.
+
 ## 3. MVP3 — Communication and announcements
 
 **Theme:** Add structured building communication while preserving privacy and role-based access.
