@@ -1233,3 +1233,22 @@ The test expects a `CountryCode` validation error. Its plate and street values u
 **Result:** **FAIL — expected baseline failure.** This is the intended red result for the test-first step, not a regression in the other 21 test cases. The supplied SQL output establishes the persistence outcome; it does not independently establish the HTTP status code or validation response.
 
 **Next step:** Implement ISO 3166-1 alpha-2 assigned-code validation without changing BLD-VAL-021's expected behavior. Then rerun the full suite and verify that this case returns HTTP 400 and creates zero building and address rows.
+
+### ISO 3166-1 semantic validation implementation — build pending
+
+**Implementation date:** 2026-12-07  
+**Status:** Code committed; build and runtime verification NOT TESTED.
+
+**Changes:**
+- Added NuGet dependency `HawkN.Iso.Countries` version `8.0.2` to `backend/BlueSky.Api/BlueSky.Api.csproj`.
+- Registered the package's `ICountryCodeService` with dependency injection.
+- Injected the service into the development building-creation endpoint's validation flow.
+- Retained the existing uppercase two-letter regular expression for syntax validation.
+- Added semantic validation through `ValidateByCode` for syntactically valid uppercase Alpha-2 values.
+- Invalid/unassigned values add a `CountryCode` validation error before `BuildingCreationService.CreateAsync` is called.
+- No database schema, SQL verifier, PowerShell test ID, or expected test result was changed.
+
+**Expected behavior:** `QQ` is rejected with HTTP 400 and creates zero building and physical-address rows. Assigned values such as `US` continue through validation.
+
+**Next step:** Build the API with the package restored. Do not mark BLD-VAL-021 as passed until the build succeeds and the complete 22-case API and SQL verification suite has been rerun.
+
