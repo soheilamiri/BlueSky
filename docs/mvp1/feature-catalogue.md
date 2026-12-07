@@ -60,6 +60,7 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 | F-040 | Urgent notification | Immediately email the Building Administrator when a request becomes Urgent | Must | System |
 | F-041 | Notification Outbox | Persist event and business change atomically; deliver asynchronously with retry and idempotency controls | Supporting | System |
 | F-042 | Notification monitoring | Building Administrator views delivery state and manually retries Failed notifications for their building | Must | Building Admin |
+| F-043 | Post-expiry membership re-entry | After a contract expires before a replacement is recorded, require a new membership request, email verification, and Building Administrator verification/approval for the new contract; restore access only after approval and an active eligible contract, without duplicating an already activated local account | Must | Resident / Building Admin / System |
 
 ## 3. Excluded features
 
