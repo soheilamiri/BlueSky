@@ -239,6 +239,8 @@ The architecture separates authentication from application authorization:
 - The administrator dashboard/API must return only verified, reviewable requests belonging to buildings for which the authenticated administrator has a currently effective assignment.
 - If no active Building Administrator assignment exists after verification, retain the request as Pending and escalate it to the Platform Administrator for assignment/handling; do not discard it or route it to an arbitrary administrator. This fallback behavior is approved.
 - Each membership-request email verification link is valid for 24 hours from issuance and is single-use.
+- Generate each verification token using a cryptographically secure random-number generator with at least 256 bits of entropy.
+- Persist only a cryptographic hash of the token in PostgreSQL; never store the raw token. The raw token exists only long enough to construct and send the verification URL and must not be written to application logs, telemetry, or error messages.
 - The resident may request a resend, but no more than one resend request is allowed per hour. The cooldown is measured from the last successfully issued verification email; the initial email starts the cooldown. A failed email send does not start or reset the cooldown.
 - A successfully issued replacement link immediately invalidates every earlier verification link for the same membership request. Resending does not change the request status, make it visible to a Building Administrator, create an account, approve membership, or grant building access.
 - The one-hour rate limit applies to resend requests, not to attempts to open or validate a link. Invalid link attempts do not consume the resend allowance.
