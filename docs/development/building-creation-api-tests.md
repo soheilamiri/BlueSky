@@ -1482,3 +1482,54 @@ Database constraint, transaction, referential-integrity, normalization, and conc
 - \`tools/DatabaseIntegrityCheck/\` — .NET PostgreSQL integration harness.
 
 The database-integrity suite complements the HTTP API validation suite. Do not treat a successful HTTP response as proof that all database constraints and transaction behaviors are correct; use both test records.
+
+
+## 24. API regression — Step 3 execution
+
+**Execution date:** 2026-12-07  
+**Run ID:** `202612070946266638`  
+**Environment:** Development  
+**API base URL:** `http://localhost:8080`  
+**Endpoint:** `POST /api/v1/buildings`  
+**Database:** `bluesky`  
+**Execution client:** Windows PowerShell 7  
+**HTTP report:** `tools/ApiValidationTests/results/BuildingValidation-202612070946266638.txt`  
+**Database verifier:** `tools/ApiValidationTests/results/Verify-BuildingValidationTests-202612070946266638.sql`
+
+### HTTP execution result
+
+The user supplied the complete generated HTTP report.
+
+- Started: 2026-12-07 09:46:26 +03:30
+- Finished: 2026-12-07 09:47:11 +03:30
+- Total: 22
+- Passed: 22
+- Failed: 0
+
+**HTTP result: PASS — 22/22.**
+
+### PostgreSQL verification result
+
+The user supplied the complete 22-row result from the run-specific SQL query executed in Jam SQL Studio. All 22 rows returned `database_result = PASS`.
+
+- Positive control and seven exact-maximum boundary cases: 8 building rows and 8 physical-address rows in total, one per successful case.
+- Fourteen invalid requests: zero matching building rows and zero matching physical-address rows.
+- Exact persisted boundary lengths: Name 150, BuildingPlateNumber 50, PostalCode 20, City 120, StreetAddress 255, Region 120, AddressLine2 255.
+- BLD-VAL-021 (`QQ`, unassigned country code): zero building rows and zero address rows.
+
+**Database result: PASS — 22/22.**
+
+### Assessment
+
+Both independent parts of the regression passed for the same Run ID:
+
+| Verification | Result |
+|---|---:|
+| HTTP API tests | 22/22 PASS |
+| PostgreSQL persistence/no-write checks | 22/22 PASS |
+| Combined API regression | **PASS** |
+
+This run verifies the Development building-creation endpoint's request validation, successful persistence for valid requests, and absence of matching records for invalid requests. It does not verify authentication/authorization, production configuration, frontend integration, or real Entra External ID token handling.
+
+**Step 3 — API regression status: COMPLETE.**  
+**Next step: Step 4 — authorization testing.** First inspect the current identity, role, assignment, and API endpoint implementation; do not assume authorization can be tested until an authenticated test identity and protected endpoint exist.
