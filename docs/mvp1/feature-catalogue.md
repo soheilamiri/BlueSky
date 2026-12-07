@@ -28,7 +28,7 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 | F-008 | Parking management | Manage independent parking assets | Must | Building Admin |
 | F-009 | Storage management | Manage independent storage assets | Must | Building Admin |
 | F-010 | Contract management | Create and maintain contracts | Must | Building Admin |
-| F-055 | Single primary resident per contract | Associate each registered contract with one primary resident account only; do not allow the same contract to authorize multiple resident accounts in MVP1; defer household/family-member access | Must | System / Building Admin |
+| F-055 | One-to-one contract and resident association per building | Associate each registered contract with at most one primary resident account and each resident account with at most one contract within the same building; allow the resident to hold a contract in another building; defer household/family-member access | Must | System / Building Admin |
 | F-011 | Contract-apartment relationship | One apartment per contract; one active contract per apartment | Must | System |
 | F-012 | Contract-parking relationship | Zero or multiple parking assignments | Must | System |
 | F-013 | Contract-storage relationship | Zero or multiple storage assignments | Must | System |
