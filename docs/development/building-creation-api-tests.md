@@ -1364,3 +1364,61 @@ The user reports that all 22 permanent API test cases in `Run-BuildingValidation
 - Overall 22-case validation milestone: **NOT CLOSED**
 
 **Next step:** Execute the generated run-specific SQL file for this PowerShell run in Jam SQL Studio and provide the 22-row result table. A full database PASS requires every row to show `database_result = PASS`.
+
+
+### Full 22-case validation — HTTP and PostgreSQL verification
+
+**Verification date:** 2026-12-07  
+**Evidence:** User-reported PowerShell aggregate result and complete 22-row Jam SQL Studio result table.
+
+#### HTTP result
+
+The user confirmed that all 22 API test cases passed.
+
+- HTTP API tests: **22 PASS, 0 FAIL**
+- Test catalogue: `tools/ApiValidationTests/Run-BuildingValidationTests.ps1`
+- The aggregate HTTP result is user-reported; individual HTTP response details were not included with this verification update.
+
+#### PostgreSQL result
+
+The user supplied the complete 22-row result table for the generated SQL verification. Every row returned `database_result = PASS`.
+
+| Test ID | Expected buildings | Actual buildings | Expected addresses | Actual addresses | Expected length | Actual length | Database result |
+|---|---:|---:|---:|---:|---:|---:|---|
+| BLD-CRE-001 | 1 | 1 | 1 | 1 | — | — | PASS |
+| BLD-VAL-001 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-002 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-003 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-004 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-005 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-006 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-007 | 1 | 1 | 1 | 1 | 150 | 150 | PASS |
+| BLD-VAL-008 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-009 | 1 | 1 | 1 | 1 | 50 | 50 | PASS |
+| BLD-VAL-010 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-011 | 1 | 1 | 1 | 1 | 20 | 20 | PASS |
+| BLD-VAL-012 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-013 | 1 | 1 | 1 | 1 | 120 | 120 | PASS |
+| BLD-VAL-014 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-015 | 1 | 1 | 1 | 1 | 255 | 255 | PASS |
+| BLD-VAL-016 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-017 | 1 | 1 | 1 | 1 | 120 | 120 | PASS |
+| BLD-VAL-018 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-019 | 1 | 1 | 1 | 1 | 255 | 255 | PASS |
+| BLD-VAL-020 | 0 | 0 | 0 | 0 | — | — | PASS |
+| BLD-VAL-021 | 0 | 0 | 0 | 0 | — | — | PASS |
+
+**Database summary:** 22 PASS, 0 FAIL.
+
+#### Assessment
+
+- Positive control: one building and one physical-address row created.
+- Seven exact-maximum values (Name, BuildingPlateNumber, PostalCode, City, StreetAddress, Region, AddressLine2) were persisted at their declared limits.
+- All over-limit, malformed, missing, whitespace-only, invalid-timezone, invalid-country-format, and unassigned-country-code cases had zero matching building and address rows.
+- BLD-VAL-021 confirms that unassigned country code `QQ` does not persist.
+
+**Overall validation result: PASS — 22/22 HTTP tests and 22/22 PostgreSQL checks.**
+
+**Scope boundary:** This milestone validates the tested request-validation and persistence behavior of the Development building-creation endpoint. It does not establish authentication/authorization, production deployment security, concurrency under this API test suite, or end-to-end frontend behavior.
+
+**Next development stage:** Review and implement the building-creation authorization boundary before exposing the endpoint beyond local Development. The current route is Development-only and has no authentication; production use must not rely on the environment restriction as an authorization control.
