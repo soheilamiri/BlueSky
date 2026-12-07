@@ -21,9 +21,16 @@ Design principles:
 
 ### 2.1 Identity, building, and physical structure
 
+Identity mapping rules:
+- `user_external_identities` maps a local BlueSky user to one or more external identities.
+- The exact `(issuer, subject)` pair is unique and case-sensitive.
+- Email is a contact attribute, not an external identity key. Never auto-link accounts by matching email.
+- Identity mappings are created only after the external identity has been authenticated and its issuer/subject claims validated by a trusted authentication layer.
+
 | Entity | Purpose | Important attributes |
 |---|---|---|
-| users | Account identity | id, email, email_verified_at, status, created_at |
+| users | Local BlueSky account | id, email, email_verified_at, status, created_at |
+| user_external_identities | External identity mapping | id, user_id, issuer, subject, created_at |
 | physical_addresses | Physical street address | id, address fields |
 | buildings | Managed building | id, physical_address_id, building_plate_number, name, status, timezone |
 | building_entrances | Entrances belonging to one building | id, building_id, name, portal_access_code_secret_reference |
@@ -165,6 +172,7 @@ erDiagram
     BUILDING ||--o{ FLOOR : contains
     FLOOR ||--o{ APARTMENT : contains
     BUILDING ||--o{ BUILDING_ADMIN_ASSIGNMENT : assignment_history
+    USER ||--o{ USER_EXTERNAL_IDENTITY : authenticates_as
     USER ||--o{ BUILDING_ADMIN_ASSIGNMENT : assigned
 
     CONTRACT_ISSUER ||--o{ CONTRACT : issues
