@@ -1,7 +1,7 @@
 # BlueSky — Database Integrity Test Record
 
 **Version:** 1.0  
-**Status:** First remote execution completed; harness correction pending rerun  
+**Status:** Latest execution PASS — 7/7 database-integrity tests  
 **Branch:** \`feature/mvp1-database-foundation\`  
 **Environment:** Existing local development PostgreSQL database  
 **Test runner:** \`tools/DatabaseIntegrityTests/Run-DatabaseIntegrityTests.ps1\`  
@@ -84,15 +84,15 @@ Do not pass a database password on the command line. The harness reads the exist
 
 Test IDs are permanent. Do not reuse, renumber, or silently change their meaning. Add new tests with new IDs and add them to both the PowerShell catalogue and this document.
 
-| Test ID | Description | Main assertion | Initial status |
+| Test ID | Description | Main assertion | Latest recorded status |
 |---|---|---|---|
-| DB-TXN-001 | Transaction rollback after a later building write fails | Address inserted inside the transaction is absent after rollback | NOT TESTED |
-| DB-FK-001 | Reject nonexistent physical-address reference | PostgreSQL raises the expected foreign-key violation | NOT TESTED |
-| DB-UNI-001 | Reject duplicate building plate at one address | \`uq_buildings_address_plate\` rejects the duplicate | NOT TESTED |
-| DB-ADDR-001 | Normalize equivalent physical addresses | Case/space/NULL variants resolve to one ID and one row | NOT TESTED |
-| DB-CON-001 | Resolve concurrent equivalent address requests | Eight concurrent requests return one ID and leave one row | NOT TESTED |
-| DB-CHK-001 | Enforce country-code CHECK constraint | Invalid country-code format is rejected by the named CHECK constraint | NOT TESTED |
-| DB-DEL-001 | Restrict deletion of a referenced physical address | PostgreSQL rejects deleting an address referenced by a building | NOT TESTED |
+| DB-TXN-001 | Transaction rollback after a later building write fails | Address inserted inside the transaction is absent after rollback | PASS |
+| DB-FK-001 | Reject nonexistent physical-address reference | PostgreSQL raises the expected foreign-key violation | PASS |
+| DB-UNI-001 | Reject duplicate building plate at one address | \`uq_buildings_address_plate\` rejects the duplicate | PASS |
+| DB-ADDR-001 | Normalize equivalent physical addresses | Case/space/NULL variants resolve to one ID and one row | PASS |
+| DB-CON-001 | Resolve concurrent equivalent address requests | Eight concurrent requests return one ID and leave one row | PASS |
+| DB-CHK-001 | Enforce country-code CHECK constraint | Invalid country-code format is rejected by the named CHECK constraint | PASS |
+| DB-DEL-001 | Restrict deletion of a referenced physical address | PostgreSQL rejects deleting an address referenced by a building | PASS |
 
 ### DB-TXN-001 — Transaction rollback
 
@@ -128,20 +128,48 @@ Creates a unique test address and a building referencing it inside a transaction
 
 ## 5. Execution record
 
-### Initial execution
+### Execution 1 — initial assertion mismatch
 
 | Field | Result |
 |---|---|
-| Execution date | Not run |
-| Database | Current local development database — exact name to be captured by runner |
-| Runner | \`Run-DatabaseIntegrityTests.ps1\` |
-| Total | 0/7 executed |
-| PASS | 0 |
-| FAIL | 0 |
-| NOT TESTED | 7 |
-| Evidence | Awaiting first PowerShell output and log |
+| Execution date/time (UTC) | 2026-12-07, approximately 06:05:50–06:05:52 |
+| Database | `bluesky` |
+| Environment | Windows PowerShell 7 → SSH `sysadmin@172.27.98.92` → WSL Docker → `bluesky_backend` |
+| Docker Engine | 29.1.3 |
+| Total | 6/7 PASS; 1/7 FAIL |
+| Runner exit code | 1 |
+| Failing case | DB-DEL-001 |
+| Actual result | PostgreSQL correctly rejected deletion of a referenced physical address with SQLSTATE `23001` (`RESTRICT`) |
+| Diagnosis | Harness expected the wrong SQLSTATE; this was a test assertion defect, not a database integrity failure |
 
-No test has been executed by creating these files. Do not infer success from code review or compilation.
+### Execution 2 — repeat before successful rerun
+
+| Field | Result |
+|---|---|
+| Execution date/time (UTC) | 2026-12-07, 06:08:57–06:08:58 |
+| Database | `bluesky` |
+| Total | 6/7 PASS; 1/7 FAIL |
+| Runner exit code | 1 |
+| Failing case | DB-DEL-001 |
+| Actual result | Same SQLSTATE `23001` from `fk_buildings_physical_address` |
+| Diagnosis | The execution still produced the old assertion failure; the later successful run confirms the corrected harness was subsequently executed |
+
+### Execution 3 — successful verification
+
+| Field | Result |
+|---|---|
+| Execution date/time (UTC) | 2026-12-07, 06:11:21.339–06:11:23.085 |
+| Database | `bluesky` |
+| Environment | Windows PowerShell 7 → SSH `sysadmin@172.27.98.92` → WSL Docker → `bluesky_backend` |
+| Docker Engine | 29.1.3 |
+| Total | **7/7 PASS; 0/7 FAIL** |
+| Runner exit code | 0 |
+| Log file | `tools/DatabaseIntegrityTests/database-integrity-20261207-094112.log` |
+| DB-DEL-001 | PASS — PostgreSQL RESTRICT behaviour correctly recognized |
+| Other six cases | PASS |
+| Evidence | User-provided complete runner log, including all seven PASS rows and final exit code 0 |
+
+**Latest verified result:** All seven database-integrity tests passed against the `bluesky` development database. This result applies to the seven catalogue cases only; it does not close the separate authorization, security, migration, backup/restore, or production-readiness test gaps.
 
 ### Per-run evidence template
 
@@ -215,4 +243,6 @@ A runner/build/connection failure is not a PASS. Record the affected cases as UN
 | Date | Change |
 |---|---|
 | 2026-12-07 | Created seven permanent database-integrity test IDs, .NET execution harness, initial PowerShell runner, and NOT TESTED record |
-| 2026-12-07 | Changed the PowerShell runner to a Windows SSH client for remote Docker execution on WSL Ubuntu; added result-ID validation and Windows-side logging |\n| 2026-12-07 | Recorded first remote execution: 6/7 PASS; corrected DB-DEL-001 expected SQLSTATE from 23503 to PostgreSQL RESTRICT code 23001; changed logs to the runner directory |
+| 2026-12-07 | Changed the PowerShell runner to a Windows SSH client for remote Docker execution on WSL Ubuntu; added result-ID validation and Windows-side logging |\n| 2026-12-07 | Recorded initial remote execution and assertion mismatch: 6/7 PASS; PostgreSQL returned SQLSTATE 23001 for the expected RESTRICT behaviour |
+| 2026-12-07 | Corrected DB-DEL-001 to assert PostgreSQL RESTRICT SQLSTATE 23001; saved logs beside the PowerShell runner |
+| 2026-12-07 | Recorded successful rerun: all seven database-integrity tests PASS; 0 failures; runner exit code 0 |
