@@ -68,6 +68,14 @@ Microsoft Entra External ID remains the approved provider direction. Tenant prov
 
 **Approved identity-provider scope:** MVP1 will use Microsoft Entra External ID only. The database mapping model intentionally permits a local BlueSky user to have more than one external identity mapping in the future, but additional providers (for example, Google), account linking, and their login flows are out of MVP1 scope. Each external identity is resolved by its exact issuer + subject pair; email is not an identity key.
 
+**Approved MVP1 onboarding policy (2026-12-07):**
+- The Platform Administrator creates/invites the initial Building Administrator accounts and assigns them to buildings.
+- A Building Administrator may invite residents only within their own building.
+- Residents authenticate through Microsoft Entra External ID and are linked to a pre-approved local BlueSky account/invitation using the validated exact issuer + subject pair.
+- Unknown identities are denied; login alone must not create a BlueSky account or grant building access.
+- Email alone must never link identities or establish authorization.
+- Invitation lifecycle, invitation token design, expiry/revocation, and how an invitation relates to contract verification and membership approval remain to be designed before implementation.
+
 ## 3. Testability assessment
 
 | Area | Can it be tested now? | Reason |
@@ -122,4 +130,4 @@ Do not expose a test authentication handler or test-only identity bypass in prod
 **Database assignment constraints: present, but not a substitute for API authorization.**  
 **Real Entra token tests: DEFERRED until tenant provisioning.**
 
-The next implementation milestone is to design and implement trusted issuer + subject identity resolution. First-time user provisioning versus linking to an existing local account must be decided before writing that logic. Platform Administrator schema and bootstrap/transfer design remain a separate prerequisite for platform-level authorization tests.
+The next implementation milestone is to design the invitation and first-time account activation model, including its relationship to contract verification and membership approval. Then implement trusted issuer + subject identity resolution against an approved pre-existing local account. Do not auto-provision accounts from an otherwise valid login. Platform Administrator schema and bootstrap/transfer design remain a separate prerequisite for platform-level authorization tests.
