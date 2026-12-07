@@ -27,7 +27,7 @@ Migrations are applied in ascending numerical order.
 The current MVP1 database foundation includes the following tables:
 
 1. `users`
-2. `user_external_identities` (migration 004 executed; columns, defaults, constraint definitions, and indexes verified; migration-history recording pending)
+2. `user_external_identities` (migration 004 executed and recorded; schema and migration-history row verified)
 3. `physical_addresses`
 4. `buildings`
 5. `building_entrances`
@@ -52,11 +52,11 @@ The current database has been inspected and the following properties verified:
 
 ### Migration Smoke-Test Results
 
-Both current migrations were successfully executed in numerical order against a freshly created, isolated PostgreSQL test database.
+The original migration smoke test covered the initial foundation migrations in a freshly created, isolated PostgreSQL test database. Migration 004 was subsequently executed and verified separately in the main development database using Jam SQL Studio.
 
 The test verified:
 
-- All seven expected foundation tables were created.
+- The original smoke test verified the seven foundation tables present at that time.
 - `buildings.name` is `NOT NULL`.
 - The `ck_buildings_name` check constraint exists.
 
@@ -69,7 +69,7 @@ The temporary test database was removed after verification. This was a manual mi
 - The exclusion constraint prevents overlapping administrator assignments but does not guarantee continuous administrator coverage for every building.
 - The current MVP1 development setup uses `bluesky_app` as its single database login and database owner. Role separation and least-privilege application access remain pre-production security tasks.
 
-The MVP1 schema baseline and the two current migrations have passed the manual smoke test described above, subject to the limitations in this section.
+The original foundation migration smoke test and the separate migration 004 verification are recorded above, subject to the limitations in this section.
 
 ## Migration Rules
 
@@ -88,7 +88,7 @@ Migrations must be tested against PostgreSQL before being considered validated.
 
 A migration is not considered fully verified merely because its SQL executed successfully or its table columns exist. Verify all expected constraints and indexes, then record the migration in `schema_migrations` using the existing tracking-table structure.
 
-**Migration 004 current status:** SQL execution succeeded in Jam SQL Studio. Inspection confirmed the five expected columns, data types, NOT NULL requirements, and UUID/timestamp defaults. Constraint inspection confirmed the primary key, `user_id` foreign-key constraint, issuer/subject CHECK constraints, and all five NOT NULL constraints. Index inspection confirms the primary-key index, the unique bytewise/case-sensitive `(issuer COLLATE "C", subject COLLATE "C")` index, and the `user_id` lookup index. The constraint definitions confirm that the foreign key references `public.users(id)` with `ON DELETE RESTRICT`, and that issuer and subject each reject whitespace-only values. All three expected indexes are verified. Only migration-history recording remains pending.
+**Migration 004 current status:** SQL execution succeeded in Jam SQL Studio. Inspection confirmed the five expected columns, data types, NOT NULL requirements, and UUID/timestamp defaults. Constraint inspection confirmed the primary key, `user_id` foreign-key constraint, issuer/subject CHECK constraints, and all five NOT NULL constraints. Index inspection confirms the primary-key index, the unique bytewise/case-sensitive `(issuer COLLATE "C", subject COLLATE "C")` index, and the `user_id` lookup index. The constraint definitions confirm that the foreign key references `public.users(id)` with `ON DELETE RESTRICT`, and that issuer and subject each reject whitespace-only values. All three expected indexes are verified. The migration-history query confirms version `004`, filename `004_user_external_identities.sql`, applied at `2026-12-07 06:57:18.730 +00:00`.
 
 ## Rollback
 
