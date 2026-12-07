@@ -1291,3 +1291,57 @@ Build succeeded in 117.4s
 **Current status:** BLD-VAL-021 database assertion **PASS**; BLD-VAL-021 HTTP assertion **UNVERIFIED**; complete 22-case suite **UNVERIFIED**.
 
 **Next step:** Provide the PowerShell runner's per-test output or report for BLD-VAL-021 and the overall suite summary. Do not mark the complete suite PASS until all HTTP cases and database assertions have been reviewed.
+
+
+### BLD-VAL-021 — post-implementation HTTP and database verification
+
+**Execution date:** 2026-12-07  
+**Run ID:** `202612070743345139`  
+**Test ID:** `BLD-VAL-021`  
+**Scenario:** Country code has valid format but is not assigned (`QQ`).
+
+#### HTTP result
+
+The user supplied the PowerShell runner's per-test output.
+
+- Expected HTTP status: `400`
+- Actual HTTP status: `400`
+- Expected validation key: `CountryCode`
+- Actual validation key: `CountryCode`
+- Result: **PASS**
+
+Observed response body:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "errors": {
+    "CountryCode": [
+      "The CountryCode field must contain an assigned ISO 3166-1 alpha-2 country code."
+    ]
+  }
+}
+```
+
+The request supplied `QQ`, which passes the existing two-uppercase-letter format check but is not an officially assigned ISO 3166-1 alpha-2 code.
+
+#### Database result
+
+The user supplied the Jam SQL Studio verification row:
+
+| Test ID | Expected buildings | Actual buildings | Expected addresses | Actual addresses | Database result |
+|---|---:|---:|---:|---:|---|
+| BLD-VAL-021 | 0 | 0 | 0 | 0 | PASS |
+
+#### Assessment
+
+- HTTP 400 response: **PASS**
+- `CountryCode` validation error: **PASS**
+- No building or physical-address persistence: **PASS**
+- BLD-VAL-021 overall: **PASS**
+
+This confirms that semantic country-code validation rejects an unassigned two-letter code before the building creation service persists data. The test ID and expected behavior were not changed.
+
+**Suite status:** This evidence closes BLD-VAL-021 only. The complete 22-case suite remains **UNVERIFIED** until the results for the other 21 cases are reviewed.
