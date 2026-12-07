@@ -71,6 +71,7 @@
 | BR-139 | The resend rate limit applies to resend requests, not link-opening or link-validation attempts; invalid link attempts do not consume the resend allowance. | Confirmed |
 | BR-140 | Verification tokens must be generated with a cryptographically secure random-number generator and at least 256 bits of entropy; PostgreSQL stores only a cryptographic hash, never the raw token. Raw tokens must not be written to logs, telemetry, or error messages. | Confirmed |
 | BR-141 | A resident account invitation is valid for seven days from successful issuance and must be rejected at or after its expiry instant, even if unused; expiry does not change the underlying membership decision or delete the membership. | Confirmed |
+| BR-142 | A resident account invitation is single-use: successful acceptance permanently consumes its token; unsuccessful or incomplete acceptance does not consume it, and token consumption plus account activation must be atomic to prevent concurrent duplicate activation. | Confirmed |
 | BR-026 | Spouse and household accounts are excluded from MVP1. | Confirmed |
 | BR-027 | Registration and building membership are separate processes. | Confirmed |
 | BR-028 | Contract ID must be verified against management records. | Confirmed |
