@@ -30,6 +30,7 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 | F-010 | Contract management | Create and maintain contracts | Must | Building Admin |
 | F-055 | One-to-one contract and resident association per building | Associate each registered contract with at most one primary resident account and each resident account with at most one contract within the same building; allow the resident to hold a contract in another building; defer household/family-member access | Must | System / Building Admin |
 | F-056 | Immutable contract renewal history | Save every successful renewal as a separate immutable history record with previous/new expiry, timestamp, and actor; atomically update the current contract expiry with the history insert | Must | Building Admin / System |
+| F-057 | Contract status lifecycle | Automatically evaluate Scheduled, Active, and Expired from contract validity dates; allow an authorized Building Administrator to revoke a contract with a mandatory reason and audit record; never reactivate a revoked contract | Must | System / Building Admin |
 | F-011 | Contract-apartment relationship | One apartment per contract; one active contract per apartment | Must | System |
 | F-012 | Contract-parking relationship | Zero or multiple parking assignments | Must | System |
 | F-013 | Contract-storage relationship | Zero or multiple storage assignments | Must | System |
