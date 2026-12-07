@@ -107,7 +107,7 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 - Email and mobile are contact details, not identity credentials.
 - BlueSky resolves the selected building to its internal building ID and routes the request server-side to that building's currently effective Building Administrator assignment. The resident cannot select an administrator.
 - The Building Administrator verifies both Contract ID and full name against management records, then approves or rejects the request for their own building.
-- If no active Building Administrator assignment exists, the request remains Pending and is escalated to the Platform Administrator; it is not discarded or routed arbitrarily.
+- If no active Building Administrator assignment exists, the request remains Pending and is escalated to the Platform Administrator; it is not discarded or routed arbitrarily. This fallback is an approved MVP1 business rule.
 - BlueSky prepares the pending local account/invitation and sends the resident invitation only after membership approval for an eligible contract.
 - The resident accepts the invitation and authenticates through Microsoft Entra External ID; BlueSky links the validated exact issuer + subject pair to the pre-approved local account.
 - Unknown external identities are denied; email alone never links accounts or establishes authorization.
