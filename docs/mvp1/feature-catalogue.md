@@ -18,7 +18,7 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 
 | ID | Feature | Description | Priority | Actor |
 |---|---|---|---|---|
-| F-001 | Invitation-based account activation | After membership approval, activate a prepared local account through an invitation and Microsoft Entra External ID; no open self-registration or account creation from login alone | Must | Resident / System |
+| F-001 | Invitation-based account activation | After membership approval, activate a prepared local account through an invitation valid for seven days from successful issuance and Microsoft Entra External ID; no open self-registration or account creation from login alone | Must | Resident / System |
 | F-002 | Email verification | Verify email address | Must | Resident |
 | F-003 | Authentication | Authenticate through Microsoft Entra External ID; resolve the local account by validated issuer + subject | Must | All |
 | F-004 | Building provisioning | Create a building manually | Must | Platform Admin |
@@ -117,12 +117,13 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 - The Building Administrator verifies both Contract ID and full name against management records, then approves or rejects the request for their own building.
 - If no active Building Administrator assignment exists, the request remains Pending and is escalated to the Platform Administrator; it is not discarded or routed arbitrarily. This fallback is an approved MVP1 business rule.
 - BlueSky prepares the pending local account/invitation and sends the resident invitation only after membership approval for an eligible contract.
+- A resident account invitation is valid for seven days from successful issuance and is rejected at or after its expiry instant, even if unused. Expiry does not automatically approve, reject, or delete the underlying membership.
 - The resident accepts the invitation and authenticates through Microsoft Entra External ID; BlueSky links the validated exact issuer + subject pair to the pre-approved local account.
 - Unknown external identities are denied; email alone never links accounts or establishes authorization.
 - Building access requires an active local account, Approved membership, and an eligible active contract.
 - A successful login alone does not create an account, approve membership, or grant building access; unknown identities are denied.
 - The Platform Administrator creates/invites Building Administrator accounts and assigns them to buildings; Building Administrators may invite residents only within their own buildings.
-- Invitation expiry/revocation, token security, and invitation resend/rate limiting must be specified before implementation. Public request-form abuse controls must also be specified before implementation.
+- Resident invitation validity is approved as seven days from successful issuance. Invitation revocation, single-use behavior, token security, and resend/rate limiting remain to be specified before implementation. Public request-form abuse controls must also be specified before implementation.
 - An unverified email cannot enter Building Administrator review or complete membership activation.
 - Contract ID submission creates pending membership, not automatic access.
 - Only the authorized Building Administrator can approve or reject membership.
