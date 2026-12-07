@@ -63,7 +63,10 @@ Floor label and apartment-number formats remain implementation decisions. Do not
 | contract_issuers | Scope for externally issued Contract IDs | id, name |
 | contracts | Contract for exactly one apartment and one holder | id, issuer_id, contract_id, apartment_id, holder_user_id, valid_from, valid_to, status, created_at |
 | contract_renewal_history | Immutable renewal record | id, contract_id, previous_valid_to, new_valid_to, renewed_at, renewed_by_user_id |
-| building_memberships | Membership request and historical access decision | id, user_id, building_id, contract_id, status, submitted_at, reviewed_at, reviewed_by_user_id, rejection_reason |
+| membership_requests | Pre-account request and administrator decision history | id, building_id, submitted contract ID, submitted full name/contact details, request status, submission/email-verification/review/terminal timestamps, reviewer, rejection reason |
+| membership_request_history | Append-only request lifecycle history | id, membership_request_id, actor/reference, action, old_status, new_status, created_at |
+| membership_request_access_tokens | Hashed, request-scoped pre-account management capability | id, membership_request_id, token_hash, issued_at, revoked_at, expiry/rotation fields (details pending) |
+| building_memberships | Activated resident-to-building membership/access record | id, user_id, building_id, contract reference, status, activated_at, revoked_at |
 | parking_spaces | Independent parking assets | id, building_id, asset_code, status |
 | storage_units | Independent storage assets | id, building_id, asset_code, status |
 | contract_parking_assignments | Historical contract-to-parking assignments | id, contract_id, parking_space_id, valid_from, valid_to |
@@ -77,6 +80,8 @@ Rules:
 - A Scheduled contract grants no access before valid_from. Expired or Revoked contracts grant no access.
 - A contract may have multiple parking and storage assignments. Each parking space and storage unit may have at most one active assignment at a time. Assigned assets must belong to the same building as the contract apartment.
 - Asset assignment changes close the prior row and create a new row; preserve history.
+- A pre-account `membership_requests` record exists independently of `users`; it must not require a local user ID at submission. It records the request and approval workflow, while `building_memberships` represents the activated local user's access relationship after invitation acceptance. Do not treat request approval alone as an activated membership or building access.
+- A separate request-scoped management capability is used for permitted pre-account actions. Store only a token hash and do not treat it as an authenticated user identity. Exact token expiry, rotation, and resend rules remain open.
 - A contract may have at most one Approved membership at a time. Preserve Pending, Rejected, and Revoked attempts. Enforce concurrent approval safely.
 
 ### 2.3 Maintenance
