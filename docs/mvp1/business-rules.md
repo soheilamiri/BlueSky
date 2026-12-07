@@ -57,6 +57,9 @@
 | BR-125 | External identity linking uses the validated exact issuer + subject pair; email is not an identity key and must not be used to link accounts. | Confirmed |
 | BR-126 | A successful external login alone must not create a local account, approve membership, or grant building access; unknown identities are denied. | Confirmed |
 | BR-127 | The Platform Administrator creates/invites Building Administrator accounts and assigns them to buildings; Building Administrators may invite residents only within their own building. | Confirmed |
+| BR-128 | A resident may submit a pre-account membership request containing the selected building, Contract ID, full name, contact email, and contact mobile. | Confirmed |
+| BR-129 | The Building Administrator must verify both the Contract ID and the submitted full name against the building's management records before approving a membership request. | Confirmed |
+| BR-130 | Contact email and contact mobile are contact details only; neither is an identity credential or a basis for account linking or building authorization. | Confirmed |
 | BR-026 | Spouse and household accounts are excluded from MVP1. | Confirmed |
 | BR-027 | Registration and building membership are separate processes. | Confirmed |
 | BR-028 | Contract ID must be verified against management records. | Confirmed |
