@@ -32,6 +32,7 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 | F-012 | Contract-parking relationship | Zero or multiple parking assignments | Must | System |
 | F-013 | Contract-storage relationship | Zero or multiple storage assignments | Must | System |
 | F-014 | Pre-account membership request | Resident submits selected building, Contract ID, full name, contact email, and contact mobile through a public form before account activation; request does not create an account or grant access | Must | Resident |
+| F-044 | Mandatory public-form CAPTCHA | Require successful server-side CAPTCHA validation for every public pre-account membership-request submission before acceptance; reject missing or invalid challenges | Must | System |
 | F-015 | Contract verification | Verify both Contract ID and submitted full name against management records | Must | Building Admin |
 | F-016 | Membership approval | Approve or reject membership after contract and full-name verification | Must | Building Admin |
 | F-017 | Membership access eligibility | Remove building access when contract expires or is revoked while preserving the historical Approved membership status | Must | System/Admin |
