@@ -1,6 +1,6 @@
 # BlueSky — MVP1 Architecture
 
-**Version:** 1.3  
+**Version:** 1.4  
 **Status:** Approved stack; proposed application structure  
 **Date:** 2026-12-07
 
@@ -224,7 +224,8 @@ The architecture separates authentication from application authorization:
 ### 8.3 MVP1 platform roles and future service-desk role
 
 **Approved MVP1 policy (2026-12-07):**
-- MVP1 must have exactly one active **Platform Administrator** across the entire BlueSky platform at all times. The initial Platform Administrator is the founder/operator of BlueSky.
+- MVP1 through MVP4 must have exactly one active **Platform Administrator** across the entire BlueSky platform at all times. The initial Platform Administrator is the founder/operator of BlueSky.
+- Multiple active Platform Administrators are planned to become permissible in MVP5 or MVP6. Until that release, the single-active-administrator policy remains in force.
 - The Platform Administrator is responsible for platform-wide administration, including platform-level building provisioning and the assignment of Building Administrators.
 - A Platform Administrator transfer must be performed as one atomic database transaction: close the outgoing assignment and create the incoming assignment together. The platform must not pass through a state with zero or two active Platform Administrators.
 - The initial administrator must be established through a controlled bootstrap process; bootstrap must not remain an ordinary public or unauthenticated provisioning endpoint.
@@ -246,10 +247,18 @@ The architecture separates authentication from application authorization:
 - The provider-independent identity mapping and platform authorization schema must be designed separately and reviewed before a SQL migration is written.
 - Preserve role-assignment history when the schema is designed; do not overwrite historical assignments.
 
-**Building Administrator cardinality in MVP1:**
-- MVP1 permits exactly one active Building Administrator per building, independently of the single global Platform Administrator.
-- Preserve assignment history.
-- Supporting multiple active Building Administrators per building is a future capability and requires a deliberate schema and authorization change; it is not part of MVP1.
+**Administrator cardinality and planned evolution:**
+
+- **Platform Administrator:** exactly one active Platform Administrator globally through MVP1–MVP4. Multiple active Platform Administrators may be permitted in MVP5 or MVP6. The transition requires an explicit policy and authorization review; do not relax the single-administrator rule before that release.
+- **Building Administrator:** exactly one active Building Administrator per building in MVP1. Multiple active Building Administrators for the same building are planned for MVP3 or MVP4.
+- **Platform Operator:** a separate future service-desk role. It is not part of MVP1 and must not be conflated with Platform Administrator. Define its least-privilege permissions, support-access boundaries, and audit requirements before implementation.
+- Preserve assignment history for all administrator roles; do not overwrite prior assignment periods.
+
+**Database evolution for multiple Building Administrators:**
+- The current MVP1 temporal exclusion constraint is intentionally scoped to `building_id`, preventing overlapping active Building Administrator assignments for the same building.
+- Before enabling multiple active Building Administrators in MVP3 or MVP4, add a numbered SQL migration that replaces this constraint with a temporal exclusion constraint scoped to `(building_id, user_id)`. This allows different administrators to have overlapping effective periods for one building while preventing overlapping periods for the same user's assignment to that building.
+- Update authorization and administration workflows to recognize every currently effective Building Administrator for the building. Define how concurrent administrative actions and any role/permission differences are handled before enabling the feature.
+- This is a planned schema migration, not merely an application-policy toggle. Keep MVP1's existing database enforcement; do not introduce multi-admin complexity before it is needed.
 
 ### 8.4 Implementation boundary before External ID is available
 
