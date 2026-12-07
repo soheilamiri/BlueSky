@@ -1217,3 +1217,19 @@ The test expects a `CountryCode` validation error. Its plate and street values u
 **Important:** The API currently has only the two-letter format annotation. Until semantic validation is implemented, BLD-VAL-021 is expected to expose the gap and may return HTTP 201. Do not treat that expected red test as a regression in the existing 21 cases. Existing test IDs are unchanged.
 
 **Next step:** Execute the suite once to establish the current behavior. Then implement assigned-code validation in a separate code change and rerun the same permanent test ID. Do not change the test's expected behavior to accommodate the current implementation.
+
+
+### BLD-VAL-021 — baseline execution
+
+**Execution date:** 2026-12-07  
+**Evidence supplied:** Jam SQL Studio result for the generated run-specific verification query.
+
+| Test ID | Expected buildings | Actual buildings | Expected addresses | Actual addresses | Database result |
+|---|---:|---:|---:|---:|---|
+| BLD-VAL-021 | 0 | 1 | 0 | 1 | FAIL |
+
+**Assessment:** The request using country code `QQ` created one building row and one physical-address row. The database evidence confirms that the current application accepted and persisted this syntactically valid but unassigned code. The semantic-validation gap is reproduced.
+
+**Result:** **FAIL — expected baseline failure.** This is the intended red result for the test-first step, not a regression in the other 21 test cases. The supplied SQL output establishes the persistence outcome; it does not independently establish the HTTP status code or validation response.
+
+**Next step:** Implement ISO 3166-1 alpha-2 assigned-code validation without changing BLD-VAL-021's expected behavior. Then rerun the full suite and verify that this case returns HTTP 400 and creates zero building and address rows.
