@@ -197,9 +197,40 @@ This avoids maintaining two competing schema-management mechanisms while preserv
 
 ## 8. Authentication and authorization
 
-The authentication provider and token/session strategy are not yet selected.
+### 8.1 Approved identity-provider direction
 
-Required authorization boundaries:
+**Approved direction:** Microsoft Entra External ID is the planned customer identity provider for BlueSky.
+
+**Provisioning constraint and implementation timing (2026-12-07):**
+- The current Azure subscription/tenant setup is not sufficient for creating the required External ID tenant.
+- External tenant provisioning and provider-specific authentication integration are deferred until the Azure subscription is purchased, currently planned for the end of January 2027.
+- This dependency does not block development of the provider-independent user model or BlueSky authorization model.
+- Before provisioning, verify tenant creation eligibility, current licensing/pricing, and any paid feature requirements. Do not assume that every External ID capability is included at no cost.
+- Do not enable paid identity features (for example, premium or SMS-dependent capabilities) without an explicit cost review and approval.
+
+### 8.2 Identity and authorization responsibilities
+
+The architecture separates authentication from application authorization:
+
+- **Microsoft Entra External ID** authenticates customer identities and issues tokens.
+- **ASP.NET Core API** will validate access tokens (signature, issuer, audience, and lifetime) after the External ID tenant and application registration are configured.
+- **BlueSky PostgreSQL database** remains the source of truth for local user records, platform-level privileges, and building-scoped assignments.
+- BlueSky maps an authenticated external identity to a local `users` record using a stable provider identity: issuer plus subject (or the provider's documented stable equivalent).
+- Email is a contact and communication attribute, not the external identity key. Email changes must not silently create a new BlueSky user or transfer an account.
+- Building authorization is evaluated by the API against current, effective `building_admin_assignments` for the requested building. A client-supplied building ID or an unverified role claim must never establish building access.
+- Platform-level privileges are separate from building assignments and must be explicitly represented and managed by BlueSky. The current schema does not yet contain a platform-role assignment model; its design is a prerequisite to implementation.
+- Tenant isolation must be enforced server-side for every building-scoped query and operation.
+
+### 8.3 Implementation boundary before External ID is available
+
+Until the External ID tenant is provisioned:
+- Continue designing and implementing provider-independent identity mapping and authorization data structures only after their schema and rules are reviewed.
+- Do not implement a production login flow, issue self-created production tokens, or expose unauthenticated provisioning endpoints outside Development.
+- Keep provider-specific issuer, audience, authority, and client configuration out of business-domain code and source control.
+- Defer end-to-end authentication and real-token validation tests until a real External ID tenant and application registration are available. Provider-independent authorization logic can be tested earlier with controlled test identities.
+
+### 8.4 Required authorization boundaries
+
 
 ### Platform Administrator
 Can perform platform-level building provisioning and administrator assignment.
@@ -361,7 +392,7 @@ Specific SLOs, RPO/RTO, retention, and monitoring providers remain open.
 | ADR-005 | Modular monolith | Proposed |
 | ADR-006 | REST API under /api/v1 | Proposed |
 | ADR-007 | Object storage for photos | Proposed |
-| ADR-008 | Authentication provider | Open |
+| ADR-008 | Microsoft Entra External ID as the planned customer identity provider; tenant provisioning and provider integration deferred until Azure subscription availability | Approved direction; implementation deferred |
 | ADR-009 | Production hosting and Azure services | Open |
 | ADR-010 | Notification provider | Open |
 | ADR-011 | PostgreSQL Outbox and background notification worker | Approved |
