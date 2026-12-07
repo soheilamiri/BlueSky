@@ -32,12 +32,13 @@ Design principles:
 | apartments | Apartments on a floor | id, floor_id, apartment_number, status |
 
 MVP1 authorization cardinality decisions:
-- Exactly one active Platform Administrator exists at a time across the BlueSky platform.
+- Exactly one active Platform Administrator must exist across BlueSky at all times; the founder/operator is the initial Platform Administrator.
+- A Platform Administrator transfer closes the outgoing assignment and creates the incoming assignment atomically; the platform must never have zero or two active Platform Administrators.
 - Exactly one active Building Administrator exists per building in MVP1; retain assignment history.
 - Multiple active Building Administrators per building are a possible future capability, not an MVP1 requirement.
 - A separate Platform Operator role for future service-desk support is a planned future capability, not an MVP1 role.
 
-These are approved business-policy decisions, not approval of a physical platform-role schema. This ERD intentionally does not define a platform-role assignment table or its constraints. The table structure, role-assignment history model, and database enforcement for the single-active-Platform-Administrator rule remain open for separate design review.
+These are approved business-policy decisions, not approval of a physical platform-role schema. A PostgreSQL temporal exclusion constraint is the approved approach for preventing overlapping Platform Administrator assignment periods. An exclusion constraint alone cannot guarantee that at least one administrator always exists; an atomic replacement workflow and restricted mutation path must prevent a vacancy. This ERD intentionally does not define a platform-role assignment table or its exact constraints. The table structure, role-assignment history model, and detailed database enforcement remain open for separate design review.
 
 A physical address may contain multiple buildings. A building belongs to exactly one physical address. Building plate number is unique within the physical address, not globally. Each building may have multiple entrances. Portal access codes are secrets: store using an appropriate secret-protection mechanism, restrict access, audit changes, and never include them in ordinary resident API responses.
 
