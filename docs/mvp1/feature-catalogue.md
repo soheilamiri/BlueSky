@@ -109,6 +109,8 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 - The request is not visible or reviewable by a Building Administrator until the resident successfully verifies the email. Successful verification proves mailbox access only, not identity, Contract ID ownership, contract eligibility, or authorization.
 - After successful verification, the request changes to `Pending`. BlueSky resolves the selected building to its internal building ID and routes the request server-side to that building's currently effective Building Administrator assignment. The resident cannot select an administrator.
 - Each verification link is valid for 24 hours from issuance and can be used once.
+- Generate verification tokens using a cryptographically secure random-number generator with at least 256 bits of entropy.
+- Store only a cryptographic hash of each token in PostgreSQL. Never persist or log the raw token; use it only to construct and send the verification URL.
 - A resident may request at most one resend per hour. The cooldown starts when the last verification email is successfully issued, including the initial email; failed sends do not start or reset it.
 - Issuing a replacement link invalidates all earlier links for the same request immediately.
 - The hourly limit applies to resend requests, not link-opening/validation attempts. Invalid link attempts do not consume the resend allowance.
