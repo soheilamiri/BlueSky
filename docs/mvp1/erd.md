@@ -73,7 +73,7 @@ Floor label and apartment-number formats remain implementation decisions. Do not
 | contract_storage_assignments | Historical contract-to-storage assignments | id, contract_id, storage_unit_id, valid_from, valid_to |
 
 Rules:
-- Contract ID uniqueness is scoped to contract issuer; IDs are never reused.
+- Contract ID is globally unique across the entire BlueSky ecosystem, independent of building and contract issuer. Enforce global uniqueness in the contracts data and prevent more than one active membership request for the same Contract ID across all buildings. Do not scope Contract ID uniqueness by issuer or building. Contract IDs are never reused for a different contract.
 - Each contract has exactly one holder and one apartment. A user may hold multiple contracts.
 - Contract states are Scheduled, Active, Expired, and Revoked. Renewal is an operation recorded in contract_renewal_history, not a status.
 - Contract effective periods for the same apartment must not overlap. Use half-open intervals [valid_from, valid_to) and a transaction-safe PostgreSQL exclusion constraint or equivalent robust enforcement; do not rely only on a status-based partial unique index.
