@@ -2,6 +2,7 @@ using BlueSky.Api.Data;
 using BlueSky.Api.Domain.Buildings;
 using BlueSky.Api.Services.Buildings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 
 var connectionString = new NpgsqlConnectionStringBuilder
@@ -92,7 +93,8 @@ async Task TransactionRollbackAsync()
 
         var rejected = false;
         try { await command.ExecuteNonQueryAsync(); }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.CheckViolation)
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.CheckViolation
+                                           && ex.ConstraintName == "ck_buildings_status")
         {
             rejected = true;
         }
@@ -131,7 +133,8 @@ async Task ForeignKeyAsync()
         command.Parameters.AddWithValue("plate", $"FK-{runToken}");
         await command.ExecuteNonQueryAsync();
     }
-    catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+    catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation
+                                       && ex.ConstraintName == "fk_buildings_physical_address")
     {
         rejected = true;
     }
@@ -226,7 +229,7 @@ async Task AddressConcurrencyAsync()
         await using var cleanup = new NpgsqlConnection(connectionString);
         await cleanup.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "DELETE FROM public.physical_addresses WHERE street_address = @street;", cleanup);
+            "DELETE FROM public.physical_addresses WHERE lower(btrim(street_address)) = lower(btrim(@street));", cleanup);
         command.Parameters.AddWithValue("street", street);
         await command.ExecuteNonQueryAsync();
     }
@@ -275,7 +278,8 @@ async Task DeleteRestrictionAsync()
             command.Parameters.AddWithValue("id", addressId);
             await command.ExecuteNonQueryAsync();
         }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation
+                                           && ex.ConstraintName == "fk_buildings_physical_address")
         { rejected = true; }
 
         if (!rejected)
