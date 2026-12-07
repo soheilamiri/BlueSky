@@ -105,7 +105,10 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 - A Building Administrator may invite residents only within their own building.
 - Resident submits a pre-account membership request through a public form with selected building, Contract ID, full name, contact email, and contact mobile; the request alone creates no account and grants no access.
 - Email and mobile are contact details, not identity credentials.
-- BlueSky resolves the selected building to its internal building ID and routes the request server-side to that building's currently effective Building Administrator assignment. The resident cannot select an administrator.
+- The request starts as `EmailVerificationPending`; BlueSky sends a verification link to the submitted email address.
+- The request is not visible or reviewable by a Building Administrator until the resident successfully verifies the email. Successful verification proves mailbox access only, not identity, Contract ID ownership, contract eligibility, or authorization.
+- After successful verification, the request changes to `Pending`. BlueSky resolves the selected building to its internal building ID and routes the request server-side to that building's currently effective Building Administrator assignment. The resident cannot select an administrator.
+- Verification links must expire and be single-use; the exact validity duration and resend/rate-limit policy remain to be defined before implementation.
 - The Building Administrator verifies both Contract ID and full name against management records, then approves or rejects the request for their own building.
 - If no active Building Administrator assignment exists, the request remains Pending and is escalated to the Platform Administrator; it is not discarded or routed arbitrarily. This fallback is an approved MVP1 business rule.
 - BlueSky prepares the pending local account/invitation and sends the resident invitation only after membership approval for an eligible contract.
@@ -114,8 +117,8 @@ Future-release planning is maintained in the [Product Roadmap — MVP2 to MVP5](
 - Building access requires an active local account, Approved membership, and an eligible active contract.
 - A successful login alone does not create an account, approve membership, or grant building access; unknown identities are denied.
 - The Platform Administrator creates/invites Building Administrator accounts and assigns them to buildings; Building Administrators may invite residents only within their own buildings.
-- Invitation expiry/revocation, token security, verified contact-channel rules, and invitation resend/rate limiting must be specified before implementation. Public request-form abuse controls and request-routing behavior must also be specified before implementation.
-- An unverified email cannot complete membership activation.
+- Invitation expiry/revocation, token security, and invitation resend/rate limiting must be specified before implementation. Public request-form abuse controls must also be specified before implementation.
+- An unverified email cannot enter Building Administrator review or complete membership activation.
 - Contract ID submission creates pending membership, not automatic access.
 - Only the authorized Building Administrator can approve or reject membership.
 - Expired or revoked contracts cannot authorize new membership.
