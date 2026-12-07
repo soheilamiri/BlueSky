@@ -74,7 +74,7 @@ Microsoft Entra External ID remains the approved provider direction. Tenant prov
 - Residents authenticate through Microsoft Entra External ID and are linked to a pre-approved local BlueSky account/invitation using the validated exact issuer + subject pair.
 - Unknown identities are denied; login alone must not create a BlueSky account or grant building access.
 - Email alone must never link identities or establish authorization.
-- Invitation lifecycle, invitation token design, expiry/revocation, and how an invitation relates to contract verification and membership approval remain to be designed before implementation.
+- Resident invitation lifecycle policy is approved: seven-day expiry, single-use acceptance, secure token handling, one resend per hour, immediate invalidation of prior links after replacement issuance, and immediate revocation on membership rejection/revocation, contract expiry/revocation, or administrative account disablement. These controls are not implemented or tested; BLD-SEC-021 through BLD-SEC-024 cover the invitation lifecycle.
 
 ## 3. Testability assessment
 
@@ -119,6 +119,7 @@ Test IDs are permanent. Do not reuse or renumber them. Each executable test must
 | BLD-SEC-021 | Enforce the seven-day lifetime of a resident account invitation | Invitation is accepted before its expiry instant and rejected at/after expiry, even if unused; expiry does not alter the underlying membership decision | NOT TESTED — resident invitation lifecycle not implemented |
 | BLD-SEC-022 | Enforce single-use resident invitation acceptance | First successful acceptance consumes the token; replay from another browser/device is rejected; failed/incomplete acceptance does not consume it; concurrent acceptance cannot activate the account more than once | NOT TESTED — resident invitation lifecycle not implemented |
 | BLD-SEC-023 | Enforce resident invitation resend cooldown and replacement invalidation | Resend inside one hour is rejected; resend at/after one hour is permitted; failed email delivery does not start/reset cooldown; successful replacement invalidates prior links and starts a new seven-day validity period; resend does not alter membership approval, account status, or access | NOT TESTED — resident invitation resend workflow not implemented |
+| BLD-SEC-024 | Revoke outstanding resident invitations when eligibility or account state changes | Reject an otherwise unexpired invitation after membership rejection/revocation, contract expiry/revocation, or administrative account disablement; no invitation acceptance or account activation occurs | NOT TESTED — invitation revocation workflow not implemented |
 
 For BLD-SEC-003, the API must choose a consistent response policy. Returning 404 can reduce resource-existence disclosure; returning 403 is also valid if that is the deliberate API convention. Do not implement mixed behavior.
 
