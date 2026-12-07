@@ -66,6 +66,8 @@ The exact platform-role schema remains an open design item. Do not invent a tabl
 
 Microsoft Entra External ID remains the approved provider direction. Tenant provisioning and real provider integration are deferred until the Azure subscription/tenant is available. This does not prevent designing and testing provider-independent authorization logic, but a fake test identity must never be reported as a real Entra token test.
 
+**Approved identity-provider scope:** MVP1 will use Microsoft Entra External ID only. The database mapping model intentionally permits a local BlueSky user to have more than one external identity mapping in the future, but additional providers (for example, Google), account linking, and their login flows are out of MVP1 scope. Each external identity is resolved by its exact issuer + subject pair; email is not an identity key.
+
 ## 3. Testability assessment
 
 | Area | Can it be tested now? | Reason |
@@ -77,7 +79,7 @@ Microsoft Entra External ID remains the approved provider direction. Tenant prov
 | Expired/future assignment access denial | No, not through API | No authorization evaluator consumes effective assignments |
 | Platform Administrator API access | No | No persisted platform-role model or protected platform operation |
 | Real Entra token validation | Deferred | External tenant is not provisioned |
-| Provider-independent identity persistence | Implemented in source; database verification pending | Migration 004 and EF mapping are committed; issuer/subject resolution logic is not implemented yet |
+| Provider-independent identity persistence | Source implemented and build passed; database verification pending | Migration 004 and EF mapping are committed; issuer/subject resolution logic is not implemented yet |
 | Provider-independent authorization logic | Can be implemented and tested next | It can use controlled test principals and local assignment data without pretending to validate Entra tokens |
 
 ## 4. Permanent authorization test catalogue
@@ -101,7 +103,7 @@ For BLD-SEC-003, the API must choose a consistent response policy. Returning 404
 
 ## 5. Recommended implementation sequence
 
-1. **Persist provider-independent identity mapping. COMPLETE IN SOURCE; NOT YET DATABASE-VERIFIED.** Migration 004, entity, EF configuration, and DbContext registration are committed. Next, apply and verify the migration, then implement lookup/resolution from validated issuer + subject to a local user. Email is not an identity key.
+1. **Persist provider-independent identity mapping. COMPLETE IN SOURCE; BUILD PASSED; DATABASE VERIFICATION PENDING.** Migration 004, entity, EF configuration, and DbContext registration are committed. The backend compiled successfully in the Linux backend container using `dotnet build`. The user confirmed that `public.schema_migrations` currently contains only versions 001, 002, and 003; migration 004 has not been applied. Next, inspect the target schema and migration execution procedure, then apply and verify migration 004. Afterward implement lookup/resolution from validated issuer + subject to a local user. Email is not an identity key.
 2. **Implement Building Administrator authorization evaluation.** Resolve the local user and evaluate the current assignment using server time and the half-open interval `effective_from <= now < effective_to`; a null `effective_to` means no scheduled end.
 3. **Create a protected building-scoped test endpoint or testable application operation.** Do not use the current unauthenticated Development provisioning endpoint as evidence of authorization.
 4. **Create a dedicated automated test project and test authentication handler.** Use controlled principals for provider-independent authorization tests. Clearly label these as authorization tests, not Entra token-validation tests.
@@ -114,9 +116,10 @@ Do not expose a test authentication handler or test-only identity bypass in prod
 ## 6. Step 4 current status
 
 **Repository inspection: COMPLETE.**  
-**Identity mapping schema and EF model: IMPLEMENTED IN SOURCE; BUILD AND DATABASE VERIFICATION PENDING.**  
+**Identity mapping schema and EF model: IMPLEMENTED IN SOURCE; BACKEND BUILD PASSED; DATABASE VERIFICATION PENDING.**  
+**Migration history check: COMPLETE — database records migrations 001, 002, and 003; migration 004 is not recorded.**  
 **Authorization API tests: NOT TESTED — prerequisites are not implemented.**  
 **Database assignment constraints: present, but not a substitute for API authorization.**  
 **Real Entra token tests: DEFERRED until tenant provisioning.**
 
-The next implementation milestone is the provider-independent Building Administrator authorization boundary and a testable protected operation. Platform Administrator schema and bootstrap/transfer design remain a separate prerequisite for platform-level authorization tests.
+The next implementation milestone is to inspect the current database schema and the repository's migration execution convention before applying migration 004. Platform Administrator schema and bootstrap/transfer design remain a separate prerequisite for platform-level authorization tests.
