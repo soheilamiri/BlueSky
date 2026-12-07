@@ -65,7 +65,7 @@ Floor label and apartment-number formats remain implementation decisions. Do not
 | contract_renewal_history | Immutable renewal record | id, contract_id, previous_valid_to, new_valid_to, renewed_at, renewed_by_user_id |
 | membership_requests | Pre-account request and administrator decision history | id, building_id, submitted contract ID, submitted full name/contact details, request status, submission/email-verification/review/terminal timestamps, reviewer, rejection reason |
 | membership_request_history | Append-only request lifecycle history | id, membership_request_id, actor/reference, action, old_status, new_status, created_at |
-| membership_request_access_tokens | Hashed, request-scoped pre-account management capability | id, membership_request_id, token_hash, issued_at, revoked_at, expiry/rotation fields (details pending) |
+| membership_request_access_tokens | Hashed, request-scoped pre-account management capability | id, membership_request_id, token_hash, issued_at, expires_at, revoked_at |
 | building_memberships | Activated resident-to-building membership/access record | id, user_id, building_id, contract reference, status, activated_at, revoked_at |
 | parking_spaces | Independent parking assets | id, building_id, asset_code, status |
 | storage_units | Independent storage assets | id, building_id, asset_code, status |
@@ -81,7 +81,7 @@ Rules:
 - A contract may have multiple parking and storage assignments. Each parking space and storage unit may have at most one active assignment at a time. Assigned assets must belong to the same building as the contract apartment.
 - Asset assignment changes close the prior row and create a new row; preserve history.
 - A pre-account `membership_requests` record exists independently of `users`; it must not require a local user ID at submission. It records the request and approval workflow, while `building_memberships` represents the activated local user's access relationship after invitation acceptance. Do not treat request approval alone as an activated membership or building access.
-- A separate request-scoped management capability is used for permitted pre-account actions. Store only a token hash and do not treat it as an authenticated user identity. Exact token expiry, rotation, and resend rules remain open.
+- A separate request-scoped management capability is used for permitted pre-account actions. Store only a token hash and do not treat it as an authenticated user identity. Each link is reusable for permitted actions for seven days from successful issuance. Issuing a replacement immediately revokes the previous link for that request. Terminal request states revoke any outstanding management link. Model the expiry as `expires_at` and revocation/replacement as `revoked_at`; ensure at most one non-revoked token exists per request.
 - A contract may have at most one Approved membership at a time. Preserve Pending, Rejected, and Revoked attempts. Enforce concurrent approval safely.
 
 ### 2.3 Maintenance
