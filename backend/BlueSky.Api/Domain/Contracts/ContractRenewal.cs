@@ -1,3 +1,5 @@
+using BlueSky.Api.Domain.Identity;
+
 namespace BlueSky.Api.Domain.Contracts;
 
 public sealed class ContractRenewal
@@ -6,17 +8,15 @@ public sealed class ContractRenewal
 
     public Guid ContractId { get; set; }
 
-    public DateOnly PreviousStartDate { get; set; }
+    public DateOnly PreviousValidTo { get; set; }
 
-    public DateOnly PreviousEndDate { get; set; }
+    public DateOnly NewValidTo { get; set; }
 
-    public DateOnly NewStartDate { get; set; }
+    public DateTimeOffset RenewedAt { get; set; }
 
-    public DateOnly NewEndDate { get; set; }
-
-    public DateOnly EffectiveDate { get; set; }
-
-    public DateTimeOffset CreatedAt { get; set; }
+    public Guid RenewedByUserId { get; set; }
 
     public Contract Contract { get; set; } = null!;
+
+    public User RenewedByUser { get; set; } = null!;
 }
