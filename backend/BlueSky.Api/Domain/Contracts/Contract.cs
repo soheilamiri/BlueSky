@@ -1,3 +1,6 @@
+using BlueSky.Api.Domain.Buildings;
+using BlueSky.Api.Domain.Identity;
+
 namespace BlueSky.Api.Domain.Contracts;
 
 public sealed class Contract
@@ -6,15 +9,33 @@ public sealed class Contract
 
     public Guid BuildingId { get; set; }
 
-    public string ContractNumber { get; set; } = null!;
+    public Guid IssuerId { get; set; }
 
-    public DateOnly StartDate { get; set; }
+    public string ContractId { get; set; } = null!;
 
-    public DateOnly EndDate { get; set; }
+    public string NormalizedContractId { get; set; } = null!;
+
+    public Guid ApartmentId { get; set; }
+
+    public Guid? HolderUserId { get; set; }
+
+    public DateOnly ValidFrom { get; set; }
+
+    public DateOnly ValidTo { get; set; }
+
+    public string Status { get; set; } = null!;
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    public Buildings.Building Building { get; set; } = null!;
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public Building Building { get; set; } = null!;
+
+    public ContractIssuer Issuer { get; set; } = null!;
+
+    public Apartment Apartment { get; set; } = null!;
+
+    public User? HolderUser { get; set; }
 
     public ICollection<ContractRenewal> Renewals { get; set; }
         = new List<ContractRenewal>();
