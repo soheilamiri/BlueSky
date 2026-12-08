@@ -141,7 +141,7 @@ Privacy and duplicate merging:
 Notification design:
 - Email is the MVP1 notification channel. In-app maintenance request history is authoritative; there is no separate general messaging or notification-preference system.
 - Events include request submitted, approved, rejected, priority changed, work started, merged, and resolved. A new Urgent request or a change to Urgent sends an immediate email to the Building Administrator only. Residents receive no additional Urgent email.
-- Contract lifecycle emails include the approved reminder beginning 45 days before inclusive expiry and repeating every 10 days through the expiry date, expiration confirmation, early revocation, and successful renewal notices.
+- Contract lifecycle emails include the approved reminder beginning 60 days before inclusive expiry and repeating every 10 days through the expiry date, expiration confirmation, early revocation, and successful renewal notices.
 - The Outbox payload is minimal: event ID/type, building ID, aggregate/request ID, recipient user ID, and event creation timestamp. Do not store rendered email bodies or unnecessary personal data in the payload.
 - The worker loads current recipient data at processing time, verifies account status and eligibility, then captures the current email address for that attempt. An in-progress attempt is not interrupted by a later email change; a later retry loads the latest address.
 - If the recipient is no longer eligible, mark delivery Skipped with a reason and timestamp. Skipped deliveries are not automatically retried.
