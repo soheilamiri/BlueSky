@@ -30,12 +30,10 @@ public sealed class ContractConfiguration : IEntityTypeConfiguration<Contract>
 
         builder.Property(contract => contract.ContractId)
             .HasColumnName("contract_id")
-            .HasMaxLength(100)
             .IsRequired();
 
         builder.Property(contract => contract.NormalizedContractId)
             .HasColumnName("normalized_contract_id")
-            .HasMaxLength(100)
             .IsRequired();
 
         builder.Property(contract => contract.ApartmentId)
@@ -71,8 +69,7 @@ public sealed class ContractConfiguration : IEntityTypeConfiguration<Contract>
             .HasColumnType("uuid");
 
         builder.Property(contract => contract.RevocationReason)
-            .HasColumnName("revocation_reason")
-            .HasMaxLength(1000);
+            .HasColumnName("revocation_reason");
 
         builder.Property(contract => contract.CreatedAt)
             .HasColumnName("created_at")
