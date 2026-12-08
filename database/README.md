@@ -19,12 +19,13 @@ Current migrations:
 - `002_building_name_validation.sql`
 - `003_physical_address_uniqueness.sql`
 - `004_user_external_identities.sql`
+- `005_contracts_and_renewal_history.sql`
 
 Migrations are applied in ascending numerical order.
 
 ## Current Database Baseline
 
-The current MVP1 database foundation includes the following tables:
+The current MVP1 database foundation includes the following tables (migration 005 is authored but must not be treated as applied until separately executed and verified):
 
 1. `users`
 2. `user_external_identities` (migration 004 executed and recorded; schema and migration-history row verified)
@@ -81,6 +82,7 @@ The original foundation migration smoke test and the separate migration 004 veri
 6. Database constraints must enforce critical business invariants.
 7. All timestamps representing absolute points in time use `TIMESTAMPTZ`.
 8. Primary keys use UUID unless a documented exception exists.
+9. Do not mark a migration as applied until it has executed successfully and its tables, constraints, indexes, and migration-history row have been verified.
 
 ## Testing
 
