@@ -156,7 +156,7 @@ BEGIN
       ON f.id = a.floor_id
     WHERE a.id = NEW.apartment_id
       AND f.building_id = NEW.building_id
-    FOR KEY SHARE OF f;
+    FOR SHARE OF f;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION
