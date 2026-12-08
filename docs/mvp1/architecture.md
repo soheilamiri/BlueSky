@@ -399,7 +399,7 @@ Email delivery is asynchronous and must never be part of the transaction that co
 
 - Maintenance email events: request submitted, approved, rejected, priority changed, work started, merged, and resolved.
 - A new Urgent request or a change to Urgent triggers an immediate email to the Building Administrator only. Residents receive no additional urgent email.
-- Contract lifecycle emails: reminder beginning 45 days before the inclusive expiry date and repeating every 10 days through that date, expiration confirmation, early revocation, and successful renewal.
+- Contract lifecycle emails: reminder beginning 60 days before the inclusive expiry date and repeating every 10 days through that date, expiration confirmation, early revocation, and successful renewal.
 - Resident notification preferences are not configurable in MVP1; essential maintenance emails cannot be disabled.
 - The Outbox payload contains only event metadata and identifiers, not rendered content or unnecessary personal data.
 - The worker loads current recipient data at processing time. The email address captured at the start of an attempt remains that attempt's recipient. A retry loads the latest address.
