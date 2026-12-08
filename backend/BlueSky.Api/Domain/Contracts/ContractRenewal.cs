@@ -6,7 +6,7 @@ public sealed class ContractRenewal
 {
     public Guid Id { get; set; }
 
-    public Guid ContractId { get; set; }
+    public Guid ContractRecordId { get; set; }
 
     public DateOnly PreviousValidTo { get; set; }
 
