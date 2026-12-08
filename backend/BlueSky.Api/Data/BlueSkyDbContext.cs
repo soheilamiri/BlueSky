@@ -1,5 +1,6 @@
 using BlueSky.Api.Data.Configurations;
 using BlueSky.Api.Domain.Buildings;
+using BlueSky.Api.Domain.Contracts;
 using BlueSky.Api.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,6 +27,12 @@ public sealed class BlueSkyDbContext(DbContextOptions<BlueSkyDbContext> options)
 
     public DbSet<Apartment> Apartments => Set<Apartment>();
 
+    public DbSet<Contract> Contracts => Set<Contract>();
+
+    public DbSet<ContractIssuer> ContractIssuers => Set<ContractIssuer>();
+
+    public DbSet<ContractRenewal> ContractRenewalHistory => Set<ContractRenewal>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new UserConfiguration());
@@ -36,6 +43,9 @@ public sealed class BlueSkyDbContext(DbContextOptions<BlueSkyDbContext> options)
         modelBuilder.ApplyConfiguration(new BuildingAdminAssignmentConfiguration());
         modelBuilder.ApplyConfiguration(new FloorConfiguration());
         modelBuilder.ApplyConfiguration(new ApartmentConfiguration());
+        modelBuilder.ApplyConfiguration(new ContractConfiguration());
+        modelBuilder.ApplyConfiguration(new ContractIssuerConfiguration());
+        modelBuilder.ApplyConfiguration(new ContractRenewalConfiguration());
 
         base.OnModelCreating(modelBuilder);
     }
