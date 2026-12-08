@@ -25,6 +25,12 @@ public sealed class Contract
 
     public string Status { get; set; } = null!;
 
+    public DateTimeOffset? RevokedAt { get; set; }
+
+    public Guid? RevokedByUserId { get; set; }
+
+    public string? RevocationReason { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
@@ -36,6 +42,8 @@ public sealed class Contract
     public Apartment Apartment { get; set; } = null!;
 
     public User? HolderUser { get; set; }
+
+    public User? RevokedByUser { get; set; }
 
     public ICollection<ContractRenewal> Renewals { get; set; }
         = new List<ContractRenewal>();
