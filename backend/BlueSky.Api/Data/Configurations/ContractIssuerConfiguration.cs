@@ -21,7 +21,6 @@ public sealed class ContractIssuerConfiguration
 
         builder.Property(issuer => issuer.Name)
             .HasColumnName("name")
-            .HasMaxLength(200)
             .IsRequired();
     }
 }
