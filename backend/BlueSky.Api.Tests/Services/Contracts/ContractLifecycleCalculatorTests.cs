@@ -33,7 +33,7 @@ public sealed class ContractLifecycleCalculatorTests
     [Fact(DisplayName = "CT-LIF-003: local date inside validity interval => Active")]
     public void CalculateStatus_InsideValidityInterval_ReturnsActive()
     {
-        var calculator = CreateCalculator("2026-12-5T12:00:00Z");
+        var calculator = CreateCalculator("2026-12-05T12:00:00Z");
 
         var result = calculator.CalculateStatus(CreateContract(), HelsinkiTimeZone);
 
@@ -84,12 +84,12 @@ public sealed class ContractLifecycleCalculatorTests
     public void CalculateStatus_TwoInstantsOnSameLocalDate_ReturnSameStatus()
     {
         var contract = CreateContract();
-        var calculator = CreateCalculator("2026-12-01T00:30:00Z");
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-01T00:30:00Z"));
+        var calculator = new ContractLifecycleCalculator(clock);
 
         var firstResult = calculator.CalculateStatus(contract, HelsinkiTimeZone);
 
-        ((ManualTimeProvider)calculatorTimeProvider(calculator))
-            .SetUtcNow(DateTimeOffset.Parse("2026-12-01T20:00:00Z"));
+        clock.SetUtcNow(DateTimeOffset.Parse("2026-12-01T20:00:00Z"));
 
         var secondResult = calculator.CalculateStatus(contract, HelsinkiTimeZone);
 
@@ -120,10 +120,5 @@ public sealed class ContractLifecycleCalculatorTests
             ValidTo = ValidTo,
             Status = "Active"
         };
-    }
-
-    private static TimeProvider calculatorTimeProvider(ContractLifecycleCalculator calculator)
-    {
-        return TestClockAccessor.GetTimeProvider(calculator);
     }
 }
