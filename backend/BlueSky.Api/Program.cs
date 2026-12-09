@@ -30,6 +30,7 @@ builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddScoped<ContractLifecycleCalculator>();
 builder.Services.AddScoped<ContractCreationService>();
 builder.Services.AddScoped<ContractRenewalService>();
+builder.Services.AddScoped<ContractHistoryService>();
 builder.Services.AddCountryCodeService();
 
 builder.Services.AddOpenApi();
