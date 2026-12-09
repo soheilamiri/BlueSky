@@ -109,6 +109,31 @@ otherwise valid asset request.
 It does not independently test an expired assignment, a future-dated
 assignment, or an assignment belonging to a different building.
 
+## Implemented behavior not yet covered by an integration scenario
+
+### Duplicate asset code rejection
+
+**Implementation status:** Implemented in `AssetRegistrationService.RegisterAsync`.
+**Integration-test status:** Not yet verified by this executable.
+
+The service relies on the database unique constraint
+`uq_assets_building_normalized_asset_code` and catches the corresponding
+PostgreSQL unique-violation error. When that specific constraint is violated,
+the service returns:
+
+- Error code: `duplicate_asset_code`.
+- Message: `This AssetCode is already used in the building.`.
+
+The database uniqueness key is `(building_id, normalized_asset_code)`.
+The service normalizes the asset code to uppercase before persistence.
+Consequently, duplicate codes are rejected within the same building even when
+their letter casing differs. The same code may be used in a different building.
+
+This behavior is documented from the current service and migration
+implementation; it has **not** been exercised by AST-SVC-001 or AST-SVC-002.
+Do not report duplicate-code rejection as integration-tested until a dedicated
+runtime scenario has been executed.
+
 ## Current verified status
 
 The following results were observed after running the executable against the
@@ -127,9 +152,10 @@ Run the checks again after relevant code, schema, or configuration changes.
 ## Current coverage boundary
 
 The current executable covers the successful registration path and denial
-when no active administrator assignment exists. It does not yet cover:
+when no active administrator assignment exists. Duplicate asset code rejection
+is implemented and documented above, but is not covered by an executed
+integration scenario. The executable also does not yet cover:
 
-- Duplicate asset code handling, including case-insensitive duplicates.
 - Invalid asset code, name, type, category, or status.
 - A nonexistent building.
 - Expired, future-dated, or wrong-building administrator assignments.
