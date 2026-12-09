@@ -214,3 +214,32 @@ dotnet build'
 ```
 
 This command assumes the `bluesky_backend` container is already running. It does not start PostgreSQL or the API process. If the command fails, stop at the first error and investigate it before continuing.
+
+
+## 12. Automated backend test project
+
+The xUnit test project is located at:
+
+`/workspace/backend/BlueSky.Api.Tests`
+
+It targets .NET 10 and references the API project. Restore and run it inside the backend container from the repository root:
+
+```bash
+cd /workspace
+dotnet restore backend/BlueSky.Api.Tests/BlueSky.Api.Tests.csproj
+dotnet test backend/BlueSky.Api.Tests/BlueSky.Api.Tests.csproj --no-restore --logger "console;verbosity=normal"
+```
+
+Collect code coverage when needed:
+
+```bash
+dotnet test backend/BlueSky.Api.Tests/BlueSky.Api.Tests.csproj --collect:"XPlat Code Coverage"
+```
+
+The initial test project contains a controllable `TimeProvider` implementation and three test-runner smoke tests. These validate test infrastructure only; they do not prove contract lifecycle behaviour.
+
+See:
+- `docs/development/backend-testing-framework.md` for framework layers, package versions, execution commands and database safety.
+- `docs/development/contract-lifecycle-test-plan.md` for the permanent contract lifecycle scenario catalogue.
+
+Do not run PostgreSQL integration scenarios against the persistent development database. A dedicated test database or disposable PostgreSQL instance must be selected before those scenarios are implemented.
