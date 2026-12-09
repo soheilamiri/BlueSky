@@ -1,0 +1,145 @@
+# BlueSky — Contract Lifecycle Test Plan
+
+**Version:** 1.0  
+**Status:** Scenario catalogue prepared; contract lifecycle tests NOT TESTED  
+**Branch:** `feature/mvp1-database-foundation`  
+**Related rules:** BR-014, BR-015, BR-020–BR-025, BR-146, BR-147, BR-155, BR-161–BR-167  
+**Last updated:** 2026-12-09
+
+## 1. Purpose and scope
+
+This document defines the permanent test catalogue for contract lifecycle behaviour before the lifecycle service is implemented.
+
+It covers:
+- Building-local date and timezone interpretation.
+- Contract status calculation.
+- Renewal eligibility and immutable renewal history.
+- Revocation terminality.
+- Contract ID normalization and building-scoped uniqueness.
+- PostgreSQL apartment-period and building-integrity constraints.
+- Expiry reminder scheduling and stale-reminder suppression.
+
+This is a test plan, not evidence that the lifecycle service exists or that any scenario has passed.
+
+## 2. Approved lifecycle rules under test
+
+1. Lifecycle statuses are `Scheduled`, `Active`, `Expired`, and `Revoked`.
+2. `valid_from` and `valid_to` are inclusive building-local calendar dates.
+3. A contract is Scheduled before `valid_from`, Active from `valid_from` through `valid_to`, and Expired at local midnight at the start of the day after `valid_to`.
+4. The building's configured `Timezone` determines the local date.
+5. Revocation is terminal and requires `revoked_at`, `revoked_by_user_id`, and a nonblank reason.
+6. A renewal recorded before the expiry boundary extends the existing contract and preserves the existing approved membership, subject to other membership/account conditions.
+7. At or after the expiry boundary, the expired contract cannot be renewed to preserve membership; a new contract and membership request are required.
+8. Renewal updates the contract and inserts one immutable history row in the same database transaction.
+9. A revoked contract cannot be renewed or reactivated.
+10. Expiry reminders begin 60 days before `valid_to`, repeat every 10 days, and stop at expiry. A renewal or expiry-date change suppresses reminders made stale by the previous expiry date.
+
+## 3. Date/time test convention
+
+Use a fixed UTC instant supplied through `TimeProvider`. Convert it with `TimeZoneInfo` using the building's configured timezone, then derive the local `DateOnly`.
+
+Do not use the test machine's local timezone. Do not use sleeps. DST cases must use explicit UTC instants and expected local wall-clock values.
+
+For the boundary examples below, use:
+- Building timezone: `Europe/Helsinki`
+- Contract interval: `2026-12-01` through `2026-12-09`, inclusive
+- Expiry boundary: local midnight at the start of `2026-12-10`
+
+## 4. Permanent unit-test catalogue
+
+IDs are permanent. Do not reuse or renumber them. Add implementation and execution evidence without changing the meaning of an existing ID.
+
+| Test ID | Scenario | Expected result | Initial status |
+|---|---|---|---|
+| CT-LIF-001 | Instant maps to local date before valid_from | Scheduled | PLANNED |
+| CT-LIF-002 | Local date equals valid_from | Active | PLANNED |
+| CT-LIF-003 | Local date falls inside validity interval | Active | PLANNED |
+| CT-LIF-004 | Local date equals inclusive valid_to | Active | PLANNED |
+| CT-LIF-005 | Instant is exactly expiry boundary | Expired | PLANNED |
+| CT-LIF-006 | Instant one tick before expiry boundary | Active | PLANNED |
+| CT-LIF-007 | UTC date differs from building-local date | Status follows building-local date | PLANNED |
+| CT-LIF-008 | Two instants map to same building-local date | Same date-derived status | PLANNED |
+| CT-LIF-009 | Unknown or invalid timezone ID | Explicit validation failure; no silent UTC fallback | PLANNED |
+| CT-LIF-010 | DST spring-forward transition | Correct local date and boundary | PLANNED |
+| CT-LIF-011 | DST fall-back repeated local hour | Deterministic result for both UTC instants | PLANNED |
+| CT-LIF-012 | Status is calculated for Revoked contract | Remains Revoked regardless of dates | PLANNED |
+| CT-REN-001 | Renewal is recorded before expiry boundary | Eligible to renew existing contract | PLANNED |
+| CT-REN-002 | Renewal is recorded exactly at expiry boundary | Not eligible to preserve existing membership | PLANNED |
+| CT-REN-003 | Renewal is recorded after expiry boundary | Not eligible to preserve existing membership | PLANNED |
+| CT-REN-004 | Renewal date does not extend beyond current valid_to | Reject invalid/non-extending renewal | PLANNED |
+| CT-REN-005 | Renewal extends valid_to | New valid_to is persisted in the command result | PLANNED |
+| CT-REN-006 | Renewal attempted on Revoked contract | Reject; status remains Revoked | PLANNED |
+| CT-REN-007 | Renewal command is repeated | No duplicate extension/history row | PLANNED |
+| CT-REV-001 | Revocation has a nonblank reason and actor | Revoked with all required metadata | PLANNED |
+| CT-REV-002 | Revocation reason is null, empty or whitespace | Reject | PLANNED |
+| CT-REV-003 | Already revoked contract is revoked again | Reject or idempotent result per service contract; never rewrite original revocation metadata | PLANNED |
+| CT-REV-004 | Date recalculation after revocation | Remains Revoked | PLANNED |
+| CT-REV-005 | Renewal after revocation | Reject | PLANNED |
+| CT-ID-001 | Leading/trailing whitespace in Contract ID | Trim before persistence; preserve submitted value for audit/display as approved | PLANNED |
+| CT-ID-002 | Contract ID case variants within same building | Normalized duplicate rejected | PLANNED |
+| CT-ID-003 | Same normalized Contract ID in different buildings | Allowed | PLANNED |
+| CT-ID-004 | Internal whitespace, punctuation, hyphen or non-ASCII letter | Reject | PLANNED |
+| CT-ID-005 | Contract ID contains ASCII letters and digits only | Accept | PLANNED |
+| CT-ID-006 | Previously used Contract ID in same building is reused | Reject; IDs are never reused | PLANNED |
+
+## 5. PostgreSQL integration-test catalogue
+
+These scenarios must run against PostgreSQL with the actual SQL migrations and constraints. An EF Core InMemory provider is not acceptable evidence.
+
+| Test ID | Scenario | Expected result | Initial status |
+|---|---|---|---|
+| CT-DB-001 | Duplicate normalized Contract ID in same building | Unique constraint rejects insert | PLANNED |
+| CT-DB-002 | Same normalized Contract ID in different buildings | Insert succeeds | PLANNED |
+| CT-DB-003 | Overlapping contract periods for same apartment | Exclusion constraint rejects overlap | PLANNED |
+| CT-DB-004 | Non-overlapping contract periods for same apartment | Insert succeeds | PLANNED |
+| CT-DB-005 | Contract apartment belongs to another building | Trigger rejects insert/update | PLANNED |
+| CT-DB-006 | Apartment moved to a floor in a different building while contract exists | Trigger rejects reassignment | PLANNED |
+| CT-DB-007 | Revoked status without complete revocation metadata | CHECK constraint rejects write | PLANNED |
+| CT-DB-008 | Non-Revoked status with revocation metadata | CHECK constraint rejects write | PLANNED |
+| CT-DB-009 | Renewal history UPDATE | Immutable-history trigger rejects update | PLANNED |
+| CT-DB-010 | Renewal history DELETE | Immutable-history trigger rejects delete | PLANNED |
+| CT-DB-011 | Renewal succeeds | Contract valid_to and exactly one history row commit together | PLANNED |
+| CT-DB-012 | Failure inserting renewal history | Contract valid_to update rolls back | PLANNED |
+| CT-DB-013 | Concurrent renewal attempts | No lost update or duplicate extension/history; one valid outcome | PLANNED |
+| CT-DB-014 | Renewal history previous_valid_to does not match current contract value | Service rejects inconsistent renewal | PLANNED |
+
+## 6. Reminder scheduling scenarios
+
+| Test ID | Scenario | Expected result | Initial status |
+|---|---|---|---|
+| CT-NOT-001 | Contract reaches 60 days before valid_to | First reminder becomes due | PLANNED |
+| CT-NOT-002 | 50 days remain | Second reminder becomes due | PLANNED |
+| CT-NOT-003 | 40, 30, 20 and 10 days remain | One reminder at each approved 10-day interval | PLANNED |
+| CT-NOT-004 | Expiry date is reached | Final due reminder is not skipped | PLANNED |
+| CT-NOT-005 | Renewal changes valid_to before old reminder is sent | Old-expiry reminder suppressed | PLANNED |
+| CT-NOT-006 | Contract is revoked | Future expiry reminders suppressed | PLANNED |
+| CT-NOT-007 | Same reminder scheduler runs twice for one due interval | No duplicate logical reminder | PLANNED |
+
+## 7. Service/API scenarios deferred until implementation
+
+The following cannot be reported as executable tests yet because the lifecycle service and contract endpoints have not been implemented:
+
+- Contract creation validation and authorization.
+- Renewal transaction and optimistic/concurrent update handling.
+- Revocation actor authorization and audit behaviour.
+- Membership continuity integration on timely renewal.
+- New membership request requirement after expiry.
+- HTTP status codes and response payloads for invalid lifecycle operations.
+
+When those operations are implemented, add service tests first, then API tests. Do not invent endpoint paths or expected HTTP status codes before the API contract is approved.
+
+## 8. Test data and execution safety
+
+- Unit tests use fixed clocks and in-memory domain objects only.
+- PostgreSQL tests use uniquely tagged fixtures and a dedicated test database.
+- Every database scenario must have deterministic setup and cleanup.
+- Never truncate shared tables or delete data by broad predicates.
+- Use transaction rollback where compatible with the behaviour under test.
+- Concurrency tests may require committed fixtures; cleanup must target only IDs created by that test run.
+- Do not run these scenarios against production or the persistent developer database.
+
+## 9. Current execution status
+
+All scenarios in this document start as **PLANNED**. The xUnit scaffold's clock tests do not count as lifecycle coverage. Update a scenario to IMPLEMENTED only when executable assertions exist, and to PASS only after a recorded successful run.
+
+The next implementation step is to add CT-LIF-001 through CT-LIF-009 as focused unit tests against a separately implemented lifecycle calculation component. Do not implement renewal or revocation service operations as part of this test-framework setup.
