@@ -1,6 +1,6 @@
 # BlueSky — MVP1 Entity Relationship Model
 
-**Version:** 1.3  
+**Version:** 1.4  
 **Status:** Logical data model; physical PostgreSQL design baseline  
 **Date:** 2026-12-07
 
@@ -67,10 +67,9 @@ Floor label and apartment-number formats remain implementation decisions. Do not
 | membership_request_history | Append-only request lifecycle history | id, membership_request_id, actor/reference, action, old_status, new_status, created_at |
 | membership_request_access_tokens | Hashed, request-scoped pre-account management capability | id, membership_request_id, token_hash, issued_at, expires_at, revoked_at |
 | building_memberships | Activated resident-to-building membership/access record | id, user_id, building_id, contract reference, status, activated_at, revoked_at |
-| parking_spaces | Independent parking assets | id, building_id, asset_code, status |
-| storage_units | Independent storage assets | id, building_id, asset_code, status |
-| contract_parking_assignments | Historical contract-to-parking assignments | id, contract_id, parking_space_id, valid_from, valid_to |
-| contract_storage_assignments | Historical contract-to-storage assignments | id, contract_id, storage_unit_id, valid_from, valid_to |
+| assets | Unified building-scoped registry for general assets, parking spaces, and storage units | id, building_id, asset_code, normalized_asset_code, name, asset_type, category, description, status, created_at, updated_at |
+| contract_parking_assignments | Historical contract-to-parking assignments; references an asset whose asset_type is ParkingSpace | id, contract_id, parking_space_id (assets.id), valid_from, valid_to |
+| contract_storage_assignments | Historical contract-to-storage assignments; references an asset whose asset_type is StorageUnit | id, contract_id, storage_unit_id (assets.id), valid_from, valid_to |
 
 Rules:
 - Contract ID must be unique within its building. Enforce uniqueness using `(building_id, contract_id)` for registered contracts and prevent more than one active membership request for the same Contract ID within the same building. The same Contract ID may exist in different buildings. Do not enforce global uniqueness across BlueSky. Contract IDs are not reused for a different contract within the same building. Normalize Contract ID for comparison by trimming leading and trailing whitespace and comparing case-insensitively. Preserve the submitted/original value for display and audit, but enforce uniqueness against its normalized form within the building. Contract IDs may contain only ASCII English letters (`A-Z`, `a-z`) and digits (`0-9`), with at least one character; reject internal whitespace, hyphens, and all other characters. The normalized comparison value is the trimmed value converted to uppercase using invariant/ASCII rules.
@@ -79,6 +78,11 @@ Rules:
 - Contract states are `Scheduled`, `Active`, `Expired`, and `Revoked`. Renewal is an operation recorded in `contract_renewal_history`, not a status. `valid_from` and `valid_to` are building-local calendar dates, and `valid_to` is inclusive: before the local date `valid_from`, status is `Scheduled`; from `valid_from` through `valid_to`, inclusive, status is `Active`; beginning at local midnight on the day after `valid_to`, status is `Expired`. Convert the current instant to the building's configured time zone before evaluating the date-driven status; do not compare a date-only value directly with a UTC timestamp. `Revoked` is an explicit action by an authorized Building Administrator before the contract's expiry boundary and requires `revoked_at`, `revoked_by_user_id`, and a mandatory `revocation_reason`. `Revoked` is terminal; date changes or renewals must not reactivate it. Every successful renewal must insert a separate immutable `contract_renewal_history` row. In the same database transaction, update `contracts.valid_to` to the new inclusive expiry date and insert the history row containing the previous and new expiry dates and renewal actor/time. If either operation fails, roll back both. Never overwrite or delete earlier renewal-history rows; the `contracts` row represents the current contract state, while the history table preserves each renewal event.
 - Contract effective periods for the same apartment must not overlap. For database range enforcement, represent the inclusive business-date period as the half-open PostgreSQL date range `[valid_from, valid_to + 1 day)`. This allows a succeeding contract to begin on the calendar day after the prior contract's inclusive `valid_to` date. Use a transaction-safe PostgreSQL exclusion constraint or equivalent robust enforcement; do not rely only on a status-based partial unique index.
 - A Scheduled contract grants no access before valid_from. Expired or Revoked contracts grant no access.
+- Every registered asset belongs directly to exactly one building; asset registration does not reference a floor, apartment, or contract.
+- Asset codes accept ASCII English letters and digits with single internal hyphens as separators. Compare codes case-insensitively after converting to uppercase, and enforce uniqueness within the building. The same code may be used in another building.
+- Asset types are `General`, `ParkingSpace`, and `StorageUnit`. Categories are `Infrastructure`, `Safety`, `Electrical`, `Mechanical`, `IT`, `Furniture`, `Appliance`, and `Other`. Categories are independent of asset type.
+- Asset statuses are `Active`, `UnderMaintenance`, `Inactive`, and `Retired`.
+- In MVP1, only `ParkingSpace` and `StorageUnit` assets are eligible for contract assignment. `General` assets are inventory-only and cannot be assigned to contracts. The assignment tables must validate asset type and same-building ownership.
 - A contract may have multiple parking and storage assignments. Each parking space and storage unit may have at most one active assignment at a time. Assigned assets must belong to the same building as the contract apartment.
 - Asset assignment changes close the prior row and create a new row; preserve history.
 - A pre-account `membership_requests` record exists independently of `users`; it must not require a local user ID at submission. It records the request and approval workflow, while `building_memberships` represents the activated local user's access relationship after invitation acceptance. Do not treat request approval alone as an activated membership or building access.

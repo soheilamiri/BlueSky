@@ -38,6 +38,7 @@
 | BR-016 | A contract may have zero, one, or multiple parking assignments. | Confirmed |
 | BR-017 | A contract may have zero, one, or multiple storage assignments. | Confirmed |
 | BR-018 | Building Administrator manages asset assignments. | Confirmed |
+| BR-019 | Register all physical assets in one building-scoped asset registry. Each asset belongs directly to one building, has a case-insensitively unique asset code within that building, and has an approved asset type, category, and status. In MVP1, only ParkingSpace and StorageUnit asset types may be assigned to contracts; General assets are inventory-only. | Confirmed |
 
 ## 4. Contracts and membership
 
@@ -97,6 +98,7 @@
 | BR-166 | Every successful contract renewal must be saved as a separate immutable renewal-history record containing the previous expiry date, new expiry date, renewal timestamp, and responsible actor. Update the contract's current expiry and insert its renewal-history record atomically; preserve all earlier renewal records without overwrite or deletion. | Confirmed |
 | BR-167 | Contract lifecycle statuses are `Scheduled`, `Active`, `Expired`, and `Revoked`. `valid_from` and `valid_to` are building-local calendar dates, with `valid_to` inclusive. The system determines `Scheduled` before `valid_from`, `Active` from `valid_from` through `valid_to` inclusive, and `Expired` beginning at local midnight on the day after `valid_to`, using the building's configured time zone. An authorized Building Administrator may revoke a contract before its expiry boundary; revocation requires a timestamp, actor, and reason and is terminal. A revoked contract cannot be reactivated by date changes or renewal. | Confirmed |
 | BR-157 | Treat an email as successfully dispatched when the configured provider accepts the send request; provider acceptance does not prove inbox delivery or reading, and retries stop after acceptance. If the provider rejects the request or reports it was not accepted, retry every six hours for up to 24 hours. If no provider acceptance occurs within that window, create an in-app failure alert for the relevant user(s): the initiating Building Administrator for administrator-originated email, the affected resident for resident-facing lifecycle/contract email, or the responsible Platform Administrator for Platform Administrator operations. Notify all directly responsible users when applicable and do not expose unrelated users' personal data. | Confirmed |
+| BR-168 | Asset types are General, ParkingSpace, and StorageUnit; categories are Infrastructure, Safety, Electrical, Mechanical, IT, Furniture, Appliance, and Other; statuses are Active, UnderMaintenance, Inactive, and Retired. Category is independent of asset type. | Confirmed |
 | BR-026 | Spouse and household accounts are excluded from MVP1. | Confirmed |
 | BR-027 | Registration and building membership are separate processes. | Confirmed |
 | BR-028 | Contract ID must be verified against management records. | Confirmed |
