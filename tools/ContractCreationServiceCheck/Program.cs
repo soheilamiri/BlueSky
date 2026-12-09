@@ -166,8 +166,14 @@ async Task RejectForeignApartment() => await InTransaction(async (db, connection
 async Task RejectMissingIssuer() => await InTransaction(async (db, connection, transaction) =>
 {
     var f = await CreateFixture(connection, transaction, token + "M");
-    var request = Request(f, "MissingIssuer001", f.Apartment1, localDate, localDate.AddDays(20));
-    request = request with { IssuerId = Guid.NewGuid() };
+    var request = new CreateContractRequest
+    {
+        IssuerId = Guid.NewGuid(),
+        ContractId = "MissingIssuer001",
+        ApartmentId = f.Apartment1,
+        ValidFrom = localDate,
+        ValidTo = localDate.AddDays(20)
+    };
     var result = await CreateService(db).CreateAsync(f.BuildingId, f.AdminId, request, CancellationToken.None);
     Check(!result.Succeeded && result.ErrorCode == "issuer_not_found", "Missing issuer was not rejected.");
 });
