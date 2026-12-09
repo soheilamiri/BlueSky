@@ -1,9 +1,6 @@
 using System.Text.RegularExpressions;
 using Npgsql;
 
-const int AdvisoryLockNamespace = 164731;
-const int AdvisoryLockId = 1;
-
 try
 {
     var options = ParseArguments(args);
@@ -309,7 +306,7 @@ static void PrintMigrationPlan(
 static async Task AcquireMigrationLockAsync(NpgsqlConnection connection)
 {
     await using var command = new NpgsqlCommand(
-        $"SELECT pg_advisory_lock({AdvisoryLockNamespace}, {AdvisoryLockId});",
+        $"SELECT pg_advisory_lock({MigrationLock.Namespace}, {MigrationLock.Id});",
         connection);
 
     await command.ExecuteScalarAsync();
@@ -318,7 +315,7 @@ static async Task AcquireMigrationLockAsync(NpgsqlConnection connection)
 static async Task ReleaseMigrationLockAsync(NpgsqlConnection connection)
 {
     await using var command = new NpgsqlCommand(
-        $"SELECT pg_advisory_unlock({AdvisoryLockNamespace}, {AdvisoryLockId});",
+        $"SELECT pg_advisory_unlock({MigrationLock.Namespace}, {MigrationLock.Id});",
         connection);
 
     await command.ExecuteScalarAsync();
@@ -341,12 +338,16 @@ static async Task ApplyMigrationAsync(
             $"{migration.FileName} must start with BEGIN; so the migration and ledger update can be atomic.");
     }
 
-    var commitMatch = Regex.Match(
-        sql,
-        @"(?im)^\s*COMMIT\s*;\s*$",
-        RegexOptions.RightToLeft);
+    const string commitToken = "COMMIT;";
+    var commitIndex = sql.LastIndexOf(commitToken, StringComparison.OrdinalIgnoreCase);
+    var commitLineStart = commitIndex < 0 ? -1 : sql.LastIndexOf('\n', commitIndex);
+    var textBeforeCommitOnLine = commitIndex < 0
+        ? string.Empty
+        : sql[(commitLineStart + 1)..commitIndex];
 
-    if (!commitMatch.Success || !string.IsNullOrWhiteSpace(sql[(commitMatch.Index + commitMatch.Length)..]))
+    if (commitIndex < 0
+        || !string.IsNullOrWhiteSpace(textBeforeCommitOnLine)
+        || !string.IsNullOrWhiteSpace(sql[(commitIndex + commitToken.Length)..]))
     {
         throw new InvalidOperationException(
             $"{migration.FileName} must end with a standalone COMMIT; statement.");
@@ -358,7 +359,7 @@ static async Task ApplyMigrationAsync(
         $"INSERT INTO public.schema_migrations (version, filename) " +
         $"VALUES ('{migration.Version}', '{migration.FileName}');{Environment.NewLine}{Environment.NewLine}";
 
-    var transactionalScript = sql.Insert(commitMatch.Index, ledgerInsert);
+    var transactionalScript = sql.Insert(commitIndex, ledgerInsert);
 
     try
     {
@@ -432,4 +433,11 @@ sealed record MigrationFile(
 
         return new MigrationFile(version, major, revision, fileName, fullPath);
     }
+}
+
+
+static class MigrationLock
+{
+    public const int Namespace = 164731;
+    public const int Id = 1;
 }
