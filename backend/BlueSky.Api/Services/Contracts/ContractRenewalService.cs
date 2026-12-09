@@ -39,6 +39,7 @@ public sealed class ContractRenewalService(
         var ownsTransaction = dbContext.Database.CurrentTransaction is null;
         var transaction = dbContext.Database.CurrentTransaction
             ?? await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var ownedTransaction = ownsTransaction ? transaction : null;
 
         // Keep authorization stable until the transaction commits. This uses
         // the same lock order as contract creation.
