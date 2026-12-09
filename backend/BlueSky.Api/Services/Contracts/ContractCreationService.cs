@@ -59,6 +59,8 @@ public sealed class ContractCreationService(
 
         var now = timeProvider.GetUtcNow();
 
+        // Reuse a caller-owned transaction (integration tests use this to roll back fixtures).
+        // In normal API use, this service creates and owns its transaction.
         var ownsTransaction = dbContext.Database.CurrentTransaction is null;
         var transaction = dbContext.Database.CurrentTransaction
             ?? await dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -142,7 +144,7 @@ public sealed class ContractCreationService(
             if (!holderExists)
             {
                 if (ownsTransaction)
-                await transaction.RollbackAsync(cancellationToken);
+                    await transaction.RollbackAsync(cancellationToken);
                 return ContractCreationResult.Failure(
                     "holder_not_found",
                     "The selected contract holder does not exist.");
