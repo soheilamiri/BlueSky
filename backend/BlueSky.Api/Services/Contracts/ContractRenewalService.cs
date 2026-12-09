@@ -33,8 +33,12 @@ public sealed class ContractRenewalService(
 
         var now = timeProvider.GetUtcNow();
 
-        await using var transaction =
-            await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        // A caller may provide an ambient transaction (used by the integration
+        // harness to verify the whole service operation and then roll it back).
+        // In normal API use, this service owns and commits its transaction.
+        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
+        var transaction = dbContext.Database.CurrentTransaction
+            ?? await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         // Keep authorization stable until the transaction commits. This uses
         // the same lock order as contract creation.
@@ -53,7 +57,10 @@ public sealed class ContractRenewalService(
 
         if (activeAssignment is null)
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
             return ContractRenewalResult.Failure(
                 "forbidden",
                 "The acting user is not an active administrator of this building.");
@@ -73,7 +80,10 @@ public sealed class ContractRenewalService(
 
         if (contract is null)
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
             return ContractRenewalResult.Failure(
                 "contract_not_found",
                 "The contract does not exist in the requested building.");
@@ -81,7 +91,10 @@ public sealed class ContractRenewalService(
 
         if (string.Equals(contract.Status, "Revoked", StringComparison.Ordinal))
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
             return ContractRenewalResult.Failure(
                 "contract_revoked",
                 "A revoked contract cannot be renewed.");
@@ -89,7 +102,10 @@ public sealed class ContractRenewalService(
 
         if (request.NewValidTo <= contract.ValidTo)
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
             return ContractRenewalResult.Failure(
                 "invalid_renewal_date",
                 "NewValidTo must be later than the contract's current ValidTo.");
@@ -103,7 +119,10 @@ public sealed class ContractRenewalService(
 
         if (buildingTimeZoneId is null)
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
             return ContractRenewalResult.Failure(
                 "building_not_found",
                 "The requested building does not exist.");
@@ -121,14 +140,20 @@ public sealed class ContractRenewalService(
         }
         catch (TimeZoneNotFoundException)
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
             return ContractRenewalResult.Failure(
                 "invalid_building_timezone",
                 "The building has an unknown timezone configuration.");
         }
         catch (InvalidTimeZoneException)
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
             return ContractRenewalResult.Failure(
                 "invalid_building_timezone",
                 "The building has an invalid timezone configuration.");
@@ -148,7 +173,10 @@ public sealed class ContractRenewalService(
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            if (ownsTransaction)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
         }
         catch (DbUpdateException exception)
             when (exception.GetBaseException() is PostgresException postgresException &&
@@ -156,7 +184,10 @@ public sealed class ContractRenewalService(
                   postgresException.ConstraintName ==
                   "ex_contracts_apartment_effective_period_no_overlap")
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
             return ContractRenewalResult.Failure(
                 "overlapping_contract_period",
                 "The extended contract period overlaps another contract for this apartment.");
