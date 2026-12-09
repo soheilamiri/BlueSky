@@ -22,7 +22,7 @@ Write-Host "BlueSky contract-history service test runner" -ForegroundColor Cyan
 $null=Remote "docker version --format '{{.Server.Version}}'" "Docker Engine availability"
 $state=Remote "docker inspect --format '{{.State.Running}}' '$ContainerName'" "Backend container state"
 if(($state -join "").Trim() -ne "true"){throw "Backend container is not running."}
-$db= (Remote "docker exec '$ContainerName' printenv DB_NAME" "Read target database name" -join "").Trim()
+$db = ((Remote "docker exec '$ContainerName' printenv DB_NAME" "Read target database name") -join "").Trim()
 if(-not $db){throw "DB_NAME is missing."}
 $null=Remote ('docker exec '+$ContainerName+' sh -lc ''for v in DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD; do test -n "$(printenv "$v")" || exit 20; done''') "Required database environment variables"
 Write-Host "Target database: $db" -ForegroundColor Yellow
