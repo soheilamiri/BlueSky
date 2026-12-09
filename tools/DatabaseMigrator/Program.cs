@@ -330,7 +330,12 @@ static async Task ApplyMigrationAsync(
 {
     var sql = await File.ReadAllTextAsync(migration.FullPath);
 
-    if (!sql.TrimStart().StartsWith("BEGIN;", StringComparison.OrdinalIgnoreCase))
+    var leadingSql = Regex.Replace(
+        sql,
+        @"\A(?:\s|--[^\r\n]*(?:\r?\n|$))*",
+        string.Empty);
+
+    if (!leadingSql.StartsWith("BEGIN;", StringComparison.OrdinalIgnoreCase))
     {
         throw new InvalidOperationException(
             $"{migration.FileName} must start with BEGIN; so the migration and ledger update can be atomic.");
