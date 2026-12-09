@@ -20,13 +20,13 @@ Current migrations:
 - `003_physical_address_uniqueness.sql`
 - `004_user_external_identities.sql`
 - `005_contracts_and_renewal_history.sql`
-- `006_prevent_cross_building_apartment_moves_with_contracts.sql`
+- `005-1_contract_apartment_building_integrity.sql`
 
 Migrations are applied in ascending numerical order.
 
 ## Current Database Baseline
 
-The current MVP1 database foundation includes the following tables (migrations 005 and 006 are authored but must not be treated as applied until separately executed and verified):
+The current MVP1 database foundation includes the following tables (migrations 005 and 005-1 are authored but must not be treated as applied until separately executed and verified):
 
 1. `users`
 2. `user_external_identities` (migration 004 executed and recorded; schema and migration-history row verified)
