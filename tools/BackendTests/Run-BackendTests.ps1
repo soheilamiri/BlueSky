@@ -54,7 +54,7 @@ if ($container.ExitCode -ne 0 -or ($container.Output -join '').Trim() -ne "true"
     throw "Backend container '$ContainerName' is not running. Review $logPath"
 }
 
-$metadataCommand = "docker exec '$ContainerName' bash -lc 'cd /workspace && printf ""BRANCH="" && git branch --show-current && printf ""COMMIT="" && git rev-parse HEAD && printf ""DOTNET="" && dotnet --version'"
+$metadataCommand = "docker exec '$ContainerName' bash -lc 'cd /workspace && echo BRANCH: && git branch --show-current && echo COMMIT: && git rev-parse HEAD && echo DOTNET: && dotnet --version'"
 $metadata = Invoke-Ssh -RemoteCommand $metadataCommand
 $metadata.Output | ForEach-Object { Write-RunLog ([string]$_) }
 if ($metadata.ExitCode -ne 0) {
@@ -62,7 +62,7 @@ if ($metadata.ExitCode -ne 0) {
     throw "Unable to read remote repository metadata. Review $logPath"
 }
 
-$remoteTestCommand = "docker exec '$ContainerName' bash -lc 'cd /workspace && dotnet test ""$ProjectPath"" --configuration Debug --logger ""console;verbosity=normal""'"
+$remoteTestCommand = "docker exec '$ContainerName' bash -lc 'cd /workspace && dotnet test $ProjectPath --configuration Debug'"
 Write-RunLog ""
 Write-RunLog "EXECUTING TESTS"
 Write-RunLog "Command: $remoteTestCommand"
@@ -71,7 +71,7 @@ $testRun.Output | ForEach-Object { Write-RunLog ([string]$_) }
 Write-RunLog "Remote process exit code: $($testRun.ExitCode)"
 
 $summaryLine = @($testRun.Output | ForEach-Object { [string]$_ } | Where-Object {
-    $_ -match 'Passed:\s*\d+.*Failed:\s*\d+.*Skipped:\s*\d+'
+    $_ -match '(?=.*Passed:\s*\d+)(?=.*Failed:\s*\d+)(?=.*Skipped:\s*\d+)'
 } | Select-Object -Last 1)
 
 if ($testRun.ExitCode -ne 0) {
