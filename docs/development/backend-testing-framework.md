@@ -173,7 +173,7 @@ The scaffold must be pulled and executed locally before contract lifecycle test 
 
 The standard xUnit runner is:
 
-`tools/BackendTests/Run-BackendTests.ps1`
+`tools/ContractTests/test-contract-backend.ps1`
 
 Run it from the repository root in Windows PowerShell:
 
@@ -195,7 +195,7 @@ The runner:
 5. Captures complete test output and validates that a VSTest summary exists.
 6. Prints Passed, Failed, Skipped and Total counts.
 7. Returns a non-zero PowerShell error when execution fails, the summary is missing, or any test fails.
-8. Saves a timestamped log on the Windows workstation under `tools/BackendTests/results/`.
+8. Saves a timestamped log on the Windows workstation under `tools/ContractTests/results/`.
 
 The log includes the start/completion time, SSH target, container, project, branch/commit metadata, test output, exit code and final summary. Logs are retained locally and are not automatically deleted.
 
@@ -218,3 +218,31 @@ A PASS result means all discovered tests passed; it does not mean every planned 
 
 Do not place database passwords or other secrets in PowerShell arguments or logs.
 
+
+## 11. Test identity and naming convention
+
+Every module test suite must identify both the module and the test layer. Use this exact pattern:
+
+`test-<module>-<layer>`
+
+For the Contract module:
+
+| Layer | Test identifier / PowerShell runner | Result log |
+|---|---|---|
+| PostgreSQL schema, constraints, triggers and SQL migration behaviour | `test-contract-SQL` | `test-contract-SQL-<timestamp>.log` |
+| HTTP endpoints, request validation and authorization | `test-contract-API` | `test-contract-API-<timestamp>.log` |
+| Domain and application/backend service behaviour | `test-contract-backend` | `test-contract-backend-<timestamp>.log` |
+
+The runner filename, log filename prefix, console heading and report identifier must match exactly. Preserve the layer casing shown above: `SQL`, `API`, `backend`.
+
+The current implemented runner is:
+`tools/ContractTests/test-contract-backend.ps1`
+
+The SQL and API runners are planned names, not executable scripts yet. Create each only when its corresponding test harness is ready. Do not route SQL or API tests through the backend runner simply to make the suite appear complete.
+
+Scenario IDs remain layer-specific:
+- `CT-DB-xxx` for PostgreSQL integration scenarios.
+- `CT-API-xxx` for HTTP/API scenarios.
+- `CT-LIF-xxx`, `CT-REN-xxx`, `CT-REV-xxx`, and `CT-ID-xxx` for backend/domain scenarios.
+
+Each report must include the test identifier, timestamp, branch, commit, environment, Passed/Failed/Skipped/Total counts, exit code, and log path. A combined run may aggregate separate reports, but it must not replace or obscure the per-layer results.
