@@ -34,6 +34,8 @@ await Run("CRT-SVC-008", "Reject overlapping apartment contract periods", Reject
 await Run("CRT-SVC-009", "Reject an apartment belonging to another building", RejectForeignApartment);
 await Run("CRT-SVC-010", "Reject a nonexistent contract issuer", RejectMissingIssuer);
 await Run("CRT-SVC-011", "Prevent a user holding two contracts in one building", RejectDuplicateHolder);
+await Run("CRT-SVC-012", "Reject an expiry date earlier than the start date", RejectInvalidPeriod);
+await Run("CRT-SVC-013", "Reject a nonexistent contract holder", RejectMissingHolder);
 
 Console.WriteLine();
 Console.WriteLine("CONTRACT CREATION SERVICE TEST SUMMARY");
@@ -46,7 +48,7 @@ foreach (var result in results)
 }
 var passed = results.Count(x => x.Status == "PASS");
 var failed = results.Count(x => x.Status == "FAIL");
-Console.WriteLine($"TOTAL: {passed}/11 PASS; {failed}/11 FAIL");
+Console.WriteLine($"TOTAL: {passed}/13 PASS; {failed}/13 FAIL");
 foreach (var result in results.Where(x => x.Status == "FAIL"))
     Console.WriteLine($"FAIL DETAIL {result.Id}: {result.Detail}");
 Environment.ExitCode = failed == 0 ? 0 : 1;
@@ -62,7 +64,7 @@ async Task CreateActive() => await InTransaction(async (db, connection, transact
     var fixture = await CreateFixture(connection, transaction, token + "A");
     var result = await CreateService(db).CreateAsync(
         fixture.BuildingId, fixture.AdminId,
-        Request(fixture, "CreateActive01", fixture.Apartment1, localDate.AddDays(-1), localDate.AddDays(30)),
+        Request(fixture, " CreateActive01 ", fixture.Apartment1, localDate.AddDays(-1), localDate.AddDays(30)),
         CancellationToken.None);
     Check(result.Succeeded, result.ErrorMessage ?? "Expected contract creation to succeed.");
     Check(result.Contract!.Status == "Active", "Expected Active status.");
@@ -191,6 +193,34 @@ async Task RejectDuplicateHolder() => await InTransaction(async (db, connection,
         CancellationToken.None);
     Check(!second.Succeeded && second.ErrorCode == "holder_already_has_contract",
         "A user was allowed to hold two contracts in the same building.");
+});
+
+
+async Task RejectInvalidPeriod() => await InTransaction(async (db, connection, transaction) =>
+{
+    var f = await CreateFixture(connection, transaction, token + "V");
+    var result = await CreateService(db).CreateAsync(f.BuildingId, f.AdminId,
+        Request(f, "InvalidPeriod001", f.Apartment1, localDate.AddDays(5), localDate),
+        CancellationToken.None);
+    Check(!result.Succeeded && result.ErrorCode == "invalid_validity_period",
+        "A validity period ending before it starts was not rejected.");
+});
+
+async Task RejectMissingHolder() => await InTransaction(async (db, connection, transaction) =>
+{
+    var f = await CreateFixture(connection, transaction, token + "Q");
+    var request = new CreateContractRequest
+    {
+        IssuerId = f.IssuerId,
+        ContractId = "MissingHolder001",
+        ApartmentId = f.Apartment1,
+        HolderUserId = Guid.NewGuid(),
+        ValidFrom = localDate,
+        ValidTo = localDate.AddDays(20)
+    };
+    var result = await CreateService(db).CreateAsync(f.BuildingId, f.AdminId, request, CancellationToken.None);
+    Check(!result.Succeeded && result.ErrorCode == "holder_not_found",
+        "A nonexistent contract holder was not rejected.");
 });
 
 ContractCreationService CreateService(BlueSkyDbContext db)
