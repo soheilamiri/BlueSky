@@ -1,14 +1,14 @@
 # BlueSky — Contract Lifecycle Test Plan
 
 **Version:** 1.0  
-**Status:** Scenario catalogue prepared; contract lifecycle tests NOT TESTED  
+**Status:** Lifecycle calculator unit tests CT-LIF-001–009 PASS; contract service integration results recorded separately  
 **Branch:** `feature/mvp1-database-foundation`  
 **Related rules:** BR-014, BR-015, BR-020–BR-025, BR-146, BR-147, BR-155, BR-161–BR-167  
 **Last updated:** 2026-12-09
 
 ## 1. Purpose and scope
 
-This document defines the permanent test catalogue for contract lifecycle behaviour before the lifecycle service is implemented.
+This document defines the permanent test catalogue and execution status for contract lifecycle behaviour. The lifecycle calculator, creation service, renewal service, and history service are now implemented at the service layer; HTTP endpoints and notification scheduling remain outstanding.
 
 It covers:
 - Building-local date and timezone interpretation.
@@ -19,7 +19,7 @@ It covers:
 - PostgreSQL apartment-period and building-integrity constraints.
 - Expiry reminder scheduling and stale-reminder suppression.
 
-This is a test plan, not evidence that the lifecycle service exists or that any scenario has passed.
+Execution evidence is maintained in `docs/development/contract-service-integration-tests.md`. A scenario is marked PASS only when its corresponding test has actually been executed and its result supplied.
 
 ## 2. Approved lifecycle rules under test
 
@@ -32,7 +32,7 @@ This is a test plan, not evidence that the lifecycle service exists or that any 
 7. At or after the expiry boundary, the expired contract cannot be renewed to preserve membership; a new contract and membership request are required.
 8. Renewal updates the contract and inserts one immutable history row in the same database transaction.
 9. A revoked contract cannot be renewed or reactivated.
-10. Expiry reminders begin 60 days before `valid_to`, repeat every 10 days, and stop at expiry. A renewal or expiry-date change suppresses reminders made stale by the previous expiry date.
+10. Expiry reminders begin 45 days before `valid_to`, repeat every 10 days, and stop at expiry. A renewal or expiry-date change suppresses reminders made stale by the previous expiry date. A renewal or expiry-date change suppresses reminders made stale by the previous expiry date.
 
 ## 3. Date/time test convention
 
@@ -51,15 +51,15 @@ IDs are permanent. Do not reuse or renumber them. Add implementation and executi
 
 | Test ID | Scenario | Expected result | Initial status |
 |---|---|---|---|
-| CT-LIF-001 | Instant maps to local date before valid_from | Scheduled | IMPLEMENTED — NOT RUN |
-| CT-LIF-002 | Local date equals valid_from | Active | IMPLEMENTED — NOT RUN |
-| CT-LIF-003 | Local date falls inside validity interval | Active | IMPLEMENTED — NOT RUN |
-| CT-LIF-004 | Local date equals inclusive valid_to | Active | IMPLEMENTED — NOT RUN |
-| CT-LIF-005 | Instant is exactly expiry boundary | Expired | IMPLEMENTED — NOT RUN |
-| CT-LIF-006 | Instant one tick before expiry boundary | Active | IMPLEMENTED — NOT RUN |
-| CT-LIF-007 | UTC date differs from building-local date | Status follows building-local date | IMPLEMENTED — NOT RUN |
-| CT-LIF-008 | Two instants map to same building-local date | Same date-derived status | IMPLEMENTED — NOT RUN |
-| CT-LIF-009 | Unknown or invalid timezone ID | Explicit validation failure; no silent UTC fallback | IMPLEMENTED — NOT RUN |
+| CT-LIF-001 | Instant maps to local date before valid_from | Scheduled | PASS — xUnit |
+| CT-LIF-002 | Local date equals valid_from | Active | PASS — xUnit |
+| CT-LIF-003 | Local date falls inside validity interval | Active | PASS — xUnit |
+| CT-LIF-004 | Local date equals inclusive valid_to | Active | PASS — xUnit |
+| CT-LIF-005 | Instant is exactly expiry boundary | Expired | PASS — xUnit |
+| CT-LIF-006 | Instant one tick before expiry boundary | Active | PASS — xUnit |
+| CT-LIF-007 | UTC date differs from building-local date | Status follows building-local date | PASS — xUnit |
+| CT-LIF-008 | Two instants map to same building-local date | Same date-derived status | PASS — xUnit |
+| CT-LIF-009 | Unknown or invalid timezone ID | Explicit validation failure; no silent UTC fallback | PASS — xUnit |
 | CT-LIF-010 | DST spring-forward transition | Correct local date and boundary | PLANNED |
 | CT-LIF-011 | DST fall-back repeated local hour | Deterministic result for both UTC instants | PLANNED |
 | CT-LIF-012 | Status is calculated for Revoked contract | Remains Revoked regardless of dates | PLANNED |
@@ -107,9 +107,9 @@ These scenarios must run against PostgreSQL with the actual SQL migrations and c
 
 | Test ID | Scenario | Expected result | Initial status |
 |---|---|---|---|
-| CT-NOT-001 | Contract reaches 60 days before valid_to | First reminder becomes due | PLANNED |
-| CT-NOT-002 | 50 days remain | Second reminder becomes due | PLANNED |
-| CT-NOT-003 | 40, 30, 20 and 10 days remain | One reminder at each approved 10-day interval | PLANNED |
+| CT-NOT-001 | Contract reaches 45 days before valid_to | First reminder becomes due | PLANNED |
+| CT-NOT-002 | 35 days remain | Second reminder becomes due | PLANNED |
+| CT-NOT-003 | 25, 15 and 5 days remain | One reminder at each approved 10-day interval | PLANNED |
 | CT-NOT-004 | Expiry date is reached | Final due reminder is not skipped | PLANNED |
 | CT-NOT-005 | Renewal changes valid_to before old reminder is sent | Old-expiry reminder suppressed | PLANNED |
 | CT-NOT-006 | Contract is revoked | Future expiry reminders suppressed | PLANNED |
@@ -117,10 +117,10 @@ These scenarios must run against PostgreSQL with the actual SQL migrations and c
 
 ## 7. Service/API scenarios deferred until implementation
 
-The following cannot be reported as executable tests yet because the lifecycle service and contract endpoints have not been implemented:
+The following remain outside the currently implemented and verified service-level scope:
 
-- Contract creation validation and authorization.
-- Renewal transaction and optimistic/concurrent update handling.
+- Contract creation concurrency and additional edge-case validation beyond the reported CRT-SVC suite.
+- Renewal concurrency and stale-write handling under competing requests.
 - Revocation actor authorization and audit behaviour.
 - Membership continuity integration on timely renewal.
 - New membership request requirement after expiry.
@@ -140,7 +140,7 @@ When those operations are implemented, add service tests first, then API tests. 
 
 ## 9. Current execution status
 
-CT-LIF-001 through CT-LIF-009 now have executable xUnit assertions against `ContractLifecycleCalculator`; their status is **IMPLEMENTED — NOT RUN** until the Windows remote runner reports a successful execution. CT-LIF-010 through CT-LIF-012 and all other scenarios remain **PLANNED**. The original clock utility tests do not count as lifecycle coverage. Update a scenario to PASS only after a recorded successful run.
+CT-LIF-001 through CT-LIF-009 have executable xUnit assertions and passed in the reported 12/12 backend xUnit run on 2026-12-09. CT-LIF-010 through CT-LIF-012 remain PLANNED. The three ManualTimeProvider tests are utility tests and are not lifecycle scenarios. Contract creation, renewal, and history service execution evidence is recorded in `docs/development/contract-service-integration-tests.md`. Update a scenario to PASS only after a recorded successful run.
 
 The initial lifecycle calculation component is implemented at `backend/BlueSky.Api/Services/Contracts/ContractLifecycleCalculator.cs`. It uses the injected `TimeProvider`, resolves the building timezone explicitly, derives the local calendar date, treats `ValidTo` as inclusive, and preserves `Revoked` as a terminal status. It does not persist or mutate contract state. Renewal, revocation operations, API endpoints, and reminder scheduling remain outside this implementation slice.
 
