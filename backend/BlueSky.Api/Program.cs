@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using BlueSky.Api.Contracts.Buildings;
 using BlueSky.Api.Data;
 using BlueSky.Api.Services.Buildings;
+using BlueSky.Api.Services.Contracts;
 using HawkN.Iso.Countries;
 using HawkN.Iso.Countries.Abstractions;
 using HawkN.Iso.Countries.Extensions;
@@ -25,6 +26,9 @@ builder.Services.AddDbContext<BlueSkyDbContext>(options =>
 
 builder.Services.AddScoped<PhysicalAddressResolver>();
 builder.Services.AddScoped<BuildingCreationService>();
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddScoped<ContractLifecycleCalculator>();
+builder.Services.AddScoped<ContractCreationService>();
 builder.Services.AddCountryCodeService();
 
 builder.Services.AddOpenApi();
