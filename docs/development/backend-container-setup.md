@@ -255,7 +255,13 @@ For normal automated backend test runs, use the Windows PowerShell runner rather
 
 The runner connects to the Ubuntu Docker host over SSH, executes the xUnit project in `bluesky_backend`, validates the test summary, and saves a timestamped log on the Windows workstation in:
 
-`tools/BackendTests/results/`
+`tools/ContractTests/results/`
 
 The direct `dotnet test` command documented in section 12 remains useful for troubleshooting inside the container. The PowerShell runner is the standard repeatable execution path and should be used when recording test evidence.
 
+Use the layer-specific naming convention for each module test suite. Contract test runners and result logs are named:
+- `test-contract-SQL` — PostgreSQL/schema tests.
+- `test-contract-API` — HTTP/API tests.
+- `test-contract-backend` — domain and service tests.
+
+The backend runner currently implemented is `tools/ContractTests/test-contract-backend.ps1`. SQL and API runners will be added when those test harnesses are implemented.
