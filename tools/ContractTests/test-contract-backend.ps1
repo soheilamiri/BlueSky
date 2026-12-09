@@ -54,7 +54,7 @@ if ($container.ExitCode -ne 0 -or ($container.Output -join '').Trim() -ne "true"
     throw "Backend container '$ContainerName' is not running. Review $logPath"
 }
 
-$metadataCommand = "docker exec '$ContainerName' bash -lc 'cd /workspace && echo BRANCH: && git branch --show-current && echo COMMIT: && git rev-parse HEAD && echo DOTNET: && dotnet --version'"
+$metadataCommand = "docker exec '$ContainerName' bash -lc 'cd /workspace && echo BRANCH: && git -c safe.directory=/workspace branch --show-current && echo COMMIT: && git -c safe.directory=/workspace rev-parse HEAD && echo DOTNET: && dotnet --version'"
 $metadata = Invoke-Ssh -RemoteCommand $metadataCommand
 $metadata.Output | ForEach-Object { Write-RunLog ([string]$_) }
 if ($metadata.ExitCode -ne 0) {
