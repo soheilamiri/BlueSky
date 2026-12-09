@@ -243,3 +243,19 @@ See:
 - `docs/development/contract-lifecycle-test-plan.md` for the permanent contract lifecycle scenario catalogue.
 
 Do not run PostgreSQL integration scenarios against the persistent development database. A dedicated test database or disposable PostgreSQL instance must be selected before those scenarios are implemented.
+
+
+## 13. Preferred remote test execution from Windows
+
+For normal automated backend test runs, use the Windows PowerShell runner rather than entering the container manually:
+
+```powershell
+.\tools\BackendTests\Run-BackendTests.ps1
+```
+
+The runner connects to the Ubuntu Docker host over SSH, executes the xUnit project in `bluesky_backend`, validates the test summary, and saves a timestamped log on the Windows workstation in:
+
+`tools/BackendTests/results/`
+
+The direct `dotnet test` command documented in section 12 remains useful for troubleshooting inside the container. The PowerShell runner is the standard repeatable execution path and should be used when recording test evidence.
+
