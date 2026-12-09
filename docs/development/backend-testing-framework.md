@@ -1,0 +1,167 @@
+# BlueSky Backend — Automated Testing Framework
+
+**Version:** 1.0  
+**Status:** Framework scaffold committed; local execution pending  
+**Branch:** `feature/mvp1-database-foundation`  
+**Target framework:** .NET 10  
+**Test framework:** xUnit  
+**Last updated:** 2026-12-09
+
+## 1. Purpose
+
+This document defines the standard automated-test structure and tools for the BlueSky backend. It complements, rather than replaces, the existing database-integrity, EF Core integration, and HTTP validation harnesses.
+
+A test is not PASS merely because its source compiles. Record PASS only after the test has actually run and its output has been reviewed.
+
+## 2. Test layers
+
+| Layer | Purpose | Primary tool | Data boundary |
+|---|---|---|---|
+| Unit | Pure domain rules, date/time calculations, validation and state transitions | xUnit | No database, network or filesystem |
+| Service integration | EF Core queries, transaction boundaries and PostgreSQL-specific behaviour | xUnit + Npgsql + PostgreSQL | Dedicated test database only |
+| API integration | HTTP routing, request validation, dependency injection and authorization | ASP.NET Core integration test host (to be added when API testability is introduced) | In-memory host; dedicated test database only when required |
+| Existing database harnesses | Direct PostgreSQL constraint, rollback and concurrency verification | Existing .NET console harnesses | Explicitly selected local development DB; never production |
+
+Do not use EF Core InMemory as evidence that PostgreSQL constraints, exclusion constraints, triggers, locking or transaction behaviour work. It does not reproduce those PostgreSQL semantics.
+
+## 3. Repository layout
+
+```text
+backend/
+├── BlueSky.Api/
+│   └── ...
+└── BlueSky.Api.Tests/
+    ├── BlueSky.Api.Tests.csproj
+    └── TestSupport/
+        ├── ManualTimeProvider.cs
+        └── ManualTimeProviderTests.cs
+
+docs/development/
+├── backend-testing-framework.md
+└── contract-lifecycle-test-plan.md
+
+tools/
+├── DatabaseIntegrityCheck/
+├── DatabaseIntegrityTests/
+├── EfCoreIntegrationCheck/
+└── ApiValidationTests/
+```
+
+Test namespaces should mirror the production module structure as test coverage grows. Keep test-only clocks, builders and fixtures under `TestSupport`; do not add test hooks to production code merely to make a test pass.
+
+## 4. Framework and package set
+
+The initial test project targets .NET 10 and references the API project.
+
+| Package | Pinned version | Responsibility |
+|---|---:|---|
+| `Microsoft.NET.Test.Sdk` | 17.14.1 | Test discovery and execution |
+| `xunit` | 2.9.3 | Test framework and assertions |
+| `xunit.runner.visualstudio` | 3.1.5 | Visual Studio / VSTest adapter |
+| `coverlet.collector` | 6.0.4 | Optional code coverage collection |
+
+Versions are pinned in the test project so restores are reproducible. Upgrade them deliberately and verify compatibility with the repository's .NET SDK.
+
+### Time control
+
+Business logic that depends on the current instant should receive .NET `TimeProvider` through dependency injection. Tests use `ManualTimeProvider` to set and advance time without sleeping or depending on the machine clock.
+
+Convert an instant to a building-local date using that building's configured timezone. Do not compare UTC calendar dates to `DateOnly` contract dates.
+
+### Assertions and test naming
+
+- Use Arrange / Act / Assert.
+- Name tests `Method_Condition_ExpectedResult`.
+- One test should prove one behaviour.
+- Use explicit dates, offsets, timezone IDs and expected values.
+- Do not use `Thread.Sleep` to test time-dependent behaviour.
+- Do not catch and ignore unexpected exceptions.
+- Keep permanent scenario IDs in the scenario catalogue document.
+
+## 5. Setup and execution
+
+Run from the repository root inside the backend container:
+
+```bash
+cd /workspace
+dotnet restore backend/BlueSky.Api.Tests/BlueSky.Api.Tests.csproj
+dotnet test backend/BlueSky.Api.Tests/BlueSky.Api.Tests.csproj --no-restore
+```
+
+Run with detailed test names:
+
+```bash
+dotnet test backend/BlueSky.Api.Tests/BlueSky.Api.Tests.csproj --no-restore --logger "console;verbosity=normal"
+```
+
+Collect coverage:
+
+```bash
+dotnet test backend/BlueSky.Api.Tests/BlueSky.Api.Tests.csproj --collect:"XPlat Code Coverage"
+```
+
+Run one category after traits are assigned:
+
+```bash
+dotnet test backend/BlueSky.Api.Tests/BlueSky.Api.Tests.csproj --filter "Category=Unit"
+```
+
+The initial scaffold includes three tests for the controllable clock. These validate the test support utility, not contract lifecycle behaviour.
+
+## 6. Tool inventory
+
+| Tool | Where | Use |
+|---|---|---|
+| .NET SDK 10 | Backend container | Restore, build and test |
+| xUnit + VSTest | Test project | Unit and later integration tests |
+| Coverlet collector | Test project | Coverage collection |
+| PostgreSQL | Existing PostgreSQL container | Real database integration tests |
+| `psql` | PostgreSQL container | Schema, constraint and data inspection |
+| `curl` | Backend container / host | HTTP smoke and manual API checks |
+| Docker Compose | Ubuntu host | Start/inspect isolated services |
+| Existing PowerShell runners | `tools/` | Repeatable database/API validation workflows |
+
+Do not install PostgreSQL server or `psql` inside the backend container. The existing container setup already documents where these tools belong.
+
+### Tools intentionally deferred
+
+- **Testcontainers for .NET:** defer until a dedicated automated PostgreSQL test environment is selected. Do not point automated tests at the developer's persistent database by default.
+- **WebApplicationFactory:** add when the API host is refactored to expose a testable entry point and API integration tests are in scope.
+- **Mocking library:** not required for the initial test framework. Prefer small fakes such as `ManualTimeProvider`; add a mocking dependency only for a demonstrated need.
+
+## 7. Database safety rules
+
+1. Unit tests must not open database connections.
+2. Database integration tests must use a dedicated test database or disposable PostgreSQL instance.
+3. Never run destructive integration tests against production, staging, or the developer's persistent development database.
+4. Use unique run identifiers for generated test data.
+5. Prefer transaction rollback where the behaviour under test permits it.
+6. If cleanup fails, stop and inspect the database before rerunning.
+7. Do not run application migrations from the test process. Schema setup must follow the repository's approved SQL-first migration process.
+8. Test PostgreSQL-specific behaviour against PostgreSQL, not an in-memory substitute.
+
+## 8. Result and evidence policy
+
+Every test scenario has a permanent ID and one of these states:
+
+- **PLANNED** — defined but no executable test exists.
+- **IMPLEMENTED** — executable test exists but has not been run successfully.
+- **PASS** — latest recorded execution passed.
+- **FAIL** — latest recorded execution failed.
+- **BLOCKED** — cannot be executed because a required implementation or environment is missing.
+
+Record execution date/time, commit, command, environment, total passed/failed/skipped, and relevant log path. A later successful run supersedes the current status but does not erase a meaningful failure history.
+
+## 9. Current framework status
+
+- [x] Dedicated .NET 10 xUnit project scaffolded.
+- [x] API project reference added.
+- [x] Pinned test SDK, xUnit, adapter and coverage collector.
+- [x] Controllable test clock added.
+- [x] Test-runner smoke tests added.
+- [ ] Local package restore and test execution verified by developer.
+- [ ] Contract lifecycle tests implemented.
+- [ ] Dedicated PostgreSQL integration environment selected.
+- [ ] API integration host and tests implemented.
+
+The scaffold must be pulled and executed locally before contract lifecycle test implementation begins.
