@@ -51,15 +51,15 @@ IDs are permanent. Do not reuse or renumber them. Add implementation and executi
 
 | Test ID | Scenario | Expected result | Initial status |
 |---|---|---|---|
-| CT-LIF-001 | Instant maps to local date before valid_from | Scheduled | PLANNED |
-| CT-LIF-002 | Local date equals valid_from | Active | PLANNED |
-| CT-LIF-003 | Local date falls inside validity interval | Active | PLANNED |
-| CT-LIF-004 | Local date equals inclusive valid_to | Active | PLANNED |
-| CT-LIF-005 | Instant is exactly expiry boundary | Expired | PLANNED |
-| CT-LIF-006 | Instant one tick before expiry boundary | Active | PLANNED |
-| CT-LIF-007 | UTC date differs from building-local date | Status follows building-local date | PLANNED |
-| CT-LIF-008 | Two instants map to same building-local date | Same date-derived status | PLANNED |
-| CT-LIF-009 | Unknown or invalid timezone ID | Explicit validation failure; no silent UTC fallback | PLANNED |
+| CT-LIF-001 | Instant maps to local date before valid_from | Scheduled | IMPLEMENTED — NOT RUN |
+| CT-LIF-002 | Local date equals valid_from | Active | IMPLEMENTED — NOT RUN |
+| CT-LIF-003 | Local date falls inside validity interval | Active | IMPLEMENTED — NOT RUN |
+| CT-LIF-004 | Local date equals inclusive valid_to | Active | IMPLEMENTED — NOT RUN |
+| CT-LIF-005 | Instant is exactly expiry boundary | Expired | IMPLEMENTED — NOT RUN |
+| CT-LIF-006 | Instant one tick before expiry boundary | Active | IMPLEMENTED — NOT RUN |
+| CT-LIF-007 | UTC date differs from building-local date | Status follows building-local date | IMPLEMENTED — NOT RUN |
+| CT-LIF-008 | Two instants map to same building-local date | Same date-derived status | IMPLEMENTED — NOT RUN |
+| CT-LIF-009 | Unknown or invalid timezone ID | Explicit validation failure; no silent UTC fallback | IMPLEMENTED — NOT RUN |
 | CT-LIF-010 | DST spring-forward transition | Correct local date and boundary | PLANNED |
 | CT-LIF-011 | DST fall-back repeated local hour | Deterministic result for both UTC instants | PLANNED |
 | CT-LIF-012 | Status is calculated for Revoked contract | Remains Revoked regardless of dates | PLANNED |
@@ -140,9 +140,9 @@ When those operations are implemented, add service tests first, then API tests. 
 
 ## 9. Current execution status
 
-All scenarios in this document start as **PLANNED**. The xUnit scaffold's clock tests do not count as lifecycle coverage. Update a scenario to IMPLEMENTED only when executable assertions exist, and to PASS only after a recorded successful run.
+CT-LIF-001 through CT-LIF-009 now have executable xUnit assertions against `ContractLifecycleCalculator`; their status is **IMPLEMENTED — NOT RUN** until the Windows remote runner reports a successful execution. CT-LIF-010 through CT-LIF-012 and all other scenarios remain **PLANNED**. The original clock utility tests do not count as lifecycle coverage. Update a scenario to PASS only after a recorded successful run.
 
-The next implementation step is to add CT-LIF-001 through CT-LIF-009 as focused unit tests against a separately implemented lifecycle calculation component. Do not implement renewal or revocation service operations as part of this test-framework setup.
+The initial lifecycle calculation component is implemented at `backend/BlueSky.Api/Services/Contracts/ContractLifecycleCalculator.cs`. It uses the injected `TimeProvider`, resolves the building timezone explicitly, derives the local calendar date, treats `ValidTo` as inclusive, and preserves `Revoked` as a terminal status. It does not persist or mutate contract state. Renewal, revocation operations, API endpoints, and reminder scheduling remain outside this implementation slice.
 
 
 ## 10. Runner and result naming
