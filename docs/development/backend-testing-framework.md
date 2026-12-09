@@ -178,13 +178,13 @@ The standard xUnit runner is:
 Run it from the repository root in Windows PowerShell:
 
 ```powershell
-.\tools\BackendTests\Run-BackendTests.ps1
+.\tools\ContractTests\test-contract-backend.ps1
 ```
 
 Optional SSH/container overrides:
 
 ```powershell
-.\tools\BackendTests\Run-BackendTests.ps1 -SshHost "172.27.98.92" -SshUser "sysadmin" -SshPort 22 -ContainerName "bluesky_backend"
+.\tools\ContractTests\test-contract-backend.ps1 -SshHost "172.27.98.92" -SshUser "sysadmin" -SshPort 22 -ContainerName "bluesky_backend"
 ```
 
 The runner:
