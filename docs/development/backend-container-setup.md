@@ -250,7 +250,7 @@ Do not run PostgreSQL integration scenarios against the persistent development d
 For normal automated backend test runs, use the Windows PowerShell runner rather than entering the container manually:
 
 ```powershell
-.\tools\BackendTests\Run-BackendTests.ps1
+.\tools\ContractTests\test-contract-backend.ps1
 ```
 
 The runner connects to the Ubuntu Docker host over SSH, executes the xUnit project in `bluesky_backend`, validates the test summary, and saves a timestamped log on the Windows workstation in:
