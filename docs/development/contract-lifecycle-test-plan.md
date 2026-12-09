@@ -143,3 +143,18 @@ When those operations are implemented, add service tests first, then API tests. 
 All scenarios in this document start as **PLANNED**. The xUnit scaffold's clock tests do not count as lifecycle coverage. Update a scenario to IMPLEMENTED only when executable assertions exist, and to PASS only after a recorded successful run.
 
 The next implementation step is to add CT-LIF-001 through CT-LIF-009 as focused unit tests against a separately implemented lifecycle calculation component. Do not implement renewal or revocation service operations as part of this test-framework setup.
+
+
+## 10. Runner and result naming
+
+The runner and its result file must use the same test identifier:
+
+| Layer | Runner | Timestamped result |
+|---|---|---|
+| SQL | `tools/ContractTests/test-contract-SQL.ps1` | `test-contract-SQL-<yyyyMMdd-HHmmss>.log` |
+| API | `tools/ContractTests/test-contract-API.ps1` | `test-contract-API-<yyyyMMdd-HHmmss>.log` |
+| Backend | `tools/ContractTests/test-contract-backend.ps1` | `test-contract-backend-<yyyyMMdd-HHmmss>.log` |
+
+The backend runner is implemented. SQL and API runners are planned and must not be reported as available until implemented and verified.
+
+Every run must print and log the same identifier, for example `test-contract-backend : PASS`, followed by Passed, Failed, Skipped and Total counts. The log must also record timestamp, branch, commit, environment, process exit code and final status.
