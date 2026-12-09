@@ -3,6 +3,7 @@ using BlueSky.Api.Contracts.Buildings;
 using BlueSky.Api.Data;
 using BlueSky.Api.Services.Buildings;
 using BlueSky.Api.Services.Contracts;
+using BlueSky.Api.Services.Assets;
 using HawkN.Iso.Countries;
 using HawkN.Iso.Countries.Abstractions;
 using HawkN.Iso.Countries.Extensions;
@@ -31,6 +32,7 @@ builder.Services.AddScoped<ContractLifecycleCalculator>();
 builder.Services.AddScoped<ContractCreationService>();
 builder.Services.AddScoped<ContractRenewalService>();
 builder.Services.AddScoped<ContractHistoryService>();
+builder.Services.AddScoped<AssetRegistrationService>();
 builder.Services.AddCountryCodeService();
 
 builder.Services.AddOpenApi();
