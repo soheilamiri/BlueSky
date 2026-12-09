@@ -23,6 +23,10 @@ await Run(
     "AST-SVC-001",
     "Active building administrator registers and persists a valid asset",
     RegisterValidAsset);
+await Run(
+    "AST-SVC-002",
+    "User without an active building administrator assignment is forbidden from registering an asset",
+    RejectUserWithoutActiveAssignment);
 
 Console.WriteLine();
 Console.WriteLine("ASSET REGISTRATION SERVICE TEST SUMMARY");
@@ -112,10 +116,65 @@ async Task RegisterValidAsset()
     }
 }
 
+
+async Task RejectUserWithoutActiveAssignment()
+{
+    var options = new DbContextOptionsBuilder<BlueSkyDbContext>()
+        .UseNpgsql(connectionString)
+        .Options;
+
+    await using var db = new BlueSkyDbContext(options);
+    await using var efTransaction = await db.Database.BeginTransactionAsync();
+    var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+    var transaction = (NpgsqlTransaction)efTransaction.GetDbTransaction();
+
+    try
+    {
+        var suffix = Guid.NewGuid().ToString("N");
+        var fixture = await CreateFixture(
+            connection,
+            transaction,
+            suffix,
+            createAdminAssignment: false);
+        var service = new AssetRegistrationService(db, timeProvider);
+
+        var result = await service.RegisterAsync(
+            fixture.BuildingId,
+            fixture.AdminId,
+            new CreateAssetRequest
+            {
+                AssetCode = "UNAUTHORIZED-ASSET-01",
+                Name = "Unauthorized Asset",
+                AssetType = "General",
+                Category = "IT"
+            },
+            CancellationToken.None);
+
+        Check(!result.Succeeded,
+            "Registration unexpectedly succeeded without an active building-admin assignment.");
+        Check(result.ErrorCode == "forbidden",
+            $"Expected error code 'forbidden' but received '{result.ErrorCode ?? "<null>"}'.");
+        Check(result.Asset is null,
+            "A forbidden registration unexpectedly returned an asset.");
+
+        var persistedCount = await db.Assets
+            .AsNoTracking()
+            .CountAsync(asset => asset.BuildingId == fixture.BuildingId);
+
+        Check(persistedCount == 0,
+            $"Expected no asset rows after forbidden registration, but found {persistedCount}.");
+    }
+    finally
+    {
+        await efTransaction.RollbackAsync();
+    }
+}
+
 async Task<Fixture> CreateFixture(
     NpgsqlConnection connection,
     NpgsqlTransaction transaction,
-    string suffix)
+    string suffix,
+    bool createAdminAssignment = true)
 {
     var addressId = await ScalarGuid(
         connection,
@@ -150,22 +209,25 @@ async Task<Fixture> CreateFixture(
         """,
         ("email", $"asset-admin-{suffix}@example.invalid"));
 
-    await using var assignment = new NpgsqlCommand(
-        """
-        INSERT INTO public.building_admin_assignments
-            (building_id, user_id, effective_from)
-        VALUES (@building, @user, @effectiveFrom);
-        """,
-        connection,
-        transaction);
-
-    assignment.Parameters.AddWithValue("building", buildingId);
-    assignment.Parameters.AddWithValue("user", adminId);
-    assignment.Parameters.AddWithValue(
-        "effectiveFrom",
-        timeProvider.GetUtcNow().AddMinutes(-5));
-
-    await assignment.ExecuteNonQueryAsync();
+    if (createAdminAssignment)
+    {
+        await using var assignment = new NpgsqlCommand(
+            """
+            INSERT INTO public.building_admin_assignments
+                (building_id, user_id, effective_from)
+            VALUES (@building, @user, @effectiveFrom);
+            """,
+            connection,
+            transaction);
+    
+        assignment.Parameters.AddWithValue("building", buildingId);
+        assignment.Parameters.AddWithValue("user", adminId);
+        assignment.Parameters.AddWithValue(
+            "effectiveFrom",
+            timeProvider.GetUtcNow().AddMinutes(-5));
+    
+        await assignment.ExecuteNonQueryAsync();
+    }
 
     return new Fixture(buildingId, adminId);
 }
