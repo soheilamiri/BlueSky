@@ -291,7 +291,7 @@ async Task<Guid> InsertContractAsync(
     command.Parameters.AddWithValue("status", status);
     command.Parameters.Add("revokedAt", NpgsqlDbType.TimestampTz).Value = (object?)revokedAt ?? DBNull.Value;
     command.Parameters.Add("revokedBy", NpgsqlDbType.Uuid).Value = (object?)revokedByUserId ?? DBNull.Value;
-    command.Parameters.AddWithValue("reason", (object?)revocationReason ?? DBNull.Value);
+    command.Parameters.Add("reason", NpgsqlDbType.Text).Value = (object?)revocationReason ?? DBNull.Value;
     return (Guid)(await command.ExecuteScalarAsync())!;
 }
 
