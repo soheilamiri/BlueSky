@@ -32,8 +32,10 @@ public sealed class ContractHistoryService(
 
         // Hold a shared lock on the qualifying assignment so an administrator
         // revocation cannot race this authorization check and history read.
-        await using var transaction =
-            await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
+        var transaction = dbContext.Database.CurrentTransaction
+            ?? await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var ownedTransaction = ownsTransaction ? transaction : null;
 
         var activeAssignment = await dbContext.BuildingAdminAssignments
             .FromSqlInterpolated($"""
@@ -50,7 +52,8 @@ public sealed class ContractHistoryService(
 
         if (activeAssignment is null)
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+                await transaction.RollbackAsync(cancellationToken);
 
             return ContractHistoryResult.Failure(
                 "forbidden",
@@ -68,7 +71,8 @@ public sealed class ContractHistoryService(
 
         if (contract is null)
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+                await transaction.RollbackAsync(cancellationToken);
 
             return ContractHistoryResult.Failure(
                 "contract_not_found",
@@ -102,7 +106,8 @@ public sealed class ContractHistoryService(
                     renewal.RenewedByUserId))
                 .ToArray());
 
-        await transaction.CommitAsync(cancellationToken);
+        if (ownsTransaction)
+            await transaction.CommitAsync(cancellationToken);
 
         return ContractHistoryResult.Success(response);
     }
