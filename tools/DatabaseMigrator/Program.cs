@@ -14,7 +14,7 @@ try
     var migrations = LoadMigrations(migrationsDirectory);
     var connectionString = BuildConnectionString();
 
-    await using var connection = new NpgsqlConnection(connectionString);
+    await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
     await connection.OpenAsync();
 
     if (options.Status || options.DryRun)
