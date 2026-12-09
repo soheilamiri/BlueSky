@@ -108,7 +108,12 @@ public sealed class AssetRegistrationService(
                 "Status is not a supported asset status.");
         }
 
-        var now = timeProvider.GetUtcNow();
+        // PostgreSQL timestamptz stores microsecond precision (10 .NET ticks).
+        // Normalize once so the API response matches the persisted timestamp exactly.
+        var utcNow = timeProvider.GetUtcNow();
+        var now = new DateTimeOffset(
+            utcNow.Ticks - utcNow.Ticks % 10,
+            TimeSpan.Zero);
 
         // Keep the authorization decision stable until this registration commits.
         // Reuse an ambient transaction when the caller or integration test owns it.
