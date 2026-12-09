@@ -165,3 +165,56 @@ Record execution date/time, commit, command, environment, total passed/failed/sk
 - [ ] API integration host and tests implemented.
 
 The scaffold must be pulled and executed locally before contract lifecycle test implementation begins.
+
+
+## 10. Standard remote execution from Windows PowerShell
+
+**Requirement:** All automated backend test suites must be runnable from the remote Windows workstation using a PowerShell command. Developers should not need to enter the backend container manually to execute the standard unit-test suite.
+
+The standard xUnit runner is:
+
+`tools/BackendTests/Run-BackendTests.ps1`
+
+Run it from the repository root in Windows PowerShell:
+
+```powershell
+.\tools\BackendTests\Run-BackendTests.ps1
+```
+
+Optional SSH/container overrides:
+
+```powershell
+.\tools\BackendTests\Run-BackendTests.ps1 -SshHost "172.27.98.92" -SshUser "sysadmin" -SshPort 22 -ContainerName "bluesky_backend"
+```
+
+The runner:
+1. Uses Windows OpenSSH to connect to the Ubuntu Docker host.
+2. Verifies Docker Engine and backend-container availability.
+3. Records the remote branch, commit and .NET SDK version.
+4. Runs `dotnet test` inside the backend container.
+5. Captures complete test output and validates that a VSTest summary exists.
+6. Prints Passed, Failed, Skipped and Total counts.
+7. Returns a non-zero PowerShell error when execution fails, the summary is missing, or any test fails.
+8. Saves a timestamped log on the Windows workstation under `tools/BackendTests/results/`.
+
+The log includes the start/completion time, SSH target, container, project, branch/commit metadata, test output, exit code and final summary. Logs are retained locally and are not automatically deleted.
+
+### Result interpretation
+
+- **PASS:** At least one test was discovered, the test process exited successfully, and zero tests failed. Skipped tests are shown separately.
+- **FAIL:** The test process returned a non-zero exit code or one or more tests failed.
+- **BLOCKED:** SSH, Docker, the container or required metadata could not be reached.
+- **INVALID:** The process exited successfully but did not produce a verifiable Passed/Failed/Skipped summary.
+
+A PASS result means all discovered tests passed; it does not mean every planned scenario has been implemented. Scenario-level coverage is tracked separately in the relevant test catalogue.
+
+### Remote runner prerequisites
+
+- Windows OpenSSH Client is installed and available as `ssh.exe`.
+- Windows can SSH to the Ubuntu host without an interactive command that blocks automation.
+- The SSH account can execute Docker commands.
+- The backend container is running and the repository is mounted at `/workspace`.
+- The remote branch has been pulled to the intended commit.
+
+Do not place database passwords or other secrets in PowerShell arguments or logs.
+
