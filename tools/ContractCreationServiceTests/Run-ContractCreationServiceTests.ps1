@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 $expectedTestIds = @(
     "CRT-SVC-001", "CRT-SVC-002", "CRT-SVC-003", "CRT-SVC-004",
     "CRT-SVC-005", "CRT-SVC-006", "CRT-SVC-007", "CRT-SVC-008",
-    "CRT-SVC-009", "CRT-SVC-010", "CRT-SVC-011"
+    "CRT-SVC-009", "CRT-SVC-010", "CRT-SVC-011", "CRT-SVC-012", "CRT-SVC-013"
 )
 
 $ssh = Get-Command "ssh.exe" -ErrorAction SilentlyContinue
@@ -87,9 +87,9 @@ if ($missing.Count -gt 0 -or $unexpected.Count -gt 0 -or $failed.Count -gt 0) {
     if ($missing.Count -gt 0) { Write-Host "Missing IDs: $($missing -join ', ')" }
     if ($unexpected.Count -gt 0) { Write-Host "Unexpected IDs: $($unexpected -join ', ')" }
     if ($failed.Count -gt 0) { Write-Host "Failed IDs: $($failed -join ', ')" }
-    throw "The eleven-test creation suite did not produce eleven valid PASS results. Log: $logPath"
+    throw "The thirteen-test creation suite did not produce thirteen valid PASS results. Log: $logPath"
 }
 
 Write-Host ""
-Write-Host "CONTRACT CREATION SERVICE INTEGRATION RESULT: 11/11 PASS" -ForegroundColor Green
+Write-Host "CONTRACT CREATION SERVICE INTEGRATION RESULT: 13/13 PASS" -ForegroundColor Green
 Write-Host "Windows log: $logPath"
