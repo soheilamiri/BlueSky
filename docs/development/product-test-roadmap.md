@@ -6,6 +6,7 @@
 **Product:** BlueSky  
 **Scope:** Backend automated testing and Windows PowerShell orchestration  
 **Last updated:** 2026-12-10
+<img width="1035" height="657" alt="image" src="https://github.com/user-attachments/assets/7d94e3c9-0dee-41bd-a2b5-a7ba72619993" />
 
 ## 1. Purpose
 
