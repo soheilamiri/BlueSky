@@ -107,20 +107,108 @@ if ($remoteExitCode -ne 0) {
 }
 
 $combinedOutput = $testOutput -join "`n"
-$summaryMatches = [regex]::Matches(
+$legacySummaryMatches = [regex]::Matches(
     $combinedOutput,
     '(?m)^(?:Passed|Failed)!\s+-\s+Failed:\s+(\d+),\s+Passed:\s+(\d+),\s+Skipped:\s+(\d+),\s+Total:\s+(\d+)'
 )
 
-if ($summaryMatches.Count -ne 1) {
-    throw "Could not identify exactly one .NET test summary. A zero-test or ambiguous run is not accepted. Review: $logPath"
+# .NET 10 can emit the concise "Test Run Successful" summary instead of
+# the legacy "Passed! - Failed: ..., Passed: ..." summary.
+$modernTotalMatches = [regex]::Matches($combinedOutput, '(?m)^Total tests:\s*(\d+)\s*
+
+if ($total -ne $expectedTestCount -or
+    $passed -ne $expectedTestCount -or
+    $failed -ne 0 -or
+    $skipped -ne 0) {
+    throw "Identity resolver suite did not produce $expectedTestCount/$expectedTestCount PASS (Passed=$passed, Failed=$failed, Skipped=$skipped, Total=$total). Review: $logPath"
 }
 
-$summary = $summaryMatches[0]
-$failed = [int]$summary.Groups[1].Value
-$passed = [int]$summary.Groups[2].Value
-$skipped = [int]$summary.Groups[3].Value
-$total = [int]$summary.Groups[4].Value
+Write-Host ""
+Write-Host "IDENTITY RESOLVER SERVICE TEST RESULT: $passed/$expectedTestCount PASS" -ForegroundColor Green
+Write-Host "Windows log: $logPath"
+)
+$modernPassedMatches = [regex]::Matches($combinedOutput, '(?m)^\s*Passed:\s*(\d+)\s*
+
+if ($total -ne $expectedTestCount -or
+    $passed -ne $expectedTestCount -or
+    $failed -ne 0 -or
+    $skipped -ne 0) {
+    throw "Identity resolver suite did not produce $expectedTestCount/$expectedTestCount PASS (Passed=$passed, Failed=$failed, Skipped=$skipped, Total=$total). Review: $logPath"
+}
+
+Write-Host ""
+Write-Host "IDENTITY RESOLVER SERVICE TEST RESULT: $passed/$expectedTestCount PASS" -ForegroundColor Green
+Write-Host "Windows log: $logPath"
+)
+$modernFailedMatches = [regex]::Matches($combinedOutput, '(?m)^\s*Failed:\s*(\d+)\s*
+
+if ($total -ne $expectedTestCount -or
+    $passed -ne $expectedTestCount -or
+    $failed -ne 0 -or
+    $skipped -ne 0) {
+    throw "Identity resolver suite did not produce $expectedTestCount/$expectedTestCount PASS (Passed=$passed, Failed=$failed, Skipped=$skipped, Total=$total). Review: $logPath"
+}
+
+Write-Host ""
+Write-Host "IDENTITY RESOLVER SERVICE TEST RESULT: $passed/$expectedTestCount PASS" -ForegroundColor Green
+Write-Host "Windows log: $logPath"
+)
+$modernSkippedMatches = [regex]::Matches($combinedOutput, '(?m)^\s*Skipped:\s*(\d+)\s*
+
+if ($total -ne $expectedTestCount -or
+    $passed -ne $expectedTestCount -or
+    $failed -ne 0 -or
+    $skipped -ne 0) {
+    throw "Identity resolver suite did not produce $expectedTestCount/$expectedTestCount PASS (Passed=$passed, Failed=$failed, Skipped=$skipped, Total=$total). Review: $logPath"
+}
+
+Write-Host ""
+Write-Host "IDENTITY RESOLVER SERVICE TEST RESULT: $passed/$expectedTestCount PASS" -ForegroundColor Green
+Write-Host "Windows log: $logPath"
+)
+
+if ($legacySummaryMatches.Count -eq 1 -and
+    $modernTotalMatches.Count -eq 0) {
+    $summary = $legacySummaryMatches[0]
+    $failed = [int]$summary.Groups[1].Value
+    $passed = [int]$summary.Groups[2].Value
+    $skipped = [int]$summary.Groups[3].Value
+    $total = [int]$summary.Groups[4].Value
+}
+elseif ($legacySummaryMatches.Count -eq 0 -and
+        $modernTotalMatches.Count -eq 1 -and
+        $modernPassedMatches.Count -eq 1 -and
+        $modernFailedMatches.Count -le 1 -and
+        $modernSkippedMatches.Count -le 1 -and
+        $combinedOutput -match '(?m)^Test Run Successful\.
+
+if ($total -ne $expectedTestCount -or
+    $passed -ne $expectedTestCount -or
+    $failed -ne 0 -or
+    $skipped -ne 0) {
+    throw "Identity resolver suite did not produce $expectedTestCount/$expectedTestCount PASS (Passed=$passed, Failed=$failed, Skipped=$skipped, Total=$total). Review: $logPath"
+}
+
+Write-Host ""
+Write-Host "IDENTITY RESOLVER SERVICE TEST RESULT: $passed/$expectedTestCount PASS" -ForegroundColor Green
+Write-Host "Windows log: $logPath"
+) {
+    $total = [int]$modernTotalMatches[0].Groups[1].Value
+    $passed = [int]$modernPassedMatches[0].Groups[1].Value
+    $failed = if ($modernFailedMatches.Count -eq 1) {
+        [int]$modernFailedMatches[0].Groups[1].Value
+    } else {
+        0
+    }
+    $skipped = if ($modernSkippedMatches.Count -eq 1) {
+        [int]$modernSkippedMatches[0].Groups[1].Value
+    } else {
+        0
+    }
+}
+else {
+    throw "Could not identify exactly one supported .NET test summary. A zero-test or ambiguous run is not accepted. Review: $logPath"
+}
 
 if ($total -ne $expectedTestCount -or
     $passed -ne $expectedTestCount -or
