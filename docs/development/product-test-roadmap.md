@@ -326,4 +326,4 @@ The unified test workflow is complete when:
 
 | Date | Change |
 |---|---|
-| 2026-12-10 | Created roadmap documenting the agreed single-entry-point PowerShell orchestration model, independent suite structure, reporting requirements, safety controls, and incremental implementation plan |
+| 2026-12-10 | Created roadmap documenting the agreed single-entry-point PowerShell orchestration model, independent suite structure, reporting requirements, safety controls, and incremental implementation plan |\n| 2026-12-10 | Refined runner identity to `runner-<module>-<layer>-<testtype>.ps1`, defined approved dimensions, and selected `tools/runner-all.ps1` as the product orchestrator |
