@@ -32,53 +32,121 @@ The following decisions are approved:
 
 ## 3. Target execution model
 
-The intended top-level command is:
+### 3.1 Canonical runner filename
+
+Every executable suite runner follows this exact filename pattern:
+
+`runner-<module>-<layer>-<testtype>.ps1`
+
+The three dimensions are independent:
+
+- **Module:** the product capability being tested.
+- **Layer:** the technical or architectural surface under test.
+- **Test type:** the purpose or quality attribute being verified.
+
+Use lowercase kebab-case slugs in filenames. Do not include braces, spaces, or explanatory words in the actual filename.
+
+Examples:
+
+| Module | Layer | Test type | Canonical filename |
+|---|---|---|---|
+| Contract | service | user | `runner-contract-service-user.ps1` |
+| Contract | db | integrity | `runner-contract-db-integrity.ps1` |
+| Contract | api | security | `runner-contract-api-security.ps1` |
+| Notification | backend | stress | `runner-notification-backend-stress.ps1` |
+| File management | front | user | `runner-filemanagement-front-user.ps1` |
+| Asset | service | integrity | `runner-asset-service-integrity.ps1` |
+
+### 3.2 Approved naming dimensions
+
+**Module slugs**
+
+Use the established product module names. Initial examples include:
+
+- `contract`
+- `notification`
+- `filemanagement`
+- `asset`
+
+Add a module slug only when the corresponding module exists in the product scope. Keep the slug stable after it is used in committed runner names and logs.
+
+**Layer slugs**
+
+| Slug | Scope |
+|---|---|
+| `build` | Compilation, restore, packaging and build configuration |
+| `env` | Runtime prerequisites, container readiness, configuration and deployment environment |
+| `api` | HTTP endpoints, request/response contracts, routing and API middleware |
+| `db` | PostgreSQL schema, SQL migrations, constraints, indexes, transactions and persistence integrity |
+| `front` | Frontend/UI behavior and client-side integration |
+| `backend` | Backend host, cross-service integration, dependency injection and backend runtime behavior |
+| `service` | Application/domain service methods, business rules, authorization decisions and service-level workflows |
+
+Keep `backend` and `service` distinct: a service suite tests a specific application service contract; a backend suite tests broader backend composition or runtime behavior.
+
+**Test-type slugs**
+
+Initial approved examples:
+
+- `user` — user-facing functional workflows and expected user outcomes.
+- `integrity` — data consistency, invariants, constraints and state correctness.
+- `security` — authentication, authorization, access boundaries and security controls.
+- `stress` — behavior under sustained or high-volume load.
+
+Additional types such as `performance`, `recovery`, `compatibility`, or `regression` may be introduced when a concrete test need exists. Do not create empty placeholder scripts.
+
+### 3.3 Product-level orchestrator
+
+The single entry point for the complete product test run is:
 
 ```powershell
-.\tools\Run-BackendTests.ps1
+.\tools\runner-all.ps1
 ```
 
-The default run selects all registered backend test suites that are implemented and executable.
+It discovers or explicitly registers the available module-layer-testtype runners and executes the selected set. It does not replace the individual runners.
 
-Target suite selection:
+Examples of selective execution:
 
 ```powershell
-.\tools\Run-BackendTests.ps1 -Suite All
-.\tools\Run-BackendTests.ps1 -Suite Service
-.\tools\Run-BackendTests.ps1 -Suite Database
-.\tools\Run-BackendTests.ps1 -Suite API
-.\tools\Run-BackendTests.ps1 -Suite Unit
+.\tools\runner-all.ps1
+.\tools\runner-all.ps1 -Module contract
+.\tools\runner-all.ps1 -Module asset -Layer service
+.\tools\runner-all.ps1 -Module contract -Layer db -TestType integrity
+.\tools\runner-all.ps1 -Module notification -TestType stress
 ```
 
-The exact parameter names and aliases will be finalized when the runner is implemented. `Database` represents the PostgreSQL/SQL test layer; the existing framework's layer naming convention (`SQL`) remains authoritative for module-level runner names.
+These parameter names define the target interface; they are not implemented yet. The orchestrator must support filtering by any of the three dimensions and an all-suites default.
 
-### Orchestration flow
+### 3.4 Orchestration flow
 
 ```text
 Windows PowerShell
   |
   v
-Run-BackendTests.ps1
+tools/runner-all.ps1
   |
-  +-- Validate local tools and parameters
+  +-- Validate local tools and requested filters
   |
   +-- Connect to Ubuntu host over SSH
   |
   +-- Verify Docker and backend container
   |
-  +-- Verify repository branch, commit and .NET SDK
+  +-- Verify repository branch, commit and required SDKs
   |
-  +-- Check database prerequisites for suites that need PostgreSQL
+  +-- Resolve registered runner scripts
   |
-  +-- Build required projects
+  +-- Check suite-specific prerequisites
   |
-  +-- Execute each registered suite independently
-  |     +-- Unit tests
-  |     +-- Backend/domain/service tests
-  |     +-- PostgreSQL/SQL integrity tests
-  |     +-- HTTP/API tests
+  +-- Execute each matching runner independently
+  |     +-- runner-<module>-build-<testtype>.ps1
+  |     +-- runner-<module>-env-<testtype>.ps1
+  |     +-- runner-<module>-api-<testtype>.ps1
+  |     +-- runner-<module>-db-<testtype>.ps1
+  |     +-- runner-<module>-front-<testtype>.ps1
+  |     +-- runner-<module>-backend-<testtype>.ps1
+  |     +-- runner-<module>-service-<testtype>.ps1
   |
-  +-- Collect per-suite output and exit codes
+  +-- Collect per-runner output and exit codes
   |
   +-- Write timestamped logs and consolidated report
   |
@@ -86,7 +154,18 @@ Run-BackendTests.ps1
 Final PASS / FAIL / BLOCKED / INVALID summary
 ```
 
-The orchestrator must call the appropriate suite runner or test command. It must not duplicate suite-specific setup, fixture logic, assertions, or database cleanup.
+The orchestrator must invoke the matching runner scripts. It must not duplicate suite-specific setup, fixture logic, assertions, or database cleanup. Independent runners should continue after another runner fails unless a prerequisite failure makes further execution unsafe.
+
+### 3.5 Compatibility with existing scripts
+
+Existing scripts such as `tools/ContractTests/test-contract-backend.ps1` are legacy names and must not be renamed or removed until their behavior, callers, and logs have been inspected.
+
+When migrating a legacy runner:
+1. Preserve its independently executable behavior.
+2. Introduce the canonical runner filename as a thin wrapper or a controlled migration.
+3. Verify identical prerequisites, test execution, exit behavior, and log evidence.
+4. Update callers and documentation.
+5. Retire the legacy filename only after its references are removed and the replacement has passed verification.
 
 ## 4. Test structure and naming
 
@@ -210,7 +289,7 @@ Implementation will proceed in small, verifiable steps.
 
 | Step | Work | Acceptance criteria | Status |
 |---|---|---|---|
-| 1 | Inventory existing PowerShell scripts, test projects, and harnesses | A verified suite registry exists; no existing runner is duplicated | PLANNED |
+| 1 | Inventory existing PowerShell scripts, test projects, and harnesses | A verified suite registry maps legacy scripts to module-layer-testtype identities; no existing runner is duplicated | PLANNED |
 | 2 | Define a common suite execution contract | Every suite exposes a command, working directory, prerequisites, result parser, and log identity | PLANNED |
 | 3 | Add the top-level PowerShell orchestrator | One command validates SSH/container and invokes registered suites | PLANNED |
 | 4 | Integrate the existing contract backend runner | Existing runner still works independently and through the orchestrator | PLANNED |
