@@ -58,8 +58,8 @@ public sealed class ExternalIdentityResolverTests
             Assert.Null(result);
         });
 
-    [Fact(DisplayName = "ID-RES-006: matching email does not resolve a different external identity")]
-    public Task ResolveUserIdAsync_EmailMatchesButIssuerAndSubjectDiffer_ReturnsNull()
+    [Fact(DisplayName = "ID-RES-006: both issuer and subject must match; no partial match resolves")]
+    public Task ResolveUserIdAsync_PartialIdentityMismatch_ReturnsNull()
         => WithSeededIdentityAsync(async (resolver, _, issuer, subject) =>
         {
             var result = await resolver.ResolveUserIdAsync(
