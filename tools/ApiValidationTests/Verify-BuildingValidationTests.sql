@@ -28,6 +28,7 @@ WITH test_cases (
 ) AS (
     VALUES
         ('BLD-CRE-001', 'Valid request / positive control', 'AUTOVAL-<RUN_ID>-01', 'Validation Suite <RUN_ID> 01', FALSE, 1, 1, NULL::text, NULL::integer),
+        ('BLD-CRE-002', 'Duplicate building plate at same physical address', 'AUTOVAL-<RUN_ID>-01', 'Validation Suite <RUN_ID> 01', FALSE, 1, 1, NULL::text, NULL::integer),
         ('BLD-VAL-001', 'Invalid IANA timezone', 'AUTOVAL-<RUN_ID>-02', 'Validation Suite <RUN_ID> 02', FALSE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-002', 'Missing building name', 'AUTOVAL-<RUN_ID>-03', 'Validation Suite <RUN_ID> 03', FALSE, 0, 0, NULL::text, NULL::integer),
         ('BLD-VAL-003', 'Whitespace-only building name', 'AUTOVAL-<RUN_ID>-04', 'Validation Suite <RUN_ID> 04', FALSE, 0, 0, NULL::text, NULL::integer),
@@ -115,7 +116,7 @@ FROM observed
 ORDER BY test_id;
 
 /*
-Expected: twenty-two rows, all database_result = PASS.
+Expected: twenty-three rows, all database_result = PASS.
 For the seven exact-maximum tests, actual_boundary_length must equal the
 configured maximum. This query never deletes test data.
 */
