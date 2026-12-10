@@ -1,7 +1,7 @@
 # BlueSky — Asset Service Layer / Backend / Creation Tests
 
 **Version:** 1.0  
-**Status:** Six scenarios implemented and passed (6/6)  
+**Status:** Eight scenarios implemented; six passed, two awaiting execution  
 **Branch:** `feature/mvp1-database-foundation`  
 **Module:** Asset Registry  
 **Layer:** Backend service integration (EF Core + PostgreSQL)  
@@ -171,6 +171,36 @@ and an otherwise valid request.
 **Assertions:** The result is `forbidden`, no asset response is returned, and
 no asset row is persisted for the second building.
 
+### AST-SVC-007 — Register a ParkingSpace asset
+
+**Purpose:** Verify that the service accepts the approved `ParkingSpace`
+asset type and persists it without changing the building scope.
+
+**Fixture:** Create a unique building and an active Building Administrator
+assignment.
+
+**Action:** Register an asset with `asset_type = ParkingSpace`.
+
+**Assertions:** Registration succeeds; the response and persisted row both
+contain `ParkingSpace`; the persisted row belongs to the fixture building.
+
+**Latest execution status:** NOT RUN.
+
+### AST-SVC-008 — Register a StorageUnit asset
+
+**Purpose:** Verify that the service accepts the approved `StorageUnit`
+asset type and persists it without changing the building scope.
+
+**Fixture:** Create a unique building and an active Building Administrator
+assignment.
+
+**Action:** Register an asset with `asset_type = StorageUnit`.
+
+**Assertions:** Registration succeeds; the response and persisted row both
+contain `StorageUnit`; the persisted row belongs to the fixture building.
+
+**Latest execution status:** NOT RUN.
+
 ## 4. Implemented behavior intentionally not covered by an integration scenario
 
 ### Duplicate asset code rejection
@@ -242,6 +272,7 @@ AST-SVC-002. The later six-scenario run supersedes that result.
 This suite covers the application service's asset registration path and the
 listed PostgreSQL persistence/authorization effects. It does not cover:
 
+- Database constraint enforcement for direct invalid writes and building-delete restriction (not yet covered by this service harness).
 - Duplicate asset code rejection at runtime (intentionally excluded).
 - Database connectivity failures or general persistence failures.
 - HTTP endpoint behavior, authentication middleware, or API authorization.
@@ -249,3 +280,10 @@ listed PostgreSQL persistence/authorization effects. It does not cover:
 - Concurrency stress behavior for simultaneous registrations.
 
 Do not infer coverage of those operations from these service tests.
+
+
+## 7. Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-10 | Added AST-SVC-007 and AST-SVC-008 for ParkingSpace and StorageUnit registration; execution pending |
