@@ -250,6 +250,11 @@ Invoke-BuildingApiTest -TestId "BLD-CRE-001" -Name "Valid request with Europe/He
     "Expects HTTP 201 and the response to preserve Europe/Helsinki."
     "Acts as the positive control for the database-write verification."
 ) -RequestBody $ValidBody -ExpectedStatus 201 -ExpectedTimezone "Europe/Helsinki"
+Invoke-BuildingApiTest -TestId "BLD-CRE-002" -Name "Duplicate building plate at the same physical address" -Description @(
+    "Repeats the exact successful building-creation request from BLD-CRE-001."
+    "Expects HTTP 409 Conflict because the building plate is already registered at that physical address."
+    "Verifies a duplicate request is rejected without creating another building or physical address."
+) -RequestBody $ValidBody -ExpectedStatus 409
 Invoke-BuildingApiTest -TestId "BLD-VAL-001" -Name "Invalid IANA timezone" -Description @(
     "Submits a syntactically plausible but nonexistent IANA timezone identifier."
     "Expects HTTP 400 with a Timezone validation error."
