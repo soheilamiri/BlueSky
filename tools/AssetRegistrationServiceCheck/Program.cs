@@ -188,11 +188,42 @@ async Task RejectInvalidAssetRequests()
 
         var invalidCases = new[]
         {
-            (Request: ValidRequest("BAD--CODE"), ErrorCode: "invalid_asset_code"),
-            (Request: ValidRequest("INVALID-NAME") with { Name = "   " }, ErrorCode: "invalid_asset_name"),
-            (Request: ValidRequest("INVALID-TYPE") with { AssetType = "Vehicle" }, ErrorCode: "invalid_asset_type"),
-            (Request: ValidRequest("INVALID-CATEGORY") with { Category = "Security" }, ErrorCode: "invalid_asset_category"),
-            (Request: ValidRequest("INVALID-STATUS") with { Status = "Disposed" }, ErrorCode: "invalid_asset_status")
+            (Request: new CreateAssetRequest
+            {
+                AssetCode = "BAD--CODE",
+                Name = "Invalid Code Asset",
+                AssetType = "General",
+                Category = "IT"
+            }, ErrorCode: "invalid_asset_code"),
+            (Request: new CreateAssetRequest
+            {
+                AssetCode = "INVALID-NAME",
+                Name = "   ",
+                AssetType = "General",
+                Category = "IT"
+            }, ErrorCode: "invalid_asset_name"),
+            (Request: new CreateAssetRequest
+            {
+                AssetCode = "INVALID-TYPE",
+                Name = "Invalid Type Asset",
+                AssetType = "Vehicle",
+                Category = "IT"
+            }, ErrorCode: "invalid_asset_type"),
+            (Request: new CreateAssetRequest
+            {
+                AssetCode = "INVALID-CATEGORY",
+                Name = "Invalid Category Asset",
+                AssetType = "General",
+                Category = "Security"
+            }, ErrorCode: "invalid_asset_category"),
+            (Request: new CreateAssetRequest
+            {
+                AssetCode = "INVALID-STATUS",
+                Name = "Invalid Status Asset",
+                AssetType = "General",
+                Category = "IT",
+                Status = "Disposed"
+            }, ErrorCode: "invalid_asset_status")
         };
 
         foreach (var invalidCase in invalidCases)
@@ -403,7 +434,8 @@ async Task<Fixture> CreateFixture(
             assignmentEffectiveFrom ?? timeProvider.GetUtcNow().AddMinutes(-5));
         assignment.Parameters.AddWithValue(
             "effectiveTo",
-            assignmentEffectiveTo is null ? DBNull.Value : assignmentEffectiveTo.Value);
+            NpgsqlTypes.NpgsqlDbType.TimestampTz,
+            (object?)assignmentEffectiveTo ?? DBNull.Value);
 
         await assignment.ExecuteNonQueryAsync();
     }
