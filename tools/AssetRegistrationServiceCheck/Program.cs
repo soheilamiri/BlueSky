@@ -43,6 +43,14 @@ await Run(
     "AST-SVC-006",
     "Administrator assigned to another building is forbidden from registering an asset",
     RejectCrossBuildingRegistration);
+await Run(
+    "AST-SVC-007",
+    "Building administrator registers and persists a ParkingSpace asset",
+    () => RegisterAssetType("ParkingSpace", "PARKING-01"));
+await Run(
+    "AST-SVC-008",
+    "Building administrator registers and persists a StorageUnit asset",
+    () => RegisterAssetType("StorageUnit", "STORAGE-01"));
 
 Console.WriteLine();
 Console.WriteLine("ASSET REGISTRATION SERVICE TEST SUMMARY");
@@ -337,6 +345,59 @@ async Task RejectCrossBuildingRegistration()
             CancellationToken.None);
 
         await AssertForbiddenWithoutAsset(db, second.BuildingId, result);
+    }
+    finally
+    {
+        await efTransaction.RollbackAsync();
+    }
+}
+
+async Task RegisterAssetType(string assetType, string assetCode)
+{
+    var options = new DbContextOptionsBuilder<BlueSkyDbContext>()
+        .UseNpgsql(connectionString)
+        .Options;
+
+    await using var db = new BlueSkyDbContext(options);
+    await using var efTransaction = await db.Database.BeginTransactionAsync();
+    var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+    var transaction = (NpgsqlTransaction)efTransaction.GetDbTransaction();
+
+    try
+    {
+        var fixture = await CreateFixture(
+            connection,
+            transaction,
+            $"{assetType}-{Guid.NewGuid():N}");
+        var service = new AssetRegistrationService(db, timeProvider);
+
+        var result = await service.RegisterAsync(
+            fixture.BuildingId,
+            fixture.AdminId,
+            new CreateAssetRequest
+            {
+                AssetCode = assetCode,
+                Name = $"{assetType} integration test asset",
+                AssetType = assetType,
+                Category = "Other"
+            },
+            CancellationToken.None);
+
+        Check(result.Succeeded,
+            result.ErrorMessage ?? $"{assetType} registration did not succeed.");
+        Check(result.Asset!.AssetType == assetType,
+            $"Response did not preserve asset type {assetType}.");
+
+        var persisted = await db.Assets
+            .AsNoTracking()
+            .SingleOrDefaultAsync(asset => asset.Id == result.Asset.Id);
+
+        Check(persisted is not null,
+            $"{assetType} asset was not persisted.");
+        Check(persisted!.AssetType == assetType,
+            $"Persisted asset type was not {assetType}.");
+        Check(persisted.BuildingId == fixture.BuildingId,
+            $"{assetType} asset was persisted under the wrong building.");
     }
     finally
     {
