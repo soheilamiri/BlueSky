@@ -242,7 +242,7 @@ Add-ReportLine "Endpoint: POST $BaseUrl/api/v1/buildings"
 Add-ReportLine "Unique plate prefix: $Prefix"
 Add-ReportLine "Unique street prefix: $StreetPrefix"
 Add-ReportLine "Positive control creates one building and one physical address."
-Add-ReportLine "Negative tests are expected to return HTTP 400 and create no rows."
+Add-ReportLine "Invalid-input tests expect HTTP 400; the duplicate-creation test expects HTTP 409 and no additional rows."
 Add-ReportLine ""
 
 Invoke-BuildingApiTest -TestId "BLD-CRE-001" -Name "Valid request with Europe/Helsinki" -Description @(
@@ -464,7 +464,7 @@ Add-ReportLine "A run-specific SQL file is generated automatically; no manual Ru
 Add-ReportLine "Generated SQL: $SqlReportPath"
 Add-ReportLine "Open that generated file in Jam SQL Studio and execute the entire query."
 Add-ReportLine "Expected database result: the positive control and seven exact-maximum boundary cases each have 1 building and 1 address;"
-Add-ReportLine "all fourteen invalid requests have 0 buildings and 0 addresses."
+Add-ReportLine "the duplicate request adds no extra building or address, and all fourteen invalid requests have 0 buildings and 0 addresses."
 Add-ReportLine ""
 Add-ReportLine "HTTP test status and database integrity are separate checks."
 Add-ReportLine "A complete PASS requires both this report and the SQL verification to match expectations."
