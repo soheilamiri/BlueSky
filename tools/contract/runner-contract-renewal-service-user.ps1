@@ -19,7 +19,7 @@ if (-not $ssh) {
 
 $target = "$SshUser@$SshHost"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$logPath = Join-Path $PSScriptRoot "contract-renewal-service-$timestamp.log"
+$logPath = Join-Path $PSScriptRoot "runner-contract-renewal-service-user-$timestamp.log"
 
 function Invoke-RemoteCommand {
     param(
@@ -36,7 +36,7 @@ function Invoke-RemoteCommand {
     return ,$result
 }
 
-Write-Host "BlueSky contract-renewal service test runner" -ForegroundColor Cyan
+Write-Host "runner-contract-renewal-service-user" -ForegroundColor Cyan
 Write-Host "SSH target: $target"
 Write-Host "Remote Docker container: $ContainerName"
 

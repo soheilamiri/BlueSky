@@ -11,14 +11,14 @@ $ssh=Get-Command "ssh.exe" -ErrorAction SilentlyContinue
 if(-not $ssh){$ssh=Get-Command "ssh" -ErrorAction SilentlyContinue}
 if(-not $ssh){throw "OpenSSH client was not found."}
 $target="$SshUser@$SshHost"
-$log=Join-Path $PSScriptRoot ("contract-history-service-"+(Get-Date -Format "yyyyMMdd-HHmmss")+".log")
+$log=Join-Path $PSScriptRoot ("runner-contract-history-service-user-"+(Get-Date -Format "yyyyMMdd-HHmmss")+".log")
 function Remote([string]$Command,[string]$Description){
     Write-Host "Remote check: $Description" -ForegroundColor Cyan
     $output=@(& $ssh.Source -p $SshPort -o ConnectTimeout=10 $target $Command 2>&1)
     if($LASTEXITCODE -ne 0){$output|ForEach-Object{Write-Host $_};throw "Remote check failed: $Description"}
     return ,$output
 }
-Write-Host "BlueSky contract-history service test runner" -ForegroundColor Cyan
+Write-Host "runner-contract-history-service-user" -ForegroundColor Cyan
 $null=Remote "docker version --format '{{.Server.Version}}'" "Docker Engine availability"
 $state=Remote "docker inspect --format '{{.State.Running}}' '$ContainerName'" "Backend container state"
 if(($state -join "").Trim() -ne "true"){throw "Backend container is not running."}

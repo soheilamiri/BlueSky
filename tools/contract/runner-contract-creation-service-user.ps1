@@ -19,7 +19,7 @@ if (-not $ssh) { throw "OpenSSH client was not found. Install/enable the Windows
 
 $target = "$SshUser@$SshHost"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$logPath = Join-Path $PSScriptRoot "contract-creation-service-$timestamp.log"
+$logPath = Join-Path $PSScriptRoot "runner-contract-creation-service-user-$timestamp.log"
 
 function Invoke-RemoteCommand {
     param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][string]$Description)
@@ -33,7 +33,7 @@ function Invoke-RemoteCommand {
     return ,$result
 }
 
-Write-Host "BlueSky contract-creation service test runner" -ForegroundColor Cyan
+Write-Host "runner-contract-creation-service-user" -ForegroundColor Cyan
 Write-Host "SSH target: $target"
 Write-Host "Remote Docker container: $ContainerName"
 

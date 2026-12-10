@@ -21,7 +21,7 @@ if (-not $ssh) {
 
 $target = "$SshUser@$SshHost"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$logPath = Join-Path $PSScriptRoot "contract-integrity-$timestamp.log"
+$logPath = Join-Path $PSScriptRoot "runner-contract-db-integrity-$timestamp.log"
 
 function Invoke-RemoteCommand {
     param(
@@ -52,7 +52,7 @@ $catalogue = @(
     [pscustomobject]@{ Id = "CON-GRD-001"; Description = "Prevent cross-building movement of contracted structures" }
 )
 
-Write-Host "BlueSky contract-integrity remote test runner" -ForegroundColor Cyan
+Write-Host "runner-contract-db-integrity" -ForegroundColor Cyan
 Write-Host "SSH target: $target"
 Write-Host "Remote Docker container: $ContainerName"
 $catalogue | Format-Table -AutoSize | Out-Host

@@ -21,7 +21,7 @@ if (-not $ssh) {
 $target = "$SshUser@$SshHost"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $logDirectory = $PSScriptRoot
-$logPath = Join-Path $logDirectory "database-integrity-$timestamp.log"
+$logPath = Join-Path $logDirectory "runner-building-db-integrity-$timestamp.log"
 
 function Invoke-RemoteCommand {
     param(
@@ -48,7 +48,7 @@ $catalogue = @(
     [pscustomobject]@{ Id = "DB-DEL-001"; Description = "Prevent deletion of a physical address referenced by a building" }
 )
 
-Write-Host "BlueSky database-integrity remote test runner" -ForegroundColor Cyan
+Write-Host "runner-building-db-integrity" -ForegroundColor Cyan
 Write-Host "SSH target: $target"
 Write-Host "Remote Docker container: $ContainerName"
 $catalogue | Format-Table -AutoSize | Out-Host

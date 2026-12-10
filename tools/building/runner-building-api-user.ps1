@@ -9,7 +9,7 @@ $BaseUrl = $BaseUrl.TrimEnd("/")
 $RunId = (Get-Date -Format "yyyyMMddHHmmss") + (Get-Random -Minimum 1000 -Maximum 9999)
 $Prefix = "AUTOVAL-$RunId"
 $StreetPrefix = "Validation Suite $RunId"
-$ReportPath = Join-Path $OutputDirectory "BuildingValidation-$RunId.txt"
+$ReportPath = Join-Path $OutputDirectory "runner-building-api-user-$RunId.txt"
 
 if (-not (Test-Path -LiteralPath $OutputDirectory)) {
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
@@ -233,6 +233,7 @@ $WhitespaceStreetBody = @{
     }
 }
 
+Add-ReportLine "RUNNER: runner-building-api-user"
 Add-ReportLine "BlueSky Building Creation API Validation Suite"
 Add-ReportLine "Run ID: $RunId"
 Add-ReportLine "Started: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
@@ -467,7 +468,8 @@ $Report | Out-File -FilePath $ReportPath -Encoding UTF8
 
 Write-Host ""
 Write-Host "==================================================" -ForegroundColor Cyan
-Write-Host "BLUESKY BUILDING VALIDATION TEST SUMMARY" -ForegroundColor Cyan
+Write-Host "RUNNER: runner-building-api-user
+BLUESKY BUILDING VALIDATION TEST SUMMARY" -ForegroundColor Cyan
 Write-Host "==================================================" -ForegroundColor Cyan
 Write-Host "Run ID: $RunId" -ForegroundColor Yellow
 Write-Host "HTTP Results: $passedCount PASSED / $failedCount FAILED"
