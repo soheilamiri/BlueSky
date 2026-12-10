@@ -36,9 +36,9 @@ The following decisions are approved:
 
 Every executable suite runner follows this exact filename pattern:
 
-`runner-<module>-<layer>-<testtype>.ps1`
+`runner-<module>[-<submodule>]-<layer>-<testtype>.ps1`
 
-The three dimensions are independent:
+The three dimensions are independent. The optional `<submodule>` segment identifies a distinct workflow within a module when multiple runners would otherwise have the same module, layer, and test type.
 
 - **Module:** the product capability being tested.
 - **Layer:** the technical or architectural surface under test.
@@ -50,12 +50,20 @@ Examples:
 
 | Module | Layer | Test type | Canonical filename |
 |---|---|---|---|
-| Contract | service | user | `runner-contract-service-user.ps1` |
+| Contract creation | service | user | `runner-contract-creation-service-user.ps1` |
+| Contract history | service | user | `runner-contract-history-service-user.ps1` |
+| Contract renewal | service | user | `runner-contract-renewal-service-user.ps1` |
 | Contract | db | integrity | `runner-contract-db-integrity.ps1` |
 | Contract | api | security | `runner-contract-api-security.ps1` |
 | Notification | backend | stress | `runner-notification-backend-stress.ps1` |
 | File management | front | user | `runner-filemanagement-front-user.ps1` |
+| Building API | api | user | `runner-building-api-user.ps1` |
+| Building database | db | integrity | `runner-building-db-integrity.ps1` |
+| Contract service regression | service | regression | `runner-contract-service-regression.ps1` |
 | Asset | service | integrity | `runner-asset-service-integrity.ps1` |
+| Building API | api | user | `runner-building-api-user.ps1` |
+| Building database | db | integrity | `runner-building-db-integrity.ps1` |
+| Contract service regression | service | regression | `runner-contract-service-regression.ps1` |
 
 ### 3.2 Approved naming dimensions
 
@@ -67,6 +75,7 @@ Use the established product module names. Initial examples include:
 - `notification`
 - `filemanagement`
 - `asset`
+- `building`
 
 Add a module slug only when the corresponding module exists in the product scope. Keep the slug stable after it is used in committed runner names and logs.
 
@@ -93,7 +102,7 @@ Initial approved examples:
 - `security` — authentication, authorization, access boundaries and security controls.
 - `stress` — behavior under sustained or high-volume load.
 
-Additional types such as `performance`, `recovery`, `compatibility`, or `regression` may be introduced when a concrete test need exists. Do not create empty placeholder scripts.
+`regression` is also approved for repeatable automated regression suites. Additional types such as `performance`, `recovery`, or `compatibility` may be introduced when a concrete test need exists. Do not create empty placeholder scripts.
 
 ### 3.3 Product-level orchestrator
 
@@ -171,13 +180,15 @@ When migrating a legacy runner:
 
 All new runner scripts follow the canonical identity defined in Section 3:
 
-`runner-<module>-<layer>-<testtype>.ps1`
+`runner-<module>[-<submodule>]-<layer>-<testtype>.ps1`
 
 Examples:
 
 | Module | Layer | Test type | Runner |
 |---|---|---|---|
-| Contract | service | user | `runner-contract-service-user.ps1` |
+| Contract creation | service | user | `runner-contract-creation-service-user.ps1` |
+| Contract history | service | user | `runner-contract-history-service-user.ps1` |
+| Contract renewal | service | user | `runner-contract-renewal-service-user.ps1` |
 | Contract | db | integrity | `runner-contract-db-integrity.ps1` |
 | Contract | api | security | `runner-contract-api-security.ps1` |
 | Asset | service | integrity | `runner-asset-service-integrity.ps1` |
@@ -326,4 +337,6 @@ The unified test workflow is complete when:
 
 | Date | Change |
 |---|---|
-| 2026-12-10 | Created roadmap documenting the agreed single-entry-point PowerShell orchestration model, independent suite structure, reporting requirements, safety controls, and incremental implementation plan |\n| 2026-12-10 | Refined runner identity to `runner-<module>-<layer>-<testtype>.ps1`, defined approved dimensions, and selected `tools/runner-all.ps1` as the product orchestrator |
+| 2026-12-10 | Created roadmap documenting the agreed single-entry-point PowerShell orchestration model, independent suite structure, reporting requirements, safety controls, and incremental implementation plan |
+| 2026-12-10 | Refined runner identity, defined approved dimensions, and selected `tools/runner-all.ps1` as the product orchestrator |
+| 2026-12-10 | Approved optional submodule segment for distinct workflows and recorded canonical runner inventory |

@@ -221,15 +221,16 @@ Do not place database passwords or other secrets in PowerShell arguments or logs
 
 ## 11. Test identity and naming convention
 
-All new PowerShell suite runners must use the canonical three-dimensional filename:
+All new PowerShell suite runners must use the canonical filename with an optional submodule segment:
 
-`runner-<module>-<layer>-<testtype>.ps1`
+`runner-<module>[-<submodule>]-<layer>-<testtype>.ps1`
 
 The dimensions are independent:
 
-- **Module:** product capability, for example `contract`, `notification`, `filemanagement`, or `asset`.
+- **Module:** product capability, for example `contract`, `notification`, `filemanagement`, `asset`, or `building`.
+- **Submodule (optional):** a stable workflow identifier such as `creation`, `history`, or `renewal`; use it only to distinguish separate suites within the same module/layer/test-type combination.
 - **Layer:** `build`, `env`, `api`, `db`, `front`, `backend`, or `service`.
-- **Test type:** `user`, `integrity`, `security`, or `stress`; add another type only for a defined test need.
+- **Test type:** `user`, `integrity`, `security`, `stress`, or `regression`; add another type only for a defined test need.
 
 Use lowercase kebab-case in filenames. The runner filename, console heading, log prefix, and report identity must agree.
 
@@ -237,12 +238,17 @@ Examples:
 
 | Purpose | Canonical runner |
 |---|---|
-| Contract service user workflows | `runner-contract-service-user.ps1` |
+| Contract creation service workflows | `runner-contract-creation-service-user.ps1` |
+| Contract history service workflows | `runner-contract-history-service-user.ps1` |
+| Contract renewal service workflows | `runner-contract-renewal-service-user.ps1` |
+| Contract service regression | `runner-contract-service-regression.ps1` |
 | Contract database integrity | `runner-contract-db-integrity.ps1` |
 | Contract API security | `runner-contract-api-security.ps1` |
 | Notification backend stress | `runner-notification-backend-stress.ps1` |
 | File-management frontend user workflows | `runner-filemanagement-front-user.ps1` |
 | Asset service integrity | `runner-asset-service-integrity.ps1` |
+| Building API user workflows | `runner-building-api-user.ps1` |
+| Building database integrity | `runner-building-db-integrity.ps1` |
 
 Layer distinction:
 
@@ -277,4 +283,5 @@ Each result log and report must include the runner identity, timestamp, branch, 
 
 | Date | Change |
 |---|---|
-| 2026-12-10 | Standardized new runner filenames as `runner-<module>-<layer>-<testtype>.ps1`; documented layer/test-type dimensions, product orchestrator, and legacy migration policy |
+| 2026-12-10 | Standardized runner filenames, optional submodule identity, layer/test-type dimensions, product orchestrator, and legacy migration policy |
+| 2026-12-10 | Recorded the approved standalone PowerShell runner names for contract and building suites |
