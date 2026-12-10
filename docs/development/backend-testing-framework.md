@@ -221,28 +221,53 @@ Do not place database passwords or other secrets in PowerShell arguments or logs
 
 ## 11. Test identity and naming convention
 
-Every module test suite must identify both the module and the test layer. Use this exact pattern:
+All new PowerShell suite runners must use the canonical three-dimensional filename:
 
-`test-<module>-<layer>`
+`runner-<module>-<layer>-<testtype>.ps1`
 
-For the Contract module:
+The dimensions are independent:
 
-| Layer | Test identifier / PowerShell runner | Result log |
-|---|---|---|
-| PostgreSQL schema, constraints, triggers and SQL migration behaviour | `test-contract-SQL` | `test-contract-SQL-<timestamp>.log` |
-| HTTP endpoints, request validation and authorization | `test-contract-API` | `test-contract-API-<timestamp>.log` |
-| Domain and application/backend service behaviour | `test-contract-backend` | `test-contract-backend-<timestamp>.log` |
+- **Module:** product capability, for example `contract`, `notification`, `filemanagement`, or `asset`.
+- **Layer:** `build`, `env`, `api`, `db`, `front`, `backend`, or `service`.
+- **Test type:** `user`, `integrity`, `security`, or `stress`; add another type only for a defined test need.
 
-The runner filename, log filename prefix, console heading and report identifier must match exactly. Preserve the layer casing shown above: `SQL`, `API`, `backend`.
+Use lowercase kebab-case in filenames. The runner filename, console heading, log prefix, and report identity must agree.
 
-The current implemented runner is:
+Examples:
+
+| Purpose | Canonical runner |
+|---|---|
+| Contract service user workflows | `runner-contract-service-user.ps1` |
+| Contract database integrity | `runner-contract-db-integrity.ps1` |
+| Contract API security | `runner-contract-api-security.ps1` |
+| Notification backend stress | `runner-notification-backend-stress.ps1` |
+| File-management frontend user workflows | `runner-filemanagement-front-user.ps1` |
+| Asset service integrity | `runner-asset-service-integrity.ps1` |
+
+Layer distinction:
+
+- `service` tests a specific application/domain service and its business behavior.
+- `backend` tests broader backend host composition, dependency injection, runtime behavior, and cross-service integration.
+- `api` tests the HTTP boundary.
+- `db` tests PostgreSQL and SQL behavior directly.
+- `env` verifies runtime and deployment prerequisites; it does not replace build or functional tests.
+
+The product-level orchestrator is:
+
+`tools/runner-all.ps1`
+
+It invokes registered canonical runners and supports filtering by module, layer, and test type. It aggregates results without replacing each runner's independent output or log.
+
+### Legacy runner compatibility
+
+The existing runner:
+
 `tools/ContractTests/test-contract-backend.ps1`
 
-The SQL and API runners are planned names, not executable scripts yet. Create each only when its corresponding test harness is ready. Do not route SQL or API tests through the backend runner simply to make the suite appear complete.
+predates this naming convention. Treat it as a legacy runner until its behavior and callers have been inspected. Do not rename or delete it as part of a documentation-only change. When migrating it, introduce a canonical wrapper or controlled replacement, verify equivalent behavior, update callers, and retire the old path only after verification.
 
-Scenario IDs remain layer-specific:
-- `CT-DB-xxx` for PostgreSQL integration scenarios.
-- `CT-API-xxx` for HTTP/API scenarios.
-- `CT-LIF-xxx`, `CT-REN-xxx`, `CT-REV-xxx`, and `CT-ID-xxx` for backend/domain scenarios.
+### Scenario IDs and result logs
 
-Each report must include the test identifier, timestamp, branch, commit, environment, Passed/Failed/Skipped/Total counts, exit code, and log path. A combined run may aggregate separate reports, but it must not replace or obscure the per-layer results.
+Scenario IDs remain specific to the module and layer. Existing IDs such as `CT-DB-xxx`, `CT-API-xxx`, `CT-LIF-xxx`, `CT-REN-xxx`, `CT-REV-xxx`, `CT-ID-xxx`, and `AST-SVC-xxx` remain valid; do not renumber historical scenarios solely to match runner filenames.
+
+Each result log and report must include the runner identity, timestamp, branch, commit, environment, Passed/Failed/Skipped/Total counts where available, exit code, and log path. A combined run may aggregate separate reports, but it must not replace or obscure per-runner results.
