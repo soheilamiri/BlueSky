@@ -433,7 +433,7 @@ foreach ($boundaryTest in $BoundaryTests) {
     Invoke-BuildingApiTest -TestId $boundaryTest.TestId -Name $boundaryTest.Name -Description $boundaryTest.Description -RequestBody $boundaryBody -ExpectedStatus $boundaryTest.ExpectedStatus -ExpectedErrorKey $boundaryTest.ErrorKey
 }
 
-$SqlTemplatePath = Join-Path $PSScriptRoot "Verify-BuildingValidationTests.sql"
+$SqlTemplatePath = Join-Path $PSScriptRoot "..\ApiValidationTests\Verify-BuildingValidationTests.sql"
 $SqlReportPath = Join-Path $OutputDirectory "Verify-BuildingValidationTests-$RunId.sql"
 $SqlTemplate = Get-Content -LiteralPath $SqlTemplatePath -Raw
 $SqlForThisRun = $SqlTemplate.Replace("<RUN_ID>", $RunId)

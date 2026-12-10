@@ -11,7 +11,7 @@ $ErrorActionPreference = "Stop"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $logDirectory = Join-Path $PSScriptRoot "results"
 $null = New-Item -ItemType Directory -Path $logDirectory -Force
-$logPath = Join-Path $logDirectory "test-contract-backend-$timestamp.log"
+$logPath = Join-Path $logDirectory "runner-contract-service-regression-$timestamp.log"
 $target = "$SshUser@$SshHost"
 
 function Write-RunLog {
@@ -32,7 +32,7 @@ if (-not $sshCommand) {
     throw "OpenSSH client was not found. Install/enable the Windows OpenSSH Client feature."
 }
 
-Write-RunLog "TEST ID: test-contract-backend"
+Write-RunLog "TEST ID: runner-contract-service-regression"
 Write-RunLog "Started (Windows local time): $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
 Write-RunLog "SSH target: $target"
 Write-RunLog "Container: $ContainerName"
@@ -107,6 +107,6 @@ Write-RunLog "Completed (Windows local time): $(Get-Date -Format 'yyyy-MM-dd HH:
 Write-RunLog "LOG FILE: $logPath"
 
 Write-Host ""
-Write-Host "test-contract-backend : PASS" -ForegroundColor Green
-Write-Host "test-contract-backend | Passed: $passed | Failed: $failed | Skipped: $skipped | Total: $total"
+Write-Host "runner-contract-service-regression : PASS" -ForegroundColor Green
+Write-Host "runner-contract-service-regression | Passed: $passed | Failed: $failed | Skipped: $skipped | Total: $total"
 Write-Host "Log: $logPath"
