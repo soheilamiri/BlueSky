@@ -169,25 +169,24 @@ When migrating a legacy runner:
 
 ## 4. Test structure and naming
 
-Follow the existing naming convention in `backend-testing-framework.md`:
+All new runner scripts follow the canonical identity defined in Section 3:
 
-`test-<module>-<layer>`
+`runner-<module>-<layer>-<testtype>.ps1`
 
 Examples:
 
-| Module / suite | Layer | Intended identifier |
-|---|---|---|
-| Contract | PostgreSQL schema and constraints | `test-contract-SQL` |
-| Contract | HTTP endpoints and authorization | `test-contract-API` |
-| Contract | Domain and application service | `test-contract-backend` |
-| Asset | PostgreSQL schema and constraints | `test-asset-SQL` |
-| Asset | HTTP endpoints and authorization | `test-asset-API` |
-| Asset | Domain and application service | `test-asset-backend` |
-| Shared backend | Unit tests | `test-backend-unit` |
+| Module | Layer | Test type | Runner |
+|---|---|---|---|
+| Contract | service | user | `runner-contract-service-user.ps1` |
+| Contract | db | integrity | `runner-contract-db-integrity.ps1` |
+| Contract | api | security | `runner-contract-api-security.ps1` |
+| Asset | service | integrity | `runner-asset-service-integrity.ps1` |
+| Notification | backend | stress | `runner-notification-backend-stress.ps1` |
+| File management | front | user | `runner-filemanagement-front-user.ps1` |
 
-The runner filename, console heading, log prefix, and report identifier must match. Preserve the established layer casing: `SQL`, `API`, and `backend`.
+The runner identity must be used consistently in the filename, console heading, log prefix, and report. Permanent scenario IDs remain independent of runner filenames; for example, asset service registration scenarios retain `AST-SVC-xxx`.
 
-Keep permanent scenario IDs specific to their test layer. For example, asset service registration scenarios use `AST-SVC-xxx`. Do not reuse scenario IDs across layers.
+Legacy scripts keep their existing names until individually migrated and verified. Do not treat legacy filenames as the naming standard for new runners.
 
 ## 5. Current inventory and baseline
 
@@ -217,7 +216,7 @@ This baseline is service-level evidence only. It does not prove SQL direct-write
 
 ## 6. PowerShell orchestrator requirements
 
-The future `tools/Run-BackendTests.ps1` must meet these requirements.
+The future `tools/runner-all.ps1` and every canonical suite runner must meet these requirements.
 
 ### 6.1 Prerequisite validation
 
