@@ -11,7 +11,7 @@ $ssh=Get-Command "ssh.exe" -ErrorAction SilentlyContinue
 if(-not $ssh){$ssh=Get-Command "ssh" -ErrorAction SilentlyContinue}
 if(-not $ssh){throw "OpenSSH client was not found."}
 $target="$SshUser@$SshHost"
-$log=Join-Path $PSScriptRoot ("runner-contract-history-service-user-"+(Get-Date -Format "yyyyMMdd-HHmmss")+".log")
+$log=Join-Path $PSScriptRoot ("runner-runner-contract-history-service-user-user-"+(Get-Date -Format "yyyyMMdd-HHmmss")+".log")
 function Remote([string]$Command,[string]$Description){
     Write-Host "Remote check: $Description" -ForegroundColor Cyan
     $output=@(& $ssh.Source -p $SshPort -o ConnectTimeout=10 $target $Command 2>&1)
