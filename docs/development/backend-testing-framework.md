@@ -1,11 +1,11 @@
 # BlueSky Backend — Automated Testing Framework
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Framework scaffold committed; local execution pending  
 **Branch:** `feature/mvp1-database-foundation`  
 **Target framework:** .NET 10  
 **Test framework:** xUnit  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-10
 
 ## 1. Purpose
 
@@ -271,3 +271,10 @@ predates this naming convention. Treat it as a legacy runner until its behavior 
 Scenario IDs remain specific to the module and layer. Existing IDs such as `CT-DB-xxx`, `CT-API-xxx`, `CT-LIF-xxx`, `CT-REN-xxx`, `CT-REV-xxx`, `CT-ID-xxx`, and `AST-SVC-xxx` remain valid; do not renumber historical scenarios solely to match runner filenames.
 
 Each result log and report must include the runner identity, timestamp, branch, commit, environment, Passed/Failed/Skipped/Total counts where available, exit code, and log path. A combined run may aggregate separate reports, but it must not replace or obscure per-runner results.
+
+
+## 12. Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-10 | Standardized new runner filenames as `runner-<module>-<layer>-<testtype>.ps1`; documented layer/test-type dimensions, product orchestrator, and legacy migration policy |
