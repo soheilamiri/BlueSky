@@ -1,7 +1,7 @@
 # BlueSky — Asset Service Layer / Backend / Creation Tests
 
 **Version:** 1.0  
-**Status:** Six scenarios implemented; expanded execution pending  
+**Status:** Six scenarios implemented and passed (6/6)  
 **Branch:** `feature/mvp1-database-foundation`  
 **Module:** Asset Registry  
 **Layer:** Backend service integration (EF Core + PostgreSQL)  
@@ -197,24 +197,45 @@ Do not add an artificial fixture that bypasses these integrity rules.
 
 ## 5. Execution record
 
-Only results actually supplied from execution may be marked PASS.
+**Latest reported execution:** 2026-12-10  
+**Environment:** Backend container, working directory `/workspace/backend/BlueSky.Api`  
+**Build:** PASS — API and AssetRegistrationServiceCheck projects built successfully.  
+**Run command:**
 
-| Test ID | Scenario | Latest evidence |
+```bash
+dotnet run --project ../../tools/AssetRegistrationServiceCheck/AssetRegistrationServiceCheck.csproj
+```
+
+**Reported result:** 6 passed, 0 failed.
+
+| Test ID | Scenario | Latest result |
 |---|---|---|
-| AST-SVC-001 | Valid registration by active building administrator | PASS — previously reported |
-| AST-SVC-002 | No active administrator assignment | PASS — previously reported |
-| AST-SVC-003 | Invalid asset fields | IMPLEMENTED — expanded run pending |
-| AST-SVC-004 | Expired administrator assignment | IMPLEMENTED — expanded run pending |
-| AST-SVC-005 | Future administrator assignment | IMPLEMENTED — expanded run pending |
-| AST-SVC-006 | Assignment belongs to another building | IMPLEMENTED — expanded run pending |
+| AST-SVC-001 | Valid registration by active building administrator | PASS |
+| AST-SVC-002 | No active administrator assignment | PASS |
+| AST-SVC-003 | Invalid asset fields | PASS |
+| AST-SVC-004 | Expired administrator assignment | PASS |
+| AST-SVC-005 | Future administrator assignment | PASS |
+| AST-SVC-006 | Assignment belongs to another building | PASS |
 
-**Historical execution:** The user previously reported 2/2 PASS for AST-SVC-001
-and AST-SVC-002. That execution predates AST-SVC-003 through AST-SVC-006 and
-does not establish that the expanded suite passes.
+**Execution output supplied:**
 
-**Current required verification:** Build and run the expanded six-scenario
-harness using the commands in Section 2, then record the complete output,
-execution date, commit, database target, and pass/fail totals here.
+```text
+ASSET REGISTRATION SERVICE TEST SUMMARY
+AST-SVC-001    PASS
+AST-SVC-002    PASS
+AST-SVC-003    PASS
+AST-SVC-004    PASS
+AST-SVC-005    PASS
+AST-SVC-006    PASS
+TOTAL: 6/6 PASS; 0/6 FAIL
+```
+
+The user supplied successful build output and the complete six-scenario
+summary. The database name and source commit used for this execution were not
+included in the supplied output, so they are intentionally not inferred.
+
+**Historical execution:** An earlier run reported 2/2 PASS for AST-SVC-001 and
+AST-SVC-002. The later six-scenario run supersedes that result.
 
 ## 6. Coverage boundaries
 
