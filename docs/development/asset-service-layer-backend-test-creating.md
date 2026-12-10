@@ -1,7 +1,7 @@
 # BlueSky — Asset Service Layer / Backend / Creation Tests
 
 **Version:** 1.0  
-**Status:** Eight scenarios implemented; six passed, two awaiting execution  
+**Status:** Eight scenarios implemented and passed (8/8)  
 **Branch:** `feature/mvp1-database-foundation`  
 **Module:** Asset Registry  
 **Layer:** Backend service integration (EF Core + PostgreSQL)  
@@ -184,7 +184,7 @@ assignment.
 **Assertions:** Registration succeeds; the response and persisted row both
 contain `ParkingSpace`; the persisted row belongs to the fixture building.
 
-**Latest execution status:** NOT RUN.
+**Latest execution status:** PASS.
 
 ### AST-SVC-008 — Register a StorageUnit asset
 
@@ -199,7 +199,7 @@ assignment.
 **Assertions:** Registration succeeds; the response and persisted row both
 contain `StorageUnit`; the persisted row belongs to the fixture building.
 
-**Latest execution status:** NOT RUN.
+**Latest execution status:** PASS.
 
 ## 4. Implemented behavior intentionally not covered by an integration scenario
 
@@ -236,7 +236,7 @@ Do not add an artificial fixture that bypasses these integrity rules.
 dotnet run --project ../../tools/AssetRegistrationServiceCheck/AssetRegistrationServiceCheck.csproj
 ```
 
-**Reported result:** 6 passed, 0 failed.
+**Reported result:** 8 passed, 0 failed.
 
 | Test ID | Scenario | Latest result |
 |---|---|---|
@@ -246,6 +246,8 @@ dotnet run --project ../../tools/AssetRegistrationServiceCheck/AssetRegistration
 | AST-SVC-004 | Expired administrator assignment | PASS |
 | AST-SVC-005 | Future administrator assignment | PASS |
 | AST-SVC-006 | Assignment belongs to another building | PASS |
+| AST-SVC-007 | ParkingSpace registration | PASS |
+| AST-SVC-008 | StorageUnit registration | PASS |
 
 **Execution output supplied:**
 
@@ -257,15 +259,17 @@ AST-SVC-003    PASS
 AST-SVC-004    PASS
 AST-SVC-005    PASS
 AST-SVC-006    PASS
-TOTAL: 6/6 PASS; 0/6 FAIL
+AST-SVC-007    PASS
+AST-SVC-008    PASS
+TOTAL: 8/8 PASS; 0/8 FAIL
 ```
 
-The user supplied successful build output and the complete six-scenario
+The user supplied successful build output and the complete eight-scenario
 summary. The database name and source commit used for this execution were not
 included in the supplied output, so they are intentionally not inferred.
 
-**Historical execution:** An earlier run reported 2/2 PASS for AST-SVC-001 and
-AST-SVC-002. The later six-scenario run supersedes that result.
+**Historical executions:** Earlier runs reported 2/2 and 6/6 PASS. The latest
+eight-scenario run supersedes those results.
 
 ## 6. Coverage boundaries
 
@@ -286,4 +290,4 @@ Do not infer coverage of those operations from these service tests.
 
 | Date | Change |
 |---|---|
-| 2026-12-10 | Added AST-SVC-007 and AST-SVC-008 for ParkingSpace and StorageUnit registration; execution pending |
+| 2026-12-10 | Added AST-SVC-007 and AST-SVC-008 for ParkingSpace and StorageUnit registration; both passed in the latest run |
