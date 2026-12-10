@@ -216,7 +216,7 @@ async Task PreventBuildingDeleteWithAssetsAsync()
                 transaction);
             command.Parameters.AddWithValue("buildingId", buildingId);
             await command.ExecuteNonQueryAsync();
-        }, "23503", "fk_assets_building");
+        }, "23001", "fk_assets_building");
     });
 }
 
