@@ -240,7 +240,7 @@ try {
     else {
         $assets = $null
         try {
-            $assets = ConvertFrom-Json -InputObject $listResponse.Body -AsHashtable -Depth 20 -ErrorAction Stop
+            $assets = ConvertFrom-Json -InputObject $listResponse.Body -AsHashtable -NoEnumerate -Depth 20 -ErrorAction Stop
         }
         catch {
             $listPassed = $false
@@ -364,7 +364,7 @@ try {
         }
         elseif ($emptyResponse.StatusCode -eq 200) {
             try {
-                $emptyPayload = ConvertFrom-Json -InputObject $emptyResponse.Body -AsHashtable -Depth 20 -ErrorAction Stop
+                $emptyPayload = ConvertFrom-Json -InputObject $emptyResponse.Body -AsHashtable -NoEnumerate -Depth 20 -ErrorAction Stop
                 if ($emptyPayload -isnot [System.Array] -or $emptyPayload.Count -ne 0) {
                     $emptyPassed = $false
                     $emptyDetail = "Expected an empty JSON array."
