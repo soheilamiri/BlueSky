@@ -9,7 +9,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $runnerId = 'runner-asset-update-service-integrity'
-$scenarioIds = @('AST-UPD-SVC-001', 'AST-UPD-SVC-002', 'AST-UPD-SVC-003', 'AST-UPD-SVC-004', 'AST-UPD-SVC-005', 'AST-UPD-SVC-006', 'AST-UPD-SVC-007', 'AST-UPD-SVC-008', 'AST-UPD-SVC-009', 'AST-UPD-SVC-010', 'AST-UPD-SVC-011', 'AST-UPD-SVC-012')
+$scenarioIds = @('AST-UPD-SVC-001', 'AST-UPD-SVC-002', 'AST-UPD-SVC-003', 'AST-UPD-SVC-004', 'AST-UPD-SVC-005', 'AST-UPD-SVC-006', 'AST-UPD-SVC-007', 'AST-UPD-SVC-008', 'AST-UPD-SVC-009', 'AST-UPD-SVC-010', 'AST-UPD-SVC-011', 'AST-UPD-SVC-012', 'AST-UPD-DB-001', 'AST-UPD-DB-002')
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $resultsDirectory = Join-Path $PSScriptRoot 'asset/results'
 $logPath = Join-Path $resultsDirectory "$runnerId-$timestamp.log"
@@ -47,7 +47,7 @@ try {
     New-Item -ItemType Directory -Path $resultsDirectory -Force | Out-Null
     New-Item -ItemType File -Path $logPath -Force | Out-Null
     Write-RunLog "Runner: $runnerId"
-    Write-RunLog 'Purpose: execute AST-UPD-SVC-001 through AST-UPD-SVC-012 in the remote backend container.'
+    Write-RunLog 'Purpose: execute AST-UPD-SVC-001 through AST-UPD-DB-002 in the remote backend container.'
     Write-RunLog "Started: $($startedAt.ToString('yyyy-MM-dd HH:mm:ss zzz'))"
     Write-RunLog "Local log: $logPath"
 
@@ -103,7 +103,94 @@ $remoteInnerScript = $remoteInnerScript.Trim()
         elseif ($line -match '^__META_COMMIT__=(.*)$') { $metadata.Commit = $Matches[1].Trim() }
         elseif ($line -match '^__META_DOTNET__=(.*)$') { $metadata.DotNet = $Matches[1].Trim() }
         elseif ($line -eq '__RUN_STARTED__=true') { $executionStarted = $true }
-        elseif ($line -match '^\s*(AST-UPD-SVC-\d{3})\s+(PASS|FAIL)\s+(.+?)\s*$') {
+        elseif ($line -match '^\s*(AST-UPD-(?:SVC|DB)-\d{3})\s+(PASS|FAIL)\s+(.+?)\s*) {
+            $scenarioResults += [pscustomobject]@{ Id = $Matches[1]; Status = $Matches[2]; Description = $Matches[3] }
+        }
+        if ($line -match 'TOTAL:\s*(\d+)/(\d+)\s+PASS;\s*(\d+)/(\d+)\s+FAIL') {
+            $summary = [pscustomobject]@{
+                Passed = [int]$Matches[1]; TotalForPass = [int]$Matches[2]
+                Failed = [int]$Matches[3]; TotalForFail = [int]$Matches[4]
+            }
+        }
+    }
+
+    Write-RunLog "Remote branch: $($metadata.Branch)"
+    Write-RunLog "Remote commit: $($metadata.Commit)"
+    Write-RunLog ".NET SDK: $($metadata.DotNet)"
+    if ($remoteExitCode -eq 20) { Stop-Blocked 'The harness did not start because one or more DB_* environment variables are missing in the backend container.' }
+    if (-not $executionStarted -and $remoteExitCode -ne 0) { Stop-Blocked "Remote preflight failed (SSH, Docker, container, repository, or SDK). Remote exit code: $remoteExitCode." }
+
+    Write-RunLog 'Scenario results:'
+    foreach ($scenarioId in $scenarioIds) {
+        $matchesForId = @($scenarioResults | Where-Object { $_.Id -eq $scenarioId })
+        if ($matchesForId.Count -eq 1) {
+            $result = $matchesForId[0]
+            $level = if ($result.Status -eq 'PASS') { 'PASS' } else { 'FAIL' }
+            Write-RunLog -Level $level -Message ("{0}  {1}  {2}" -f $result.Id, $result.Status, $result.Description)
+        } else {
+            Write-RunLog -Level 'WARN' -Message "$scenarioId did not produce exactly one verifiable result row."
+        }
+    }
+
+    $duplicateIds = @($scenarioResults | Group-Object -Property Id | Where-Object { $_.Count -gt 1 })
+    $hasValidSummary = $null -ne $summary
+    $hasExpectedRows = (
+        $scenarioResults.Count -eq 14 -and
+        $duplicateIds.Count -eq 0 -and
+        @($scenarioResults | Where-Object { $_.Id -notin $scenarioIds }).Count -eq 0
+    )
+
+    if (-not $hasValidSummary -or -not $hasExpectedRows) {
+        if ($remoteExitCode -eq 0) {
+            $finalStatus = 'INVALID'
+            Write-RunLog -Level 'WARN' -Message 'The process exited successfully but did not produce all fourteen unique scenario rows and a valid TOTAL summary.'
+        } else {
+            $finalStatus = 'FAIL'
+            Write-RunLog -Level 'FAIL' -Message "The remote harness failed before producing a complete, verifiable summary. Exit code: $remoteExitCode."
+        }
+    }
+    elseif ($summary.Passed -ne 14 -or $summary.Failed -ne 0 -or $summary.TotalForPass -ne 14 -or $summary.TotalForFail -ne 14 -or $remoteExitCode -ne 0 -or @($scenarioResults | Where-Object { $_.Status -eq 'FAIL' }).Count -gt 0) {
+        $finalStatus = 'FAIL'
+        Write-RunLog -Level 'FAIL' -Message ("Harness summary: {0}/6 PASS; {1}/6 FAIL; process exit code {2}." -f $summary.Passed, $summary.Failed, $remoteExitCode)
+    } else {
+        $finalStatus = 'PASS'
+        Write-RunLog -Level 'PASS' -Message 'All fourteen AST-UPD scenarios passed and the harness returned exit code 0.'
+    }
+}
+catch {
+    if ($finalStatus -ne 'FAIL' -and $finalStatus -ne 'INVALID') {
+        $finalStatus = if ($executionStarted) { 'FAIL' } else { 'BLOCKED' }
+    }
+    if (Test-Path -LiteralPath $logPath) { Write-RunLog -Level 'WARN' -Message $_.Exception.Message }
+    else { Write-Host $_.Exception.Message -ForegroundColor Red }
+}
+finally {
+    $completedAt = Get-Date
+    $duration = $completedAt - $startedAt
+    if (Test-Path -LiteralPath $logPath) {
+        Write-RunLog "Completed: $($completedAt.ToString('yyyy-MM-dd HH:mm:ss zzz'))"
+        Write-RunLog ("Duration: {0:hh\:mm\:ss}" -f $duration)
+        Write-RunLog "Final status: $finalStatus"
+        Write-RunLog "Remote process exit code: $(if ($null -eq $remoteExitCode) { 'not available' } else { $remoteExitCode })"
+        Write-RunLog "Evidence log: $logPath"
+    }
+    Write-Host ''
+    Write-Host 'ASSET UPDATE SERVICE / DATABASE INTEGRATION TEST SUMMARY' -ForegroundColor Cyan
+    Write-Host ('Runner:  {0}' -f $runnerId)
+    $statusColor = if ($finalStatus -eq 'PASS') { 'Green' } elseif ($finalStatus -eq 'FAIL' -or $finalStatus -eq 'INVALID') { 'Red' } else { 'Yellow' }
+    Write-Host ('Status:  {0}' -f $finalStatus) -ForegroundColor $statusColor
+    Write-Host ('Scenarios: {0}/14 reported' -f $scenarioResults.Count)
+    Write-Host ('Remote exit code: {0}' -f $(if ($null -eq $remoteExitCode) { 'not available' } else { $remoteExitCode }))
+    Write-Host ('Log: {0}' -f $logPath)
+}
+switch ($finalStatus) {
+    'PASS' { exit 0 }
+    'FAIL' { exit 1 }
+    'BLOCKED' { exit 2 }
+    'INVALID' { exit 3 }
+    default { exit 3 }
+}
+) {
             $scenarioResults += [pscustomobject]@{ Id = $Matches[1]; Status = $Matches[2]; Description = $Matches[3] }
         }
         if ($line -match 'TOTAL:\s*(\d+)/(\d+)\s+PASS;\s*(\d+)/(\d+)\s+FAIL') {
