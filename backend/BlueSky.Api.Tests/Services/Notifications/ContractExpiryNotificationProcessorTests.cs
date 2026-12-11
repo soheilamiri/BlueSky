@@ -40,7 +40,7 @@ public sealed class ContractExpiryNotificationProcessorTests
             Assert.Equal(0, handler.CallCount);
         });
 
-    [Fact(DisplayName = "CT-NOT-012: scheduler derives the date from the building timezone rather than UTC")]
+    [Fact(DisplayName = "CT-NOT-016: scheduler derives the date from the building timezone rather than UTC")]
     public Task ProcessBatchAsync_AtUtcDateBoundary_UsesBuildingLocalDate()
         => WithFixtureAsync(async (db, fixture, clock) =>
         {
