@@ -1,3 +1,4 @@
+using BlueSky.Api.Contracts;
 using BlueSky.Api.Services.Notifications;
 
 namespace BlueSky.Api.Endpoints;
@@ -18,7 +19,7 @@ public static class NotificationFailureAlertEndpoints
             if (userId is null)
                 return Results.Unauthorized();
             if (pageSize is < 1 or > 100)
-                return Results.BadRequest(new { error = "invalid_page_size" });
+                return Results.BadRequest(new ApiErrorResponse("invalid_page_size", "Page size must be between 1 and 100."));
 
             var alerts = await service.ListAsync(
                 userId.Value, unreadOnly, pageSize, cancellationToken);
