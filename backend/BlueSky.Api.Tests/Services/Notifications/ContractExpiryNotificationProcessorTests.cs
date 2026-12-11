@@ -54,6 +54,26 @@ public sealed class ContractExpiryNotificationProcessorTests
             Assert.Equal(0, handler.CallCount);
         });
 
+    [Theory(DisplayName = "CT-NOT-011: scheduler enqueues every approved 10-day reminder interval")]
+    [InlineData(40)]
+    [InlineData(30)]
+    [InlineData(20)]
+    [InlineData(10)]
+    [InlineData(0)]
+    public Task ProcessBatchAsync_ApprovedInterval_EnqueuesOneReminder(int daysBeforeExpiry)
+        => WithFixtureAsync(async (db, fixture, clock) =>
+        {
+            await SetExpiryAsync(
+                db, fixture.ContractId, LocalToday.AddDays(daysBeforeExpiry));
+            var processor = CreateProcessor(
+                db, clock, new QueueHandler(HttpStatusCode.Accepted));
+
+            await processor.ProcessBatchAsync(0, CancellationToken.None);
+
+            var item = Assert.Single(await GetOutboxAsync(db, fixture.ContractId));
+            Assert.Equal(daysBeforeExpiry, item.DaysBeforeExpiry);
+        });
+
     [Fact(DisplayName = "CT-NOT-003: repeated scheduler runs do not duplicate one expiry interval")]
     public Task ProcessBatchAsync_RepeatedRuns_UsesUniqueOutboxKey()
         => WithFixtureAsync(async (db, fixture, clock) =>
@@ -183,6 +203,21 @@ public sealed class ContractExpiryNotificationProcessorTests
                 .SingleAsync(x => x.NotificationOutboxId == item.Id);
             Assert.Equal(fixture.HolderId, alert.RecipientUserId);
             Assert.Null(alert.ReadAt);
+
+            var alertService = new NotificationFailureAlertService(db, clock);
+            var holderAlerts = await alertService.ListAsync(
+                fixture.HolderId, unreadOnly: true, pageSize: 50, CancellationToken.None);
+            var administratorAlerts = await alertService.ListAsync(
+                fixture.AdminId, unreadOnly: false, pageSize: 50, CancellationToken.None);
+            Assert.Single(holderAlerts);
+            Assert.Empty(administratorAlerts);
+
+            Assert.False(await alertService.MarkReadAsync(
+                fixture.AdminId, alert.Id, CancellationToken.None));
+            Assert.True(await alertService.MarkReadAsync(
+                fixture.HolderId, alert.Id, CancellationToken.None));
+            Assert.False(await alertService.MarkReadAsync(
+                fixture.HolderId, alert.Id, CancellationToken.None));
         });
 
     [Fact(DisplayName = "CT-NOT-010: six-hour retry is attempted while inside the 24-hour window")]
