@@ -231,7 +231,12 @@ if (app.Environment.IsDevelopment())
         Guid buildingId,
         HttpRequest httpRequest,
         AssetListingService assetService,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        string? assetType = null,
+        string? status = null,
+        string? search = null,
+        int page = 1,
+        int pageSize = 50) =>
     {
         var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
 
@@ -244,10 +249,19 @@ if (app.Environment.IsDevelopment())
         var result = await assetService.ListAsync(
             buildingId,
             actingUserId,
+            new AssetListQuery(assetType, status, search, page, pageSize),
             cancellationToken);
 
         if (result.Succeeded)
+        {
+            httpRequest.HttpContext.Response.Headers["X-Total-Count"] =
+                result.TotalCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            httpRequest.HttpContext.Response.Headers["X-Page"] =
+                result.Page.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            httpRequest.HttpContext.Response.Headers["X-Page-Size"] =
+                result.PageSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
             return Results.Ok(result.Assets);
+        }
 
         return result.ErrorCode switch
         {
