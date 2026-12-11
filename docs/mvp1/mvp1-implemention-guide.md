@@ -240,12 +240,12 @@ The detailed migration inventory, schema behavior, migrator implementation, oper
 | 4.4 | Contract creation | Create and validate contracts | Implemented & tested |
 | 4.5 | Contract renewal | Store every renewal as a separate record | Implemented & tested |
 | 4.6 | Contract history | Retrieve historical contract records | Implemented & tested |
-| 4.7 | Asset registry | Register, list, retrieve, update assets, and manage the four approved lifecycle statuses | Partial — update service, PUT endpoint, and 14 service/database tests added; six listing-service and nine registration-API scenarios still need runtime evidence; optional listing/detail API scenarios require reruns |
+| 4.7 | Asset registry | Register, list, retrieve, update assets, and manage the four approved lifecycle statuses | Partial — update service and PUT endpoint implemented; first service/database runner attempt was blocked before test startup (0/14 scenarios) on 2026-12-12; runner diagnostics updated and rerun pending; six listing-service and nine registration-API scenarios still need runtime evidence; optional listing/detail API scenarios require reruns |
 | 4.8 | Asset assignments | Assign parking and storage assets to contracts; retain assignment history | Partial — schema, service, Development API, and 14 service/database scenarios added; runtime verification pending; asset-to-multiple-contract policy remains deferred |
 | 4.9 | Expiration notifications | 45-day advance notification and approved recurring schedule | Not implemented |
 | 4.10 | API | Contract endpoints; asset register, list, detail, update, and parking/storage assignment endpoints | Partial — asset and assignment endpoints currently map only in Development |
 | 4.11 | Authorization | Restrict contract and asset access by building | Partial — asset and assignment services check the effective Building Administrator assignment; routes use a Development-only identity header; production authentication integration remains pending |
-| 4.12 | Testing | Uniqueness, concurrency, renewal, notification, asset lifecycle, and asset API regression tests | Partial — 14 Step 4.8 and 14 asset-update scenarios are defined; six listing-service and nine registration-API scenarios have runners but still need execution evidence; API optional fixtures also need reruns |
+| 4.12 | Testing | Uniqueness, concurrency, renewal, notification, asset lifecycle, and asset API regression tests | Partial — first asset-update runner attempt was blocked before test startup (0/14); diagnostic fix committed and rerun pending; 14 Step 4.8 scenarios remain unverified; six listing-service and nine registration-API scenarios still need execution evidence; API optional fixtures also need reruns |
 
 
 
@@ -276,7 +276,7 @@ Contract history, renewals, asset assignments, and expiration notifications work
 - Asset registration, listing, detail, update, and assignment routes are currently mapped only in the Development environment and use `X-Development-Acting-User-Id`. This is a test identity mechanism, not production authentication.
 - Step 4.8 adds separate `contract_parking_assignments` and `contract_storage_assignments` history tables, same-building composite foreign keys, asset-type and contract-period triggers, effective contract lifecycle validation, assignment creation/listing/closure service operations, and Development API routes. The new 14-scenario service/database harness has not yet been executed.
 - Asset lifecycle changes append to `asset_status_history` in the same transaction as the `assets` row update. The history is append-only at the database layer, and records the status before/after, acting Building Administrator, and change timestamp. Migration 008 creates the table and trigger.
-- Registry filtering or pagination and production authentication remain incomplete. Asset update and lifecycle service implementation is now present, but its 14 scenarios await runtime execution. Listing-service and registration-API runtime confirmation and the fixture-enabled optional HTTP scenarios also remain pending.
+- Registry filtering or pagination and production authentication remain incomplete. The asset update/lifecycle runner's first attempt on 2026-12-12 was blocked before test startup (0/14 scenarios); the runner now emits remote preflight diagnostics, and a rerun is pending. Listing-service and registration-API runtime confirmation and the fixture-enabled optional HTTP scenarios also remain pending.
 - No destructive asset-delete operation has been introduced. The schema provides lifecycle statuses, including `Retired`; any future lifecycle operation must preserve assignment and audit history.
 - Contract service test records cover creation, renewal, history, and database integrity. Broader uniqueness, concurrency, and notification testing remains pending.
 
@@ -466,7 +466,7 @@ The following results have been recorded in project test documentation. They are
 | Asset service registration | 8/8 passing | Registration service test record; does not establish complete registry management or asset assignment functionality |
 | Asset listing API | 5/5 executed | HTTP integration run on 2026-12-11; two optional fixture-dependent scenarios skipped |
 | Asset detail API | 5/5 executed | HTTP integration run on 2026-12-11; one optional cross-building asset scenario skipped in that historical run; a new rerun is pending |
-| Asset update/lifecycle service and database | 14 scenarios defined | New transactional service and append-only history checks; runtime execution pending |
+| Asset update/lifecycle service and database | 14 scenarios defined | First execution attempt on 2026-12-12 was BLOCKED before test startup (0/14 scenarios; remote exit 2); runner diagnostics updated, rerun pending |
 | Asset listing service | 6 scenarios defined | Existing remote runner is available; runtime execution pending |
 | Asset registration API | 9 scenarios defined | Auto-discovering SSH wrapper added; runtime execution pending; positive POST leaves one development test asset |
 | Asset assignment service/database | 10 scenarios defined | New Step 4.8 integration harness; runtime execution not yet confirmed |
