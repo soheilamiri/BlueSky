@@ -152,26 +152,31 @@ Test IDs are permanent. Do not reuse or renumber them. Each executable test must
 
 For BLD-SEC-003, the API must choose a consistent response policy. Returning 404 can reduce resource-existence disclosure; returning 403 is also valid if that is the deliberate API convention. Do not implement mixed behavior.
 
-## 5. Recommended implementation sequence
+## 5. Recommended implementation and verification sequence
 
-1. **Persist provider-independent identity mapping. SOURCE IMPLEMENTED; BUILD PASSED; MIGRATION 004 EXECUTED; COLUMNS, DEFAULTS, CONSTRAINT DEFINITIONS, AND INDEXES VERIFIED; MIGRATION-HISTORY RECORDING PENDING.** Migration 004, entity, EF configuration, and DbContext registration are committed. The backend compiled successfully in the Linux backend container using `dotnet build`. Migration 004 was executed successfully in Jam SQL Studio. The `user_external_identities` column inspection returned all five expected columns and defaults. Column definitions, defaults, constraint definitions, and indexes have now been verified. Next, inspect the existing rows in `public.schema_migrations` and record migration 004 using the established version/filename convention. Afterward implement lookup/resolution from validated issuer + subject to a local user. Email is not an identity key.
-2. **Implement Building Administrator authorization evaluation.** Resolve the local user and evaluate the current assignment using server time and the half-open interval `effective_from <= now < effective_to`; a null `effective_to` means no scheduled end.
-3. **Create a protected building-scoped test endpoint or testable application operation.** Do not use the current unauthenticated Development provisioning endpoint as evidence of authorization.
-4. **Create a dedicated automated test project and test authentication handler.** Use controlled principals for provider-independent authorization tests. Clearly label these as authorization tests, not Entra token-validation tests.
-5. **Execute BLD-SEC-001 through BLD-SEC-007** when the required protected operation and evaluator exist.
-6. **Design the Platform Administrator persisted role and restricted bootstrap/transfer workflow** before implementing BLD-SEC-008 and BLD-SEC-009.
-7. **Integrate Entra External ID and execute BLD-SEC-010** only after tenant provisioning and application registration.
+1. **Identity mapping — source implemented.** Migration 004, the EF model, and the exact issuer + subject resolver are in source. The resolver returns only active local users. Nine PostgreSQL-backed resolver tests now cover exact matching, case sensitivity, partial/unknown values, empty values, and disabled users. Execute `tools/identity/runner-identity-resolver-service-user.ps1` and record its actual result.
+2. **Production JWT — source implemented; deployment configuration pending.** Set `Authentication__Authority` and `Authentication__Audience` in the deployment secret/configuration store. Verify that the configured authority exposes the expected OpenID Connect signing metadata and that the actual Entra access tokens have the required audience, issuer and `sub` claim. Never use email as the identity key.
+3. **Building Administrator authorization — service logic exists.** Contract creation, renewal, history, revocation, asset registration, listing, detail, update, and assignment services validate active Building Administrator assignments using server time and the half-open interval `effective_from <= now < effective_to`. Run each service/database runner after migrations are current.
+4. **Protected HTTP authorization — implementation exists; execution pending.** The non-Development `/api/v1` route group requires the `BlueSkyUser` policy. Exercise anonymous 401, valid token/local identity, missing identity mapping, disabled user, no admin assignment, expired/future assignment, and cross-building access. Use a controlled issuer or test authentication handler for provider-independent tests; label those separately from real Entra tests.
+5. **Run BLD-SEC-001 through BLD-SEC-007 and BLD-SEC-010.** Capture test results and logs. BLD-SEC-010 must include invalid signature, expired token, wrong issuer and wrong audience. Real Entra token checks remain deferred until tenant provisioning.
+6. **Platform Administrator remains a separate authorization gap.** Design the persisted role and controlled bootstrap/transfer workflow before enabling production building provisioning or marking BLD-SEC-008/009 complete.
+7. **Membership request, email verification, and invitation security tests remain unimplemented.** The existing BLD-SEC-011 onward catalogue is preserved; do not mark those scenarios complete as part of the current contract/asset work.
 
 Do not expose a test authentication handler or test-only identity bypass in production configuration. Do not use a client-supplied user ID, building ID, email, or role claim as proof of authorization.
 
 ## 6. Step 4 current status
 
-**Repository inspection: COMPLETE.**  
-**Identity mapping schema and EF model: IMPLEMENTED IN SOURCE; BACKEND BUILD PASSED; MIGRATION 004 EXECUTED AND RECORDED; COLUMNS, DEFAULTS, CONSTRAINT DEFINITIONS, AND INDEXES VERIFIED.**  
-**Migration history: VERIFIED — version `004`, filename `004_user_external_identities.sql`, applied at `2026-12-07 06:57:18.730 +00:00`.**  
-**Authorization API tests: NOT TESTED — prerequisites are not implemented.**  
-**Database assignment constraints: present, but not a substitute for API authorization.**  
-**Real Entra token tests: DEFERRED until tenant provisioning.**
+**JWT authentication and `/api/v1` group authorization: IMPLEMENTED IN SOURCE; NOT RUNTIME-VERIFIED.** Production startup requires the configured authority and audience; production route handlers use the validated `bluesky_user_id` claim, not a client-supplied actor ID.
+
+**External identity resolver: IMPLEMENTED IN SOURCE; nine PostgreSQL-backed tests defined; execution pending.** The resolver requires exact issuer + subject and an active local user. Existing migration 004 was previously applied and recorded at `2026-12-07 06:57:18.730 +00:00`.
+
+**Building Administrator service authorization: IMPLEMENTED IN SOURCE.** Contract and asset services validate active building assignments. Existing contract service test results are historical; assignment runner and new revocation tests have not yet been executed.
+
+**HTTP authorization/JWT token tests: PENDING.** No recent execution evidence confirms bearer-token validation, anonymous 401, wrong issuer/audience, expiry, disabled identity, or cross-building HTTP behavior.
+
+**Platform Administrator authorization: NOT IMPLEMENTED.** The platform-role model and production provisioning operation remain blocked on a separate schema and bootstrap/transfer design.
+
+**Real Entra token tests: DEFERRED until the approved tenant and application registration are provisioned.**
 
 Contract lifecycle policy is approved: a renewal recorded before the existing contract expires preserves the Approved membership and continuous access without repeating onboarding (BLD-SEC-025). If the contract expires before a replacement is recorded, the old contract no longer grants access; the resident must submit a new request, verify the email again, and obtain Building Administrator verification/approval for the new contract. Access resumes only after the new contract is active and the new membership is Approved. An already activated local account is reused, not duplicated (BLD-SEC-026). Both tests remain NOT TESTED because the workflows are not implemented.
 
