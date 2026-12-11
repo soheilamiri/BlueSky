@@ -181,3 +181,44 @@ Do not expose a test authentication handler or test-only identity bypass in prod
 Contract lifecycle policy is approved: a renewal recorded before the existing contract expires preserves the Approved membership and continuous access without repeating onboarding (BLD-SEC-025). If the contract expires before a replacement is recorded, the old contract no longer grants access; the resident must submit a new request, verify the email again, and obtain Building Administrator verification/approval for the new contract. Access resumes only after the new contract is active and the new membership is Approved. An already activated local account is reused, not duplicated (BLD-SEC-026). Both tests remain NOT TESTED because the workflows are not implemented.
 
 The resident pre-account membership-request form is approved with building, Contract ID, full name, contact email, and contact mobile. Email verification is required before a request becomes visible or reviewable by a Building Administrator: the request starts as `EmailVerificationPending` and becomes `Pending` only after successful verification. Email verification proves mailbox access only and does not create a user account, approve membership, verify Contract ID ownership, or grant building access. Verification links are valid for 24 hours, single-use, and replacement links invalidate prior links. Residents may request one resend per hour, measured from the last successfully issued email including the initial email; invalid link attempts do not consume the resend allowance. These policies are approved but not implemented or tested. The Building Administrator must verify both Contract ID and full name. Server-side routing by canonical building ID is the approved technical design. If no currently effective Building Administrator assignment exists, the verified request must remain Pending and be escalated to the Platform Administrator; this fallback is approved. Before implementation, select and configure the CAPTCHA provider and settle the remaining public-form abuse controls and invitation security/lifecycle details. Then implement request intake, email verification, routing, contract verification/approval, and trusted issuer + subject linking in that order. Do not create accounts from an otherwise valid login. Platform Administrator schema and bootstrap/transfer design remain a separate prerequisite for platform-level authorization tests.
+## 7. Non-Development API bearer-token runner
+
+**Runner:** `tools/identity/runner-production-api-authorization.ps1`  
+**Current execution status:** Six read-only HTTP security cases are implemented; execution is pending and requires two real access tokens.
+
+The runner targets a non-Development API through a loopback URL/SSH tunnel. It checks that the Development-only `/diagnostics/ef-model` route is not exposed and that `/health/live` responds before testing. It never writes application data.
+
+Required inputs:
+
+- A contract GUID and building GUID the active administrator is authorized to retrieve.
+- A compact JWT access token for a linked, active Building Administrator in that building.
+- A compact JWT access token for a different linked, active BlueSky user who has no Building Administrator assignment in that building.
+- The API deployment must have the intended `Authentication:Authority` and `Authentication:Audience` configuration and the corresponding issuer+subject mapping rows.
+
+Tokens are requested interactively as `SecureString` values. They are not written to the report. The runner also mutates a copy of the administrator token's signature in memory to validate rejection of an invalid signature.
+
+Open a tunnel to the non-Development API and run:
+
+```powershell
+ssh -N -L 8080:127.0.0.1:8080 sysadmin@172.27.98.92
+```
+
+```powershell
+.\tools\identity\runner-production-api-authorization.ps1 `
+  -BaseUrl "http://127.0.0.1:8080" `
+  -BuildingId "<building-guid>" `
+  -ContractId "<contract-guid>" `
+  -NonAdminUserId "<linked-active-non-admin-guid>" `
+  -ConfirmNonDevelopmentTarget NON_DEVELOPMENT
+```
+
+| Test ID | Expected result |
+|---|---|
+| BLD-SEC-API-001 | Missing bearer token is rejected with 401. |
+| BLD-SEC-API-002 | Token with a modified signature is rejected with 401. |
+| BLD-SEC-API-003 | Development actor header alone cannot authenticate a non-Development request (401). |
+| BLD-SEC-API-004 | Valid linked Building Administrator token resolves to the local user and retrieves the authorized contract (200). |
+| BLD-SEC-API-005 | Spoofed `X-Development-Acting-User-Id` cannot override the valid administrator bearer identity (200). |
+| BLD-SEC-API-006 | Valid linked local user without Building Administrator rights is authenticated but denied by the service (403 `forbidden`). |
+
+The runner does not prove wrong-audience, wrong-issuer, expired-token, disabled-local-user or unmapped-identity rejection; those need controlled tokens from the configured issuer/test authority. Do not treat Development header tests as production JWT evidence. A successful result is scoped to the exact API deployment, token set, contract and building recorded in the report.
