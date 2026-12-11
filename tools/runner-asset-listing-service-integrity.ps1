@@ -65,7 +65,12 @@ try {
     $remoteInnerScript = @'
 set -eu
 cd __REMOTE_REPO_PATH__
-echo "__META_BRANCH__=$(git branch --show-current 2>/dev/null || echo unavailable)"
+branch="$(git branch --show-current 2>/dev/null || echo unavailable)"
+echo "__META_BRANCH__=$branch"
+if [ "$branch" != "feature/mvp1-database-foundation" ]; then
+    echo "Runner requires branch feature/mvp1-database-foundation."
+    exit 21
+fi
 echo "__META_COMMIT__=$(git rev-parse HEAD 2>/dev/null || echo unavailable)"
 echo "__META_DOTNET__=$(dotnet --version)"
 missing=0
