@@ -55,6 +55,7 @@ if (-not [DateOnly]::TryParseExact($RenewalValidTo,$dateFormat,$culture,[System.
     throw "RenewalValidTo must use yyyy-MM-dd."
 }
 if ($validToDate -lt $validFromDate) { throw "ValidTo must be on or after ValidFrom." }
+if ($validToDate -lt [DateOnly]::FromDateTime((Get-Date).Date)) { throw "ValidTo must not be earlier than the runner host local date. Use future/current validity dates so revocation can be exercised."; }
 if ($renewalDate -le $validToDate) { throw "RenewalValidTo must be later than ValidTo." }
 
 $baseUri = $null
@@ -77,7 +78,7 @@ $contractCode = "CTAPI$runId"
 $reason = "Contract API test cleanup and audit verification $runId"
 $base = $BaseUrl.TrimEnd("/")
 $contractsCollection = "$base/api/v1/buildings/$parsedBuildingId/contracts"
-$nonAdmin = [Guid]::NewGuid()
+$nonAdmin = $parsedNonAdminUserId
 $reportPath = Join-Path $OutputDirectory "runner-contract-api-user-$runId.log"
 $report = New-Object System.Collections.Generic.List[string]
 $results = New-Object System.Collections.Generic.List[object]
