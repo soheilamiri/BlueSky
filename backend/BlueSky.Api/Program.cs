@@ -60,6 +60,8 @@ if (!isDevelopmentEnvironment)
                     context.Fail("The validated token principal has no claims identity.");
                     return;
                 }
+                foreach (var untrustedClaim in identity.FindAll("bluesky_user_id").ToArray())
+                    identity.RemoveClaim(untrustedClaim);
                 identity.AddClaim(new Claim("bluesky_user_id", localUserId.Value.ToString("D")));
             }
         };
