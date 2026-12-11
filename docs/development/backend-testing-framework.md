@@ -154,18 +154,18 @@ Record execution date/time, commit, command, environment, total passed/failed/sk
 
 ## 9. Current framework status
 
-- [x] Dedicated .NET 10 xUnit project scaffolded.
-- [x] API project reference added.
-- [x] Pinned test SDK, xUnit, adapter and coverage collector.
-- [x] Controllable test clock added.
-- [x] Test-runner smoke tests added.
-- [ ] Local package restore and test execution verified by developer.
-- [ ] Contract lifecycle tests implemented.
-- [ ] Dedicated PostgreSQL integration environment selected.
-- [ ] API integration host and tests implemented.
+- [x] Dedicated .NET 10 xUnit project and pinned test dependencies.
+- [x] Controllable `TimeProvider` and three test-support tests.
+- [x] Contract lifecycle calculator tests (9 cases).
+- [x] Contract revocation PostgreSQL integration tests (7 cases).
+- [x] Exact issuer + subject identity resolver PostgreSQL tests (9 cases).
+- [x] Contract-expiry notification scheduler/worker PostgreSQL tests (17 cases).
+- [x] Email provider adapter unit tests (5 cases).
+- [ ] Execute and record the current 50-case suite on the intended development test database.
+- [ ] Select and provision a dedicated disposable PostgreSQL test database; the current remote runner still targets the confirmed `bluesky` development database.
+- [ ] Add an ASP.NET Core API integration host and automated HTTP/JWT authorization tests.
 
-The scaffold must be pulled and executed locally before contract lifecycle test implementation begins.
-
+Implementation of several contract, identity and notification test suites has progressed beyond the original scaffold. Do not mark the suite PASS until the remote regression runner records a successful execution.
 
 ## 10. Standard remote execution from Windows PowerShell
 
