@@ -8,6 +8,8 @@ param(
     [string]$ExpectedDatabaseName = "bluesky",
     [ValidatePattern('^[A-Za-z0-9_./-]+$')][string]$ExpectedBranch = "feature/mvp1-database-foundation",
     [ValidateRange(0, 65535)][int]$LocalPort = 0,
+    [switch]$CreateTemporaryFixtures,
+    [ValidateSet("YES")][string]$ConfirmTemporaryFixtureWrites,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot "results")
 )
 
@@ -27,6 +29,7 @@ $script:BaseUrl = $null
 $script:SshCommand = $null
 $script:TunnelProcess = $null
 $script:results = [System.Collections.Generic.List[object]]::new()
+$script:TemporaryFixture = $null
 $executionStarted = $false
 $finalStatus = "BLOCKED"
 $remoteCommit = "unknown"
@@ -76,6 +79,137 @@ function Invoke-RemoteCommand {
     return [pscustomobject]@{
         Output = @($output | ForEach-Object { $_.ToString() })
         ExitCode = $exitCode
+    }
+}
+
+function Invoke-RemoteSql {
+    param(
+        [Parameter(Mandatory)][string]$Sql,
+        [Parameter(Mandatory)][string]$Description
+    )
+
+    $encoded = ConvertTo-RemoteBase64 -Text $Sql
+    $psql = 'docker exec -i ' + $DatabaseContainerName + ' sh -lc ''exec psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'''
+    $command = "printf '%s' '$encoded' | base64 -d | $psql"
+    $result = Invoke-RemoteCommand -Command $command -Description $Description
+    if ($result.ExitCode -ne 0) {
+        throw "Remote SQL operation '$Description' failed: $($result.Output -join ' ')"
+    }
+
+    $jsonLine = $result.Output | Where-Object { $_.TrimStart().StartsWith("{") } | Select-Object -Last 1
+    return [string]$jsonLine
+}
+
+function New-TemporaryEmptyBuildingFixture {
+    if (-not $CreateTemporaryFixtures) {
+        return $null
+    }
+
+    if ($ConfirmTemporaryFixtureWrites -cne "YES") {
+        Stop-Blocked "Temporary fixture creation writes and removes test rows. Re-run with -CreateTemporaryFixtures -ConfirmTemporaryFixtureWrites YES."
+    }
+
+    $suffix = [Guid]::NewGuid().ToString("N")
+    $street = "BlueSky API temporary empty fixture $suffix"
+    $plate = "AST-EMPTY-$suffix"
+    $email = "asset-api-empty-$suffix@example.invalid"
+
+    $sql = @"
+BEGIN;
+WITH address_row AS (
+    INSERT INTO public.physical_addresses
+        (country_code, postal_code, city, street_address)
+    VALUES ('FI', '00100', 'Helsinki', '$street')
+    RETURNING id
+),
+building_row AS (
+    INSERT INTO public.buildings
+        (physical_address_id, building_plate_number, name, status, timezone)
+    SELECT
+        id,
+        '$plate',
+        'Temporary asset API empty fixture',
+        'active',
+        'Europe/Helsinki'
+    FROM address_row
+    RETURNING id, physical_address_id
+),
+user_row AS (
+    INSERT INTO public.users (email, status)
+    VALUES ('$email', 'active')
+    RETURNING id
+),
+admin_row AS (
+    INSERT INTO public.building_admin_assignments
+        (building_id, user_id, effective_from, effective_to)
+    SELECT
+        building_row.id,
+        user_row.id,
+        NOW() - INTERVAL '5 minutes',
+        NULL
+    FROM building_row
+    CROSS JOIN user_row
+    RETURNING building_id, user_id
+)
+SELECT json_build_object(
+    'buildingId', admin_row.building_id,
+    'adminUserId', admin_row.user_id,
+    'addressId', building_row.physical_address_id
+)::text
+FROM admin_row
+INNER JOIN building_row ON building_row.id = admin_row.building_id;
+COMMIT;
+"@
+
+    $jsonLine = Invoke-RemoteSql -Sql $sql -Description "Create temporary empty-building/API authorization fixture"
+    if ([string]::IsNullOrWhiteSpace($jsonLine)) {
+        Stop-Blocked "Temporary fixture creation did not return a JSON record."
+    }
+
+    $fixture = ConvertFrom-Json -InputObject $jsonLine -AsHashtable -NoEnumerate -Depth 10 -ErrorAction Stop
+    $script:TemporaryFixture = [pscustomobject]@{
+        BuildingId = ConvertTo-RequiredGuid -Name "temporary empty building ID" -Value $fixture["buildingId"]
+        AdminUserId = ConvertTo-RequiredGuid -Name "temporary empty building admin ID" -Value $fixture["adminUserId"]
+        AddressId = ConvertTo-RequiredGuid -Name "temporary fixture address ID" -Value $fixture["addressId"]
+    }
+
+    Write-RunLog -Level "PASS" -Message "Created temporary empty-building fixture $($script:TemporaryFixture.BuildingId) for both optional API scenarios."
+    return $script:TemporaryFixture
+}
+
+function Remove-TemporaryEmptyBuildingFixture {
+    if ($null -eq $script:TemporaryFixture) {
+        return
+    }
+
+    $building = $script:TemporaryFixture.BuildingId.ToString("D")
+    $user = $script:TemporaryFixture.AdminUserId.ToString("D")
+    $address = $script:TemporaryFixture.AddressId.ToString("D")
+
+    $sql = @"
+BEGIN;
+DELETE FROM public.building_admin_assignments
+WHERE building_id = '$building' AND user_id = '$user';
+DELETE FROM public.users WHERE id = '$user';
+DELETE FROM public.buildings WHERE id = '$building';
+DELETE FROM public.physical_addresses WHERE id = '$address';
+COMMIT;
+SELECT 'TEMPORARY_FIXTURE_CLEANUP_COMPLETE';
+"@
+
+    $result = Invoke-RemoteCommand -Command (
+        "printf '%s' '" + (ConvertTo-RemoteBase64 -Text $sql) +
+        "' | base64 -d | docker exec -i " + $DatabaseContainerName +
+        ' sh -lc ''exec psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'''
+    ) -Description "Remove temporary empty-building/API fixture"
+
+    if ($result.ExitCode -eq 0 -and
+        @($result.Output | Where-Object { $_ -eq "TEMPORARY_FIXTURE_CLEANUP_COMPLETE" }).Count -eq 1) {
+        Write-RunLog -Level "PASS" -Message "Removed temporary building, admin assignment, user, and address fixture."
+        $script:TemporaryFixture = $null
+    }
+    else {
+        Write-RunLog -Level "WARN" -Message "Could not remove temporary fixture automatically. Keep these IDs for manual cleanup: building=$building user=$user address=$address. Remote output: $($result.Output -join ' ')"
     }
 }
 
@@ -276,7 +410,12 @@ try {
     Write-RunLog "PostgreSQL container: $DatabaseContainerName"
     Write-RunLog "Expected branch: $ExpectedBranch"
     Write-RunLog "Expected database: $ExpectedDatabaseName"
-    Write-RunLog "Mode: read-only discovery and HTTP GET requests; no database rows are changed."
+    Write-RunLog "Mode: read-only fixture discovery and HTTP GET requests."
+    if ($CreateTemporaryFixtures) {
+        Write-RunLog "Temporary fixture creation enabled; confirmation supplied: $($ConfirmTemporaryFixtureWrites -ceq 'YES')."
+    } else {
+        Write-RunLog "Temporary fixture creation disabled; optional scenarios may be skipped if fixtures are unavailable."
+    }
 
     $script:SshCommand = Get-Command "ssh.exe" -ErrorAction SilentlyContinue
     if (-not $script:SshCommand) { $script:SshCommand = Get-Command "ssh" -ErrorAction SilentlyContinue }
@@ -442,6 +581,24 @@ COMMIT;
         Write-RunLog -Level "WARN" -Message "No active unassigned user was found; using a generated, non-persisted identity for the forbidden-access test."
     }
 
+    $temporaryFixture = $null
+    if ($CreateTemporaryFixtures -and
+        ($null -eq $discovery["otherBuildingAdminUserId"] -or
+         $null -eq $discovery["emptyBuildingFixture"])) {
+        $temporaryFixture = New-TemporaryEmptyBuildingFixture
+        if ($null -ne $temporaryFixture) {
+            if ($null -eq $discovery["otherBuildingAdminUserId"]) {
+                $discovery["otherBuildingAdminUserId"] = $temporaryFixture.AdminUserId.ToString("D")
+            }
+            if ($null -eq $discovery["emptyBuildingFixture"]) {
+                $discovery["emptyBuildingFixture"] = @{
+                    buildingId = $temporaryFixture.BuildingId.ToString("D")
+                    actingUserId = $temporaryFixture.AdminUserId.ToString("D")
+                }
+            }
+        }
+    }
+
     $otherBuildingAdminUserId = $null
     if ($null -ne $discovery["otherBuildingAdminUserId"]) {
         $otherBuildingAdminUserId = ConvertTo-RequiredGuid -Name "other-building administrator ID" -Value $discovery["otherBuildingAdminUserId"]
@@ -467,7 +624,7 @@ COMMIT;
 
     Start-ApiTunnel
 
-    $healthUri = "$BaseUrl/health/live"
+    $healthUri = "$script:BaseUrl/health/live"
     try {
         Invoke-RestMethod -Uri $healthUri -Method Get -TimeoutSec 15 -ErrorAction Stop | Out-Null
     }
@@ -640,6 +797,15 @@ catch {
     }
 }
 finally {
+    try {
+        Remove-TemporaryEmptyBuildingFixture
+    }
+    catch {
+        if (Test-Path -LiteralPath $logPath) {
+            Write-RunLog -Level "WARN" -Message "Temporary fixture cleanup failed: $($_.Exception.GetBaseException().Message)"
+        }
+    }
+
     if ($null -ne $script:TunnelProcess -and -not $script:TunnelProcess.HasExited) {
         Stop-Process -Id $script:TunnelProcess.Id -Force -ErrorAction SilentlyContinue
         Write-Host "SSH tunnel closed."
