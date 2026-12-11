@@ -22,6 +22,7 @@ public sealed class ContractExpiryNotificationProcessor(
         int maximumMessages,
         CancellationToken cancellationToken)
     {
+        await PurgeExpiredNotificationDataAsync(cancellationToken);
         await EnqueueDueRemindersAsync(cancellationToken);
 
         for (var index = 0; index < maximumMessages; index++)
@@ -32,6 +33,32 @@ public sealed class ContractExpiryNotificationProcessor(
 
             await ProcessClaimedAsync(item, cancellationToken);
         }
+    }
+
+    private async Task PurgeExpiredNotificationDataAsync(
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var retentionCutoff = now.AddMonths(-24);
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            WITH expired AS MATERIALIZED (
+                SELECT id
+                FROM public.notification_outbox
+                WHERE created_at < {retentionCutoff}
+                  AND NOT (
+                      status = 'Processing'
+                      AND locked_until > {now}
+                  )
+            ),
+            deleted_alerts AS (
+                DELETE FROM public.notification_failure_alerts
+                WHERE notification_outbox_id IN (SELECT id FROM expired)
+                RETURNING id
+            )
+            DELETE FROM public.notification_outbox
+            WHERE id IN (SELECT id FROM expired);
+            """, cancellationToken);
     }
 
     private async Task EnqueueDueRemindersAsync(CancellationToken cancellationToken)
