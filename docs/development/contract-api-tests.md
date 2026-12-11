@@ -20,7 +20,7 @@ The following operations are mapped in the protected `/api/v1` route group:
 - In Development, the route handlers retain the test-only `X-Development-Acting-User-Id` header.
 - Service methods independently check the active Building Administrator assignment for the requested building.
 
-**Implementation status:** These routes, production JWT configuration, and local identity mapping are present in source. No contract HTTP or production JWT integration test execution has been recorded for this implementation batch.
+**Implementation status:** These routes, production JWT configuration, and local identity mapping are present in source. A Development HTTP runner now exercises the contract lifecycle and requires explicit fixture and persistent-write confirmations. Production JWT/Entra HTTP verification remains separate and pending.
 
 ## Required HTTP scenarios
 
@@ -50,6 +50,61 @@ The following operations are mapped in the protected `/api/v1` route group:
 | CON-API-022 | Token has no external identity mapping, maps to disabled local user, or issuer/subject does not match exactly. | 401 Unauthorized before service execution. |
 | CON-API-023 | Token has invalid signature, expired lifetime, wrong issuer, or wrong audience. | 401 Unauthorized. |
 
+## Executable Development HTTP runner
+
+**Runner:** `tools/contract/runner-contract-api-user.ps1`  
+**Current execution status:** 18 HTTP cases are implemented; runtime execution is pending.
+
+The runner is deliberately write-capable. On a successful run it creates one unique contract, creates one renewal history event, and revokes the contract with an audit reason. It never deletes the contract or renewal history. Its fixture parameters must identify a dedicated test apartment and a valid contract issuer in the same building; the supplied IDs are confirmed twice by mandatory exact-match parameters.
+
+Required fixture conditions:
+
+- An active Building Administrator for the selected building.
+- A valid `contract_issuers` row and an apartment belonging to the selected building.
+- A `NonAdminUserId` that has no active Building Administrator assignment for that building.
+- A validity period whose `ValidTo` is not earlier than the runner host's local date; choose a current/future period so the contract can be renewed and revoked.
+- A renewal date later than the initial `ValidTo`.
+- The selected apartment must not already have another contract overlapping the requested validity range.
+
+First open an SSH tunnel to the remote Development API:
+
+```powershell
+ssh -N -L 8080:127.0.0.1:8080 sysadmin@172.27.98.92
+```
+
+Then run the suite from the repository root in PowerShell 7. The following dates are examples only; choose dates appropriate to the building timezone and current date:
+
+```powershell
+.\tools\contract\runner-contract-api-user.ps1 `
+  -BaseUrl "http://127.0.0.1:8080" `
+  -BuildingId "<building-guid>" `
+  -ConfirmBuildingId "<same-building-guid>" `
+  -ActingUserId "<active-building-admin-guid>" `
+  -NonAdminUserId "<non-admin-guid>" `
+  -IssuerId "<contract-issuer-guid>" `
+  -ConfirmIssuerId "<same-issuer-guid>" `
+  -ApartmentId "<dedicated-test-apartment-guid>" `
+  -ConfirmApartmentId "<same-apartment-guid>" `
+  -ValidFrom "2027-01-15" `
+  -ValidTo "2027-02-15" `
+  -RenewalValidTo "2027-03-15" `
+  -ConfirmDevelopmentTarget DEVELOPMENT `
+  -ConfirmPersistentWrite YES
+```
+
+The runner first requires the Development-only `/diagnostics/ef-model` and `/health/db` endpoints to return HTTP 200. It is restricted to a loopback BaseUrl and validates that the created `Location` header points to `/api/v1`. It records the generated external ContractId and internal contract GUID in the local report under `tools/contract/results/`.
+
+| Runner scenario | Coverage |
+|---|---|
+| CON-API-001–003 | Missing/malformed Development identity and non-administrator authorization |
+| CON-API-004–005 | Invalid ContractId and invalid validity period |
+| CON-API-006–007 | Contract creation, versioned Location, and duplicate ContractId conflict |
+| CON-API-008–010 | Contract retrieval, missing contract response, and initial history |
+| CON-API-011–013 | Invalid renewal, valid renewal event, and renewal history |
+| CON-API-014–018 | Revocation validation, revocation audit, repeated-revoke prevention, renewal-after-revocation prevention, and final history |
+
+The runner includes a `finally` cleanup attempt: if it created a contract but did not complete revocation, it attempts to revoke the contract and retain the audit history. If cleanup cannot be verified, the report identifies the contract GUID; inspect it before rerunning. The HTTP runner does not exercise production JWT signature, issuer, audience, expiration, or Entra identity mapping. Those scenarios remain pending under authorization testing.
+
 ## Additional HTTP coverage
 
 - Add an integration host/test authentication handler or a controlled test issuer so BLD-SEC authorization behaviour can be exercised without pretending to perform real Entra tests.
@@ -60,6 +115,6 @@ The following operations are mapped in the protected `/api/v1` route group:
 
 ## Execution evidence
 
-**Status:** All scenarios in this plan are pending runtime HTTP execution. The six new PostgreSQL service tests for contract revocation are not substitutes for HTTP tests. Run the existing contract regression suite after migration 009 is applied and the API compiles, then run the HTTP suite against the Development API and capture source commit, database, .NET SDK, scenario outcomes, remote exit code, and log file.
+**Status:** The 18-case Development contract lifecycle HTTP runner is implemented but has not been executed. The remaining production JWT/Entra scenarios (CON-API-022–023 and the identity-mapping failure cases) are not yet covered by an executable HTTP test harness. The PostgreSQL service tests for contract revocation are not substitutes for HTTP tests.
 
 Do not mark contract API or authorization complete based on endpoint mappings alone.
