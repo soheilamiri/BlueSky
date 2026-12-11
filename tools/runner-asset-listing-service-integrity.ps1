@@ -281,7 +281,7 @@ dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csp
         $remoteExitCode -ne 0
     ) {
         $finalStatus = "FAIL"
-        Write-RunLog -Level "FAIL" -Message "One or more scenario rows or the suite summary failed (summary: $($summary.Passed)/6 PASS, $($summary.Failed)/6 FAIL; exit code $remoteExitCode)."
+        Write-RunLog -Level "FAIL" -Message "One or more scenario rows or the suite summary failed (summary: $($summary.Passed)/10 PASS, $($summary.Failed)/10 FAIL; exit code $remoteExitCode)."
     }
     else {
         $finalStatus = "PASS"
