@@ -2,6 +2,7 @@ using BlueSky.Api.Contracts.Assets;
 using BlueSky.Api.Data;
 using BlueSky.Api.Domain.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BlueSky.Api.Services.Assets;
 
@@ -321,7 +322,21 @@ public sealed class AssetAssignmentService(
             };
 
             dbContext.ContractParkingAssignments.Add(assignment);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception)
+                when (exception.GetBaseException() is PostgresException postgresException &&
+                      postgresException.SqlState == PostgresErrorCodes.UniqueViolation &&
+                      postgresException.ConstraintName ==
+                      "uq_contract_parking_assignments_open_contract_asset")
+            {
+                await RollbackIfOwnedAsync(ownsTransaction, transaction, cancellationToken);
+                return AssetAssignmentResult.Failure(
+                    "duplicate_asset_assignment",
+                    "This parking space already has an open assignment to this contract.");
+            }
 
             if (ownsTransaction)
                 await transaction.CommitAsync(cancellationToken);
@@ -365,7 +380,21 @@ public sealed class AssetAssignmentService(
         };
 
         dbContext.ContractStorageAssignments.Add(storageAssignment);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.GetBaseException() is PostgresException postgresException &&
+                  postgresException.SqlState == PostgresErrorCodes.UniqueViolation &&
+                  postgresException.ConstraintName ==
+                  "uq_contract_storage_assignments_open_contract_asset")
+        {
+            await RollbackIfOwnedAsync(ownsTransaction, transaction, cancellationToken);
+            return AssetAssignmentResult.Failure(
+                "duplicate_asset_assignment",
+                "This storage unit already has an open assignment to this contract.");
+        }
 
         if (ownsTransaction)
             await transaction.CommitAsync(cancellationToken);
