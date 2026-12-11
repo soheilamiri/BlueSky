@@ -1,69 +1,459 @@
-# BlueSky — Asset Detail API Tests
+# BlueSky — Asset Registry Test Catalogue
 
-**Status:** Test runner added; runtime execution pending  
 **Branch:** `feature/mvp1-database-foundation`  
-**Module:** Asset Registry  
+**Module:** MVP1 Asset Registry  
+**Purpose:** Consolidated catalogue of all asset database, service, and HTTP/API tests currently present in the repository.
+
+This file is the single index for asset test definitions and execution evidence. It includes tests that have passed, tests whose runners exist but have no confirmed execution record, and scenarios intentionally skipped because a suitable database fixture was unavailable.
+
+Do not infer a PASS from source code, a compiled harness, a runner, or an endpoint implementation. Only a recorded execution result is evidence of a test passing.
+
+---
+
+## 1. Current test coverage at a glance
+
+| Layer | Test suite / runner | Defined scenarios | Latest recorded execution |
+|---|---|---:|---|
+| PostgreSQL constraints and referential integrity | `tools/asset/runner-asset-db-integrity.ps1` | 8 | **8/8 PASS** — 2026-12-11 |
+| Registration service + EF Core/PostgreSQL | `tools/AssetRegistrationServiceCheck/` | 8 | **8/8 PASS** — 2026-12-10 |
+| Listing service + EF Core/PostgreSQL | `tools/runner-asset-listing-service-integrity.ps1` | 6 | Execution evidence not confirmed |
+| Registration HTTP API | `tools/asset/runner-asset-api-user.ps1` | 9 | Execution evidence not confirmed |
+| Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped |
+| Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | Runner added; runtime execution pending |
+
+The scenario counts above are suite-local. They must not be added together as a count of unique test cases because some test IDs are reused by different endpoint runners.
+
+### Confirmed execution totals
+
+- Database integrity: 8 executed, 8 passed, 0 failed.
+- Registration service: 8 executed, 8 passed, 0 failed.
+- Listing API: 5 executed, 5 passed, 0 failed; two optional scenarios were skipped.
+- The listing service, registration API, and detail API suites have no confirmed runtime result in the reviewed project evidence.
+
+---
+
+## 2. Test environments and execution principles
+
+### 2.1 Environments
+
+The current asset test tooling targets the development setup:
+
+| Component | Current value |
+|---|---|
+| Git branch | `feature/mvp1-database-foundation` |
+| PostgreSQL database | `bluesky` |
+| PostgreSQL container | `bluesky_postgres` |
+| Backend container | `bluesky_backend` |
+| API host binding | `127.0.0.1:8080` on the remote Docker host |
+| API development identity header | `X-Development-Acting-User-Id` |
+
+The asset registration, listing, and detail HTTP routes are currently mapped only when the API runs in the Development environment. The development acting-user header is a test identity-selection mechanism, not production authentication. It must not be treated as proof that the production authentication pipeline is complete.
+
+### 2.2 Test layer distinctions
+
+- **Database integrity tests** issue direct PostgreSQL writes and validate named foreign-key, CHECK, unique, or delete-restriction behavior.
+- **Service integration tests** invoke an application service with EF Core and a real PostgreSQL database. They do not prove HTTP routing or HTTP response behavior.
+- **HTTP/API tests** issue requests through the actual API route and validate HTTP status codes and response payloads.
+- Read-only listing and detail runners discover fixtures through a PostgreSQL read-only transaction. They do not create or change database records.
+- The registration API runner performs persistent writes. Its positive-control registration creates an asset that the runner deliberately does not delete. Run it only against a confirmed development database and accept the explicit write confirmation.
+
+Do not run write-capable test runners against production or staging.
+
+---
+
+## 3. PostgreSQL asset database-integrity tests
+
+**Harness:** `tools/AssetDatabaseIntegrityCheck/AssetDatabaseIntegrityCheck.csproj`  
+**Runner:** `tools/asset/runner-asset-db-integrity.ps1`  
+**Test layer:** Direct PostgreSQL constraint and referential-integrity checks  
+**Latest result:** **8/8 PASS — 2026-12-11**
+
+| Test ID | Test name | Expected database behavior | Latest recorded result |
+|---|---|---|---|
+| `AST-DB-FK-001` | Reject an asset that references a nonexistent building | Insert fails with the expected foreign-key violation on `fk_assets_building` | PASS |
+| `AST-DB-CHK-001` | Reject asset codes that contain invalid characters or separators | Insert fails on the asset-code CHECK constraint | PASS |
+| `AST-DB-CHK-002` | Reject an asset code whose normalized value is not uppercase | Insert fails on the normalized-code CHECK constraint | PASS |
+| `AST-DB-CHK-003` | Reject blank or whitespace-only asset names | Insert fails on the asset-name CHECK constraint | PASS |
+| `AST-DB-CHK-004` | Reject unsupported asset types | Insert fails on the asset-type CHECK constraint | PASS |
+| `AST-DB-CHK-005` | Reject unsupported asset categories | Insert fails on the asset-category CHECK constraint | PASS |
+| `AST-DB-CHK-006` | Reject unsupported asset statuses | Insert fails on the asset-status CHECK constraint | PASS |
+| `AST-DB-DEL-001` | Prevent deleting a building that still has registered assets | PostgreSQL prevents deletion because assets reference the building with RESTRICT behavior | PASS |
+
+### 3.1 Database test coverage boundaries
+
+This suite verifies the eight cases above. It does not currently prove:
+
+- Case-insensitive duplicate asset-code rejection through the unique index.
+- Concurrent duplicate registrations.
+- Asset update or retirement behavior.
+- Contract-to-asset assignment constraints.
+- API authorization or response behavior.
+
+The unique index `uq_assets_building_normalized_asset_code` exists in the migration. Its duplicate handling is implemented in the registration service, but a passing service/API duplicate test must be recorded separately before calling that behavior integration-tested.
+
+### 3.2 Execution record — 2026-12-11
+
+| Field | Recorded value |
+|---|---|
+| Result | **8/8 PASS; 0/8 FAIL** |
+| Database | `bluesky` |
+| Branch | `feature/mvp1-database-foundation` |
+| Remote checkout commit | `6e0789bee90a198f01aba93c67d6ce209d79feb8` |
+| Evidence log | `tools/asset/results/runner-asset-db-integrity-20261211-163559.log` |
+
+The user supplied the complete successful runner output. The result applies only to the eight database scenarios listed above.
+
+### 3.3 Run command
+
+From the repository root in PowerShell:
+
+~~~powershell
+.\tools\asset\runner-asset-db-integrity.ps1
+~~~
+
+The runner verifies the remote branch, container, SDK, and configured database, then asks for confirmation of the exact database name before executing the harness.
+
+---
+
+## 4. Asset registration service integration tests
+
+**Harness:** `tools/AssetRegistrationServiceCheck/AssetRegistrationServiceCheck.csproj`  
+**Specification and previous execution record:** `docs/development/asset-service-layer-backend-test-creating.md`  
+**Test layer:** Application service + EF Core + PostgreSQL  
+**Service:** `AssetRegistrationService.RegisterAsync`  
+**Latest recorded result:** **8/8 PASS — 2026-12-10**
+
+| Test ID | Test name | Main assertions | Latest recorded result |
+|---|---|---|---|
+| `AST-SVC-001` | Active building administrator registers and persists a valid asset | Registration succeeds; input whitespace is trimmed; blank status defaults to `Active`; normalized code and persisted values are correct; timestamps match PostgreSQL | PASS |
+| `AST-SVC-002` | User without an active building administrator assignment is forbidden from registering an asset | Result is `forbidden`; no asset is returned or persisted | PASS |
+| `AST-SVC-003` | Invalid asset fields are rejected without database writes | Invalid asset code, blank name, unsupported type, category, and status are rejected with their respective error codes; no asset is persisted | PASS |
+| `AST-SVC-004` | Administrator with an expired assignment is forbidden from registering an asset | Expired assignment does not authorize registration; no asset is persisted | PASS |
+| `AST-SVC-005` | Administrator with a future assignment is forbidden from registering an asset | Future assignment does not authorize registration; no asset is persisted | PASS |
+| `AST-SVC-006` | Administrator assigned to another building is forbidden from registering an asset | An assignment for a different building does not authorize registration in the target building | PASS |
+| `AST-SVC-007` | Building administrator registers and persists a ParkingSpace asset | Registration succeeds and `ParkingSpace` is preserved in the response and database | PASS |
+| `AST-SVC-008` | Building administrator registers and persists a StorageUnit asset | Registration succeeds and `StorageUnit` is preserved in the response and database | PASS |
+
+### 4.1 Registration service coverage boundaries
+
+The eight scenarios cover successful registration, field validation, assignment authorization, and the two assignable asset types.
+
+The separate registration test specification explicitly records duplicate asset-code rejection as implemented but **not exercised by this service harness**. It also excludes HTTP behavior, listing, detail retrieval, update, deletion, and contract assignment.
+
+Do not expand the 8/8 result to cover those capabilities.
+
+### 4.2 Execution record — 2026-12-10
+
+| Field | Recorded value |
+|---|---|
+| Result | **8/8 PASS; 0/8 FAIL** |
+| Environment | Backend container, working directory `/workspace/backend/BlueSky.Api` |
+| Run command | `dotnet run --project ../../tools/AssetRegistrationServiceCheck/AssetRegistrationServiceCheck.csproj` |
+| Database | Not included in the supplied execution output |
+| Source commit | Not included in the supplied execution output |
+
+The user supplied successful build output and the complete eight-scenario test summary. Do not infer the missing database name or commit.
+
+### 4.3 Run command
+
+From the repository root inside the backend container:
+
+~~~bash
+dotnet build tools/AssetRegistrationServiceCheck/AssetRegistrationServiceCheck.csproj
+dotnet run --project tools/AssetRegistrationServiceCheck/AssetRegistrationServiceCheck.csproj
+~~~
+
+Use a dedicated development/test database, never production.
+
+---
+
+## 5. Asset listing service integration tests
+
+**Harness:** `tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj`  
+**Runner:** `tools/runner-asset-listing-service-integrity.ps1`  
+**Service:** `AssetListingService.ListAsync`  
+**Test layer:** Application service + EF Core + PostgreSQL  
+**Defined scenarios:** 6  
+**Execution status:** Runtime evidence not confirmed in the reviewed project record.
+
+| Test ID | Test name | Main assertions | Recorded status |
+|---|---|---|---|
+| `AST-LIST-001` | Active building administrator receives only the requested building's assets in asset-code order | Result contains only assets whose `BuildingId` matches the requested building, in the defined order | NOT CONFIRMED |
+| `AST-LIST-002` | Building administrator receives an empty collection when the building has no assets | Existing authorized building with no assets returns an empty collection | NOT CONFIRMED |
+| `AST-LIST-003` | User without an active building administrator assignment is forbidden | Service returns `forbidden` for a user without a current assignment | NOT CONFIRMED |
+| `AST-LIST-004` | Administrator of another building cannot list the target building's assets | An administrator assigned to a different building is denied | NOT CONFIRMED |
+| `AST-LIST-005` | Listing assets for a nonexistent building returns building_not_found | Service returns `building_not_found` | NOT CONFIRMED |
+| `AST-LIST-006` | Empty building or acting-user identifiers are rejected | Empty GUID input returns `invalid_request` | NOT CONFIRMED |
+
+### 5.1 Run command
+
+The PowerShell runner executes the six scenarios in the backend container over SSH:
+
+~~~powershell
+.\tools\runner-asset-listing-service-integrity.ps1
+~~~
+
+The harness can also be executed from the repository root inside the backend container:
+
+~~~bash
+dotnet build tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj
+dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj
+~~~
+
+After execution, capture the six test rows, exact summary, remote commit, database, and log path. Until that evidence is supplied, keep these six cases marked NOT CONFIRMED.
+
+---
+
+## 6. Asset registration HTTP API tests
+
+**Runner:** `tools/asset/runner-asset-api-user.ps1`  
+**Endpoint:** `POST /api/v1/buildings/{buildingId}/assets`  
+**Test layer:** HTTP integration  
+**Defined scenarios:** 9  
+**Execution status:** Runtime evidence not confirmed in the reviewed project record.
+
+| Test ID | Test name | Expected HTTP result | Recorded status |
+|---|---|---:|---|
+| `AST-API-AUTH-001` | Reject missing development acting-user header | 401 | NOT CONFIRMED |
+| `AST-API-AUTH-002` | Reject malformed development acting-user header | 401 | NOT CONFIRMED |
+| `AST-API-CRE-001` | Register asset as active building administrator | 201; response contains required asset fields and matches requested building/code | NOT CONFIRMED |
+| `AST-API-CRE-002` | Reject duplicate asset code within the same building | 409 | NOT CONFIRMED |
+| `AST-API-AUTH-003` | Reject user without active building administrator assignment | 403 | NOT CONFIRMED |
+| `AST-API-RES-001` | Return not found for a nonexistent building | 404 | NOT CONFIRMED |
+| `AST-API-VAL-001` | Reject asset code containing invalid characters | 400 | NOT CONFIRMED |
+| `AST-API-VAL-002` | Reject unsupported asset type | 400 | NOT CONFIRMED |
+| `AST-API-VAL-003` | Reject whitespace-only asset name | 400 | NOT CONFIRMED |
+
+### 6.1 Important write behavior
+
+This runner is not read-only:
+
+- The positive-control request creates one persistent asset.
+- The runner deliberately does not delete that asset.
+- The duplicate-code scenario reuses the same asset code and should not create a second row.
+- The script requires explicit `DEVELOPMENT` and `YES` confirmations for the target and persistent write.
+
+Run only after checking the target database, building ID, administrator ID, and non-administrator ID. Preserve the generated report.
+
+### 6.2 Run command
+
+Supply the required fixture IDs and explicit confirmations when running the script:
+
+~~~powershell
+.\tools\asset\runner-asset-api-user.ps1
+~~~
+
+The command above shows the script location only. The runner requires `BuildingId`, `ActingUserId`, `NonAdminUserId`, `ConfirmDevelopmentTarget`, and `ConfirmPersistentWrite`; it does not auto-discover these values.
+
+---
+
+## 7. Asset listing HTTP API tests
+
+**Runner:** `tools/asset/runner-asset-listing-api.ps1`  
+**Endpoint:** `GET /api/v1/buildings/{buildingId}/assets`  
+**Test layer:** HTTP integration with read-only PostgreSQL fixture discovery  
+**Latest execution:** **5/5 executed PASS — 2026-12-11**  
+**Optional fixture-dependent scenarios:** 2 skipped because the database did not contain the required fixtures.
+
+| Test ID | Test name | Expected result | 2026-12-11 result |
+|---|---|---|---|
+| `AST-API-LIST-001` | Active building administrator lists all and only the requested building's assets in database order | HTTP 200; response array, fields, building scope, timestamps, exact database membership, and ordering validated | PASS |
+| `AST-API-AUTH-001` | Reject GET request with missing acting-user header | HTTP 401 | PASS |
+| `AST-API-AUTH-002` | Reject GET request with malformed acting-user header | HTTP 401 | PASS |
+| `AST-API-LIST-002` | Reject a user without an active administrator assignment for this building | HTTP 403, `forbidden` | PASS |
+| `AST-API-LIST-003` | Reject administrator assigned only to another building | HTTP 403 | SKIPPED — no suitable cross-building administrator fixture |
+| `AST-API-LIST-004` | Return building_not_found for a nonexistent building | HTTP 404, `building_not_found` | PASS |
+| `AST-API-LIST-005` | Return an empty array for a building with no assets | HTTP 200 with an empty JSON array | SKIPPED — no suitable asset-free building with active administrator |
+
+### 7.1 Execution evidence — 2026-12-11
+
+| Field | Recorded value |
+|---|---|
+| Result | **5 executed; 5 passed; 0 failed** |
+| Database | `bluesky` |
+| Branch | `feature/mvp1-database-foundation` |
+| Remote API checkout commit | `6e0789bee90a198f01aba93c67d6ce209d79feb8` |
+| Discovered building | `c17734f1-3378-49b8-8701-6d37c32a80e0` |
+| Discovered active administrator | `5de47faf-4008-45d0-8d1d-284ca870ab95` |
+| Discovered assets | 1 |
+| Discovered non-administrator | `0bae22ba-4a93-4d8d-b43b-eee352c7b757` |
+| Evidence log | `tools/asset/results/runner-asset-listing-api-20261211-165624.log` |
+
+The run opened an SSH tunnel to the remote API, passed `/health/live`, executed the five scenarios above, and closed the tunnel. The two optional scenarios were skipped, not failed. Do not report this run as seven tests passed.
+
+### 7.2 Run command
+
+From the repository root in PowerShell:
+
+~~~powershell
+.\tools\asset\runner-asset-listing-api.ps1
+~~~
+
+The runner has default SSH/container/database/branch settings and discovers its fixture IDs using a read-only PostgreSQL query.
+
+---
+
+## 8. Asset detail HTTP API tests
+
+**Runner:** `tools/asset/runner-asset-detail-api.ps1`  
 **Endpoint:** `GET /api/v1/buildings/{buildingId}/assets/{assetId}`  
-**Runner:** `tools/asset/runner-asset-detail-api.ps1`
+**Test layer:** HTTP integration with read-only PostgreSQL fixture discovery  
+**Defined scenarios:** 5 required and 1 optional  
+**Execution status:** Runner and specification are committed; runtime execution pending.
 
-## 1. Purpose
+| Test ID | Test name | Expected result | Current status |
+|---|---|---|---|
+| `AST-API-DETAIL-001` | Active building administrator retrieves the exact asset in the requested building | HTTP 200; all response fields and timestamps match the PostgreSQL fixture | NOT TESTED |
+| `AST-API-AUTH-DETAIL-001` | Missing acting-user header is rejected | HTTP 401 | NOT TESTED |
+| `AST-API-AUTH-DETAIL-002` | Malformed acting-user header is rejected | HTTP 401 | NOT TESTED |
+| `AST-API-DETAIL-002` | User without an active building administrator assignment is forbidden | HTTP 403, `forbidden` | NOT TESTED |
+| `AST-API-DETAIL-003` | Unknown asset ID returns asset_not_found | HTTP 404, `asset_not_found` | NOT TESTED |
+| `AST-API-DETAIL-004` | Asset belonging to another building is not disclosed | HTTP 404, `asset_not_found` | OPTIONAL — requires an asset in a second building |
 
-Verify that a currently authorized Building Administrator can retrieve one asset
-within the requested building, and that the endpoint does not expose assets
-belonging to other buildings.
+### 8.1 Response validation
 
-The endpoint is currently mapped only in the Development environment. It uses
-`X-Development-Acting-User-Id` for controlled test identity selection. This
-header is not production authentication and must not be used as such.
+The successful detail test compares these response fields against the PostgreSQL fixture:
 
-## 2. Run
+- `id`
+- `buildingId`
+- `assetCode`
+- `name`
+- `assetType`
+- `category`
+- `description`
+- `status`
+- `createdAt`
+- `updatedAt`
 
-From the repository root in PowerShell 7:
+It validates all ten properties and compares the creation and update timestamps at UTC tick precision.
 
-```powershell
+### 8.2 Authorization and cross-building isolation
+
+The service checks the requested building, verifies the acting user's currently effective Building Administrator assignment, and holds a shared lock on that assignment for the read transaction.
+
+The asset lookup includes both the requested asset ID and building ID. An asset belonging to another building is treated as `asset_not_found`, so its existence is not disclosed to the caller.
+
+### 8.3 Run command
+
+After pulling the latest branch and rebuilding/restarting the API in Development, run from the repository root in PowerShell:
+
+~~~powershell
 .\tools\asset\runner-asset-detail-api.ps1
-```
+~~~
 
-The runner uses the repository's configured SSH access and defaults. It:
+The runner checks the remote branch, containers, and database; discovers IDs with a read-only SQL transaction; opens an SSH tunnel; tests the liveness endpoint; performs GET requests only; writes a timestamped log under `tools/asset/results/`; and closes the tunnel.
 
-- Verifies the API and PostgreSQL containers are running.
-- Verifies the remote checkout is on `feature/mvp1-database-foundation`.
-- Verifies the connected database is `bluesky`.
-- Discovers a building, an active Building Administrator, and an asset using a
-  read-only PostgreSQL transaction.
-- Opens an SSH tunnel to the API and checks `/health/live`.
-- Executes HTTP GET requests only.
-- Writes a timestamped log under `tools/asset/results/`.
-- Closes the SSH tunnel when the run finishes.
+No runtime result should be entered until the user supplies the actual summary and log path.
 
-The runner does not create, update, or delete database records.
+---
 
-## 3. Scenarios
+## 9. Test ID naming and overlap
 
-| Test ID | Scenario | Expected result |
+The existing test IDs were kept intact to preserve traceability with their current harnesses and logs.
+
+There is one known overlap:
+
+- `AST-API-AUTH-001` and `AST-API-AUTH-002` are used by both the registration API runner and the listing API runner. They represent similar missing/malformed identity-header checks, but they exercise different endpoints and HTTP methods.
+
+When reviewing a result, always identify the test ID together with its suite/runner and endpoint. Do not treat an ID by itself as globally unique.
+
+The detail runner currently uses `AST-API-AUTH-DETAIL-001` and `AST-API-AUTH-DETAIL-002`. Keep that naming in its evidence until a deliberate, coordinated renaming is approved.
+
+Recommended future convention:
+
+| Prefix | Meaning |
+|---|---|
+| `AST-DB-*` | PostgreSQL asset constraints and referential integrity |
+| `AST-SVC-*` | Asset registration service integration |
+| `AST-LIST-*` | Asset listing service integration |
+| `AST-API-CRE-*` | Asset registration HTTP API |
+| `AST-API-LIST-*` | Asset listing HTTP API |
+| `AST-API-DETAIL-*` | Asset detail HTTP API |
+| `AST-API-AUTH-<operation>-*` | Endpoint-specific HTTP authentication/authorization cases |
+
+Do not silently rewrite historical test IDs. A future renaming must update the harness, PowerShell runner, documentation, and evidence references together.
+
+---
+
+## 10. Consolidated coverage gaps
+
+The following capabilities are not proven by the existing passing results:
+
+| Capability / behavior | Current evidence | Gap |
 |---|---|---|
-| AST-API-DETAIL-001 | Active Building Administrator retrieves an asset in the requested building; all fields and timestamps are compared with PostgreSQL | HTTP 200 and exact record match |
-| AST-API-AUTH-DETAIL-001 | Missing acting-user header | HTTP 401 |
-| AST-API-AUTH-DETAIL-002 | Malformed acting-user header | HTTP 401 |
-| AST-API-DETAIL-002 | User without an active Building Administrator assignment for the requested building | HTTP 403, `forbidden` |
-| AST-API-DETAIL-003 | Unknown asset ID | HTTP 404, `asset_not_found` |
-| AST-API-DETAIL-004 | Asset ID belonging to another building | HTTP 404, `asset_not_found`; optional when another-building asset fixture exists |
+| Asset code uniqueness, case-insensitive within one building | Unique database index exists; service catches its unique-violation constraint; registration API runner defines a duplicate-code test | The separate service test specification says duplicate rejection is not covered by its 8-scenario harness; the API duplicate test has no confirmed execution record |
+| Listing service behavior | Six integration scenarios are implemented | Runtime result not confirmed |
+| Registration API behavior | Nine HTTP scenarios are defined | Runtime result not confirmed; runner performs a persistent write |
+| Listing API behavior | Five HTTP scenarios passed | Cross-building admin and empty-building cases were skipped due missing fixtures |
+| Detail API behavior | Service, route, runner, and scenarios added | Runtime execution pending |
+| Asset update | No update endpoint/service or asset update suite is present | Not implemented / no tests |
+| Asset status lifecycle management | Status values are constrained and accepted at registration | No dedicated update/status-transition service or tests |
+| Asset deletion | Building deletion is restricted while assets exist | No asset deletion operation or lifecycle/history tests |
+| Contract-to-asset assignment | Approved business rules and ERD describe parking/storage assignment and history | Assignment implementation and tests are separate Step 4.8 work; not covered here |
+| Concurrency | No asset registration concurrency scenario appears in the current suites | Concurrency behavior remains unverified |
 
-## 4. Authorization and data-isolation behavior
+Important distinction: a status value being accepted at registration does not establish a status-transition workflow. Likewise, a database index existing does not establish that its behavior has been exercised by a test.
 
-The service verifies that the requested building exists, then checks the
-acting user's currently effective Building Administrator assignment. The
-assignment row is held with a shared lock for the duration of the read
-transaction.
+---
 
-The asset query includes both `assetId` and `buildingId`. An asset belonging
-to a different building is therefore returned as `asset_not_found`, rather
-than disclosing that the identifier exists elsewhere.
+## 11. Execution evidence maintenance
 
-## 5. Evidence
+For every new run, record:
 
-No runtime execution result has been recorded in this document yet. Record the
-actual execution date, remote source commit, executed/skipped scenarios, final
-summary, and evidence-log path after running the PowerShell script.
+1. Exact date and time, including timezone.
+2. Branch and remote source commit.
+3. Database name and test environment.
+4. Runner and harness path.
+5. Every test ID, exact test name, and PASS/FAIL/SKIPPED status.
+6. Number of executed, passed, failed, and skipped scenarios.
+7. Evidence-log path.
+8. Any fixture limitations, setup failures, or transport errors.
 
-A source change or a successful build alone is not a passing API test.
+Use these status meanings:
+
+| Status | Meaning |
+|---|---|
+| PASS | The scenario executed and every assertion passed |
+| FAIL | The scenario executed and one or more assertions failed |
+| SKIPPED | The runner deliberately did not execute an optional scenario, usually because its fixture was unavailable |
+| NOT TESTED | The scenario is implemented or specified but has no confirmed execution evidence |
+| BLOCKED | Setup, connectivity, target validation, or another precondition prevented execution |
+| UNRESOLVED | Evidence is incomplete or insufficient to determine the outcome |
+
+A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5 passed / 0 failed / 2 skipped**, not 7/7 PASS.
+
+---
+
+## 12. Related implementation and test files
+
+### Implementations
+
+- `database/migrations/006_asset_registry.sql`
+- `backend/BlueSky.Api/Domain/Assets/Asset.cs`
+- `backend/BlueSky.Api/Data/Configurations/AssetConfiguration.cs`
+- `backend/BlueSky.Api/Services/Assets/AssetRegistrationService.cs`
+- `backend/BlueSky.Api/Services/Assets/AssetListingService.cs`
+- `backend/BlueSky.Api/Services/Assets/AssetDetailsService.cs`
+- `backend/BlueSky.Api/Contracts/Assets/AssetResponse.cs`
+- `backend/BlueSky.Api/Contracts/Assets/CreateAssetRequest.cs`
+- `backend/BlueSky.Api/Program.cs`
+
+### Test harnesses and runners
+
+- `tools/AssetDatabaseIntegrityCheck/`
+- `tools/AssetRegistrationServiceCheck/`
+- `tools/AssetListingServiceCheck/`
+- `tools/asset/runner-asset-db-integrity.ps1`
+- `tools/asset/runner-asset-api-user.ps1`
+- `tools/asset/runner-asset-listing-api.ps1`
+- `tools/asset/runner-asset-detail-api.ps1`
+- `tools/runner-asset-listing-service-integrity.ps1`
+
+### Supporting test documentation
+
+- `docs/development/asset-service-layer-backend-test-creating.md` — registration service test specification and its 8/8 execution record.
+- `docs/mvp1/business-rules.md` — approved asset business rules.
+- `docs/mvp1/erd.md` — asset and contract-assignment data model.
+- `docs/mvp1/mvp1-implemention-guide.md` — overall MVP1 implementation status.
+
+This consolidated catalogue is the primary entry point for the complete asset test inventory. The registration-service document remains as its detailed historical test specification and execution record.
