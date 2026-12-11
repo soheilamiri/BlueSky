@@ -47,4 +47,10 @@ public sealed class Contract
 
     public ICollection<ContractRenewal> Renewals { get; set; }
         = new List<ContractRenewal>();
+
+    public ICollection<ContractParkingAssignment> ParkingAssignments { get; set; }
+        = new List<ContractParkingAssignment>();
+
+    public ICollection<ContractStorageAssignment> StorageAssignments { get; set; }
+        = new List<ContractStorageAssignment>();
 }
