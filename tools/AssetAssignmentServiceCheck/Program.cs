@@ -1,6 +1,7 @@
 using BlueSky.Api.Contracts.Assets;
 using BlueSky.Api.Data;
 using BlueSky.Api.Services.Assets;
+using BlueSky.Api.Services.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
@@ -53,6 +54,18 @@ await Run(
     "Contract assignment listing returns both asset types and historical periods",
     ListAssignments);
 await Run(
+    "AST-ASG-SVC-009",
+    "A Scheduled contract accepts an assignment effective within its future validity period",
+    AssignScheduledContract);
+await Run(
+    "AST-ASG-SVC-010",
+    "An expired contract is rejected even when its persisted status is stale",
+    RejectEffectivelyExpiredContract);
+await Run(
+    "AST-ASG-SVC-011",
+    "A revoked contract cannot receive a new asset assignment",
+    RejectRevokedContract);
+await Run(
     "AST-ASG-DB-001",
     "Database rejects a StorageUnit in the parking assignment table",
     DatabaseRejectsWrongAssetType);
@@ -84,7 +97,7 @@ async Task AssignParking()
 {
     await WithFixture(async (db, _, _, fixture) =>
     {
-        var service = new AssetAssignmentService(db, timeProvider);
+        var service = new AssetAssignmentService(db, new ContractLifecycleCalculator(timeProvider), timeProvider);
         var result = await service.AssignParkingAsync(
             fixture.BuildingId,
             fixture.ContractId,
@@ -116,7 +129,7 @@ async Task AssignStorage()
 {
     await WithFixture(async (db, _, _, fixture) =>
     {
-        var service = new AssetAssignmentService(db, timeProvider);
+        var service = new AssetAssignmentService(db, new ContractLifecycleCalculator(timeProvider), timeProvider);
         var result = await service.AssignStorageAsync(
             fixture.BuildingId,
             fixture.ContractId,
@@ -144,7 +157,7 @@ async Task RejectUnauthorizedUser()
 {
     await WithFixture(async (db, _, _, fixture) =>
     {
-        var service = new AssetAssignmentService(db, timeProvider);
+        var service = new AssetAssignmentService(db, new ContractLifecycleCalculator(timeProvider), timeProvider);
         var result = await service.AssignParkingAsync(
             fixture.BuildingId,
             fixture.ContractId,
@@ -164,7 +177,7 @@ async Task RejectWrongAssetType()
 {
     await WithFixture(async (db, _, _, fixture) =>
     {
-        var service = new AssetAssignmentService(db, timeProvider);
+        var service = new AssetAssignmentService(db, new ContractLifecycleCalculator(timeProvider), timeProvider);
         var result = await service.AssignParkingAsync(
             fixture.BuildingId,
             fixture.ContractId,
@@ -189,7 +202,7 @@ async Task RejectCrossBuildingAsset()
             transaction,
             $"CROSS-{Guid.NewGuid():N}");
 
-        var service = new AssetAssignmentService(db, timeProvider);
+        var service = new AssetAssignmentService(db, new ContractLifecycleCalculator(timeProvider), timeProvider);
         var result = await service.AssignParkingAsync(
             fixture.BuildingId,
             fixture.ContractId,
@@ -206,7 +219,7 @@ async Task RejectDuplicateOpenAssignment()
 {
     await WithFixture(async (db, _, _, fixture) =>
     {
-        var service = new AssetAssignmentService(db, timeProvider);
+        var service = new AssetAssignmentService(db, new ContractLifecycleCalculator(timeProvider), timeProvider);
         var request = new CreateAssetAssignmentRequest(
             fixture.ParkingAssetId,
             fixture.ValidFrom);
@@ -239,7 +252,7 @@ async Task CloseAssignmentAndPreserveHistory()
 {
     await WithFixture(async (db, _, _, fixture) =>
     {
-        var service = new AssetAssignmentService(db, timeProvider);
+        var service = new AssetAssignmentService(db, new ContractLifecycleCalculator(timeProvider), timeProvider);
         var created = await service.AssignParkingAsync(
             fixture.BuildingId,
             fixture.ContractId,
@@ -289,7 +302,7 @@ async Task ListAssignments()
 {
     await WithFixture(async (db, _, _, fixture) =>
     {
-        var service = new AssetAssignmentService(db, timeProvider);
+        var service = new AssetAssignmentService(db, new ContractLifecycleCalculator(timeProvider), timeProvider);
 
         var parking = await service.AssignParkingAsync(
             fixture.BuildingId,
@@ -324,6 +337,123 @@ async Task ListAssignments()
                 item.AssetType == "StorageUnit" &&
                 item.AssetId == fixture.StorageAssetId),
             "Storage assignment was absent from the list.");
+    });
+}
+
+async Task AssignScheduledContract()
+{
+    await WithFixture(async (db, connection, transaction, fixture) =>
+    {
+        var scheduledFrom = GetHelsinkiDate().AddDays(10);
+        var scheduledTo = scheduledFrom.AddMonths(3);
+
+        await using (var update = new NpgsqlCommand(
+            """
+            UPDATE public.contracts
+            SET valid_from = @valid_from,
+                valid_to = @valid_to,
+                status = 'Active'
+            WHERE id = @contract;
+            """,
+            connection,
+            transaction))
+        {
+            update.Parameters.AddWithValue("valid_from", scheduledFrom);
+            update.Parameters.AddWithValue("valid_to", scheduledTo);
+            update.Parameters.AddWithValue("contract", fixture.ContractId);
+            await update.ExecuteNonQueryAsync();
+        }
+
+        var service = new AssetAssignmentService(
+            db, new ContractLifecycleCalculator(timeProvider), timeProvider);
+        var result = await service.AssignParkingAsync(
+            fixture.BuildingId,
+            fixture.ContractId,
+            fixture.AdminId,
+            new CreateAssetAssignmentRequest(fixture.ParkingAssetId, scheduledFrom),
+            CancellationToken.None);
+
+        Check(result.Succeeded,
+            result.ErrorMessage ?? "A valid scheduled contract assignment was rejected.");
+    });
+}
+
+async Task RejectEffectivelyExpiredContract()
+{
+    await WithFixture(async (db, connection, transaction, fixture) =>
+    {
+        var expiredFrom = GetHelsinkiDate().AddDays(-30);
+        var expiredTo = GetHelsinkiDate().AddDays(-1);
+
+        await using (var update = new NpgsqlCommand(
+            """
+            UPDATE public.contracts
+            SET valid_from = @valid_from,
+                valid_to = @valid_to,
+                status = 'Active'
+            WHERE id = @contract;
+            """,
+            connection,
+            transaction))
+        {
+            update.Parameters.AddWithValue("valid_from", expiredFrom);
+            update.Parameters.AddWithValue("valid_to", expiredTo);
+            update.Parameters.AddWithValue("contract", fixture.ContractId);
+            await update.ExecuteNonQueryAsync();
+        }
+
+        var service = new AssetAssignmentService(
+            db, new ContractLifecycleCalculator(timeProvider), timeProvider);
+        var result = await service.AssignParkingAsync(
+            fixture.BuildingId,
+            fixture.ContractId,
+            fixture.AdminId,
+            new CreateAssetAssignmentRequest(fixture.ParkingAssetId, expiredFrom),
+            CancellationToken.None);
+
+        Check(!result.Succeeded && result.ErrorCode == "contract_not_assignable",
+            $"Expected contract_not_assignable but received '{result.ErrorCode ?? "<null>"}'.");
+        Check(!await db.ContractParkingAssignments.AnyAsync(
+                item => item.ContractId == fixture.ContractId),
+            "An assignment was created for an effectively expired contract.");
+    });
+}
+
+async Task RejectRevokedContract()
+{
+    await WithFixture(async (db, connection, transaction, fixture) =>
+    {
+        await using (var update = new NpgsqlCommand(
+            """
+            UPDATE public.contracts
+            SET status = 'Revoked',
+                revoked_at = NOW(),
+                revoked_by_user_id = @actor,
+                revocation_reason = 'Asset assignment integration test'
+            WHERE id = @contract;
+            """,
+            connection,
+            transaction))
+        {
+            update.Parameters.AddWithValue("actor", fixture.AdminId);
+            update.Parameters.AddWithValue("contract", fixture.ContractId);
+            await update.ExecuteNonQueryAsync();
+        }
+
+        var service = new AssetAssignmentService(
+            db, new ContractLifecycleCalculator(timeProvider), timeProvider);
+        var result = await service.AssignStorageAsync(
+            fixture.BuildingId,
+            fixture.ContractId,
+            fixture.AdminId,
+            new CreateAssetAssignmentRequest(fixture.StorageAssetId, fixture.ValidFrom),
+            CancellationToken.None);
+
+        Check(!result.Succeeded && result.ErrorCode == "contract_not_assignable",
+            $"Expected contract_not_assignable but received '{result.ErrorCode ?? "<null>"}'.");
+        Check(!await db.ContractStorageAssignments.AnyAsync(
+                item => item.ContractId == fixture.ContractId),
+            "An assignment was created for a revoked contract.");
     });
 }
 
