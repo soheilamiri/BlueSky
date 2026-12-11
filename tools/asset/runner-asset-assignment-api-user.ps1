@@ -269,7 +269,7 @@ try {
     Write-Report "Storage asset ID: $parsedStorageAssetId"
     Write-Report "Acting administrator ID: $parsedActingUserId"
     Write-Report "Persistent-write confirmation: $ConfirmPersistentWrite"
-    Write-Report "Created assignment rows are closed and retained as history; they are not deleted."
+    Write-Report "Only dedicated ASTAPI-* or TEST-* assets are accepted. Created assignment rows are closed and retained as history; they are not deleted."
 
     $contractResponse = Send-Request -Method "GET" -RequestEndpoint $contractEndpoint -Body $null -ActorMode "Admin"
     if ($contractResponse.StatusCode -ne 200) {
@@ -319,6 +319,14 @@ try {
     }
     if ([string]$storageAsset.assetCode -cne $ConfirmStorageAssetCode) {
         throw "Safety confirmation failed: ConfirmStorageAssetCode does not match the selected storage asset."
+    }
+    if (-not ([string]$parkingAsset.assetCode).StartsWith("ASTAPI-",[System.StringComparison]::OrdinalIgnoreCase) -and
+        -not ([string]$parkingAsset.assetCode).StartsWith("TEST-",[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Safety check failed: parking test asset code must start with ASTAPI- or TEST-."
+    }
+    if (-not ([string]$storageAsset.assetCode).StartsWith("ASTAPI-",[System.StringComparison]::OrdinalIgnoreCase) -and
+        -not ([string]$storageAsset.assetCode).StartsWith("TEST-",[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Safety check failed: storage test asset code must start with ASTAPI- or TEST-."
     }
 
     $preList = Send-Request -Method "GET" -RequestEndpoint $assignmentEndpoint -Body $null -ActorMode "Admin"
