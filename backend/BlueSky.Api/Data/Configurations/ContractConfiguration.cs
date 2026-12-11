@@ -12,6 +12,9 @@ public sealed class ContractConfiguration : IEntityTypeConfiguration<Contract>
 
         builder.HasKey(contract => contract.Id);
 
+        builder.HasAlternateKey(contract => new { contract.Id, contract.BuildingId })
+            .HasName("uq_contracts_id_building");
+
         builder.Property(contract => contract.Id)
             .HasColumnName("id")
             .HasColumnType("uuid")
