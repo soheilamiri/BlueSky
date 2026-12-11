@@ -20,7 +20,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 | Registration HTTP API | `tools/asset/runner-asset-registration-api.ps1` (wrapper) + `runner-asset-api-user.ps1` | 9 | Auto-discovering SSH wrapper added; runtime evidence still not confirmed |
 | Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped in that run; opt-in temporary fixture mode now enables both |
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
-| Asset update/lifecycle service + PostgreSQL | `tools/AssetUpdateServiceCheck/` | 14 | **3 attempts BLOCKED before startup** — 2026-12-12; 0/14 scenarios; runner refactored in `8410485` to reuse the listing API SSH/Docker workflow; remote rerun pending |
+| Asset update/lifecycle service + PostgreSQL | `tools/AssetUpdateServiceCheck/` | 14 | **14/14 PASS** — 2026-12-12 00:45 (+03:30); fourth attempt succeeded after three runner-startup blockers |
 | Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 14 | Runtime evidence not confirmed; run after migration 007 is applied |
 
 The scenario counts above are suite-local. They must not be added together as a count of unique test cases because some test IDs are reused by different endpoint runners.
@@ -30,7 +30,8 @@ The scenario counts above are suite-local. They must not be added together as a 
 - Database integrity: 8 executed, 8 passed, 0 failed.
 - Registration service: 8 executed, 8 passed, 0 failed.
 - Listing API: 5 executed, 5 passed, 0 failed; two optional scenarios were skipped.
-- The listing service (six scenarios) and registration API (nine scenarios) still have no confirmed runtime result in the reviewed project evidence. The asset update/lifecycle runner was attempted on 2026-12-12 but was blocked before test startup: 0/14 scenarios were reported, with remote exit code 2 and no branch/commit/database/.NET metadata. This is not a test failure; the cause was not identifiable from the summary output. Runner diagnostics and remote-script transport were improved in commit `7bc0170`; a rerun is pending. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped in that historical run. The new contract asset assignment suite defines 14 service/database scenarios; no execution record has yet been supplied.
+- Asset update/lifecycle service and status-history database integrity: 14 executed, 14 passed, 0 failed on 2026-12-12 at 00:45 (+03:30). Three earlier attempts were blocked before test startup; the fourth succeeded using the refactored SSH/Docker runner.
+- The listing service (six scenarios) and registration API (nine scenarios) still have no confirmed runtime result in the reviewed project evidence. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped in that historical run. The new contract asset assignment suite defines 14 service/database scenarios; no execution record has yet been supplied.
 
 ---
 
@@ -427,24 +428,24 @@ The test suite deliberately does not enforce or test whether one physical parkin
 **Harness:** \`tools/AssetUpdateServiceCheck/AssetUpdateServiceCheck.csproj\`  
 **Remote runner:** \`tools/runner-asset-update-service-integrity.ps1\`  
 **Defined scenarios:** 14  
-**Execution status:** **BLOCKED before test startup** — first attempt on 2026-12-12 returned exit code 2 and reported 0/14 scenarios. The runner did not receive its branch, commit, database, or .NET metadata markers, and did not receive `__TESTS_STARTED__=true`. Therefore no scenario executed and no pass/fail result can be inferred. Migrations 007 and 008 are applied in the development database. The remote preflight diagnostics and script transport were improved in commit `7bc0170`; rerun is pending.
+**Execution status:** **14/14 PASS** — completed on 2026-12-12 from 00:45:03 to 00:45:16 (+03:30). The first three attempts were blocked before test startup; the fourth completed all 12 service and two database scenarios with exit code 0. Migrations 007 and 008 were already applied.
 
 | Test ID | Test name | Main assertions | Recorded status |
 |---|---|---|---|
-| \`AST-UPD-SVC-001\` | Active administrator updates mutable asset fields and normalized asset code | Trimming, field updates, preserved CreatedAt, updated UpdatedAt, status history event and actor | NOT TESTED |
-| \`AST-UPD-SVC-002\` | Lifecycle management accepts each approved asset status | Active, UnderMaintenance, Inactive, Retired accepted; actual transitions recorded; unchanged status produces no event | NOT TESTED |
-| \`AST-UPD-SVC-003\` | Invalid status is rejected without changing the asset | \`invalid_asset_status\`; persisted asset remains unchanged | NOT TESTED |
-| \`AST-UPD-SVC-004\` | Invalid asset code is rejected | \`invalid_asset_code\` | NOT TESTED |
-| \`AST-UPD-SVC-005\` | Blank asset name is rejected | \`invalid_asset_name\` | NOT TESTED |
-| \`AST-UPD-SVC-006\` | Unsupported asset type is rejected | \`invalid_asset_type\` | NOT TESTED |
-| \`AST-UPD-SVC-007\` | Unsupported category is rejected | \`invalid_asset_category\` | NOT TESTED |
-| \`AST-UPD-SVC-008\` | User without an active Building Administrator assignment is forbidden | \`forbidden\`; no asset change | NOT TESTED |
-| \`AST-UPD-SVC-009\` | Cross-building asset ID is not disclosed | \`asset_not_found\` | NOT TESTED |
-| \`AST-UPD-SVC-010\` | Nonexistent building is not found | \`building_not_found\` | NOT TESTED |
-| \`AST-UPD-SVC-011\` | Duplicate normalized asset code is rejected | \`duplicate_asset_code\`; original asset code remains | NOT TESTED |
-| \`AST-UPD-SVC-012\` | Asset type cannot change after assignment history exists | \`asset_type_in_use\`; assignment history preserved | NOT TESTED |
-| \`AST-UPD-DB-001\` | Asset status history rejects updates | PostgreSQL append-only trigger rejects UPDATE with SQLSTATE \`55000\` | NOT TESTED |
-| \`AST-UPD-DB-002\` | Asset status history rejects deletes | PostgreSQL append-only trigger rejects DELETE with SQLSTATE \`55000\` | NOT TESTED |
+| \`AST-UPD-SVC-001\` | Active administrator updates mutable asset fields and normalized asset code | Trimming, field updates, preserved CreatedAt, updated UpdatedAt, status history event and actor | PASS |
+| \`AST-UPD-SVC-002\` | Lifecycle management accepts each approved asset status | Active, UnderMaintenance, Inactive, Retired accepted; actual transitions recorded; unchanged status produces no event | PASS |
+| \`AST-UPD-SVC-003\` | Invalid status is rejected without changing the asset | \`invalid_asset_status\`; persisted asset remains unchanged | PASS |
+| \`AST-UPD-SVC-004\` | Invalid asset code is rejected | \`invalid_asset_code\` | PASS |
+| \`AST-UPD-SVC-005\` | Blank asset name is rejected | \`invalid_asset_name\` | PASS |
+| \`AST-UPD-SVC-006\` | Unsupported asset type is rejected | \`invalid_asset_type\` | PASS |
+| \`AST-UPD-SVC-007\` | Unsupported category is rejected | \`invalid_asset_category\` | PASS |
+| \`AST-UPD-SVC-008\` | User without an active Building Administrator assignment is forbidden | \`forbidden\`; no asset change | PASS |
+| \`AST-UPD-SVC-009\` | Cross-building asset ID is not disclosed | \`asset_not_found\` | PASS |
+| \`AST-UPD-SVC-010\` | Nonexistent building is not found | \`building_not_found\` | PASS |
+| \`AST-UPD-SVC-011\` | Duplicate normalized asset code is rejected | \`duplicate_asset_code\`; original asset code remains | PASS |
+| \`AST-UPD-SVC-012\` | Asset type cannot change after assignment history exists | \`asset_type_in_use\`; assignment history preserved | PASS |
+| \`AST-UPD-DB-001\` | Asset status history rejects updates | PostgreSQL append-only trigger rejects UPDATE with SQLSTATE \`55000\` | PASS |
+| \`AST-UPD-DB-002\` | Asset status history rejects deletes | PostgreSQL append-only trigger rejects DELETE with SQLSTATE \`55000\` | PASS |
 
 Each harness scenario creates its fixtures inside a transaction and rolls them back. It does not leave permanent test buildings, users, assets, assignments, or status-history rows.
 
@@ -486,7 +487,28 @@ Each harness scenario creates its fixtures inside a transaction and rolls them b
 | Remote diagnostic | `bash: -c: line 44: syntax error: unexpected end of file from `if` command on line 37` |
 | Interpretation | The SSH host started parsing the remote preflight command, but nested shell quoting corrupted the submitted script. The error points to the final Docker-exec `if` block; the test container and harness were not started. |
 
-The runner fixes were applied in sequence: commit `7bc0170` added base64 transport for the container-side script and remote output logging; commit `276155e` added Docker context/exit diagnostics; commit `b5c0f0f` attempted to base64-encode the complete SSH-side preflight script to work around nested-shell quoting, but the subsequent remote attempt still exposed shell parsing problems. The runner was then replaced cleanly in commit `8410485` using the known-working `tools/asset/runner-asset-listing-api.ps1` pattern: a shared-style `Invoke-RemoteCommand` helper invokes SSH directly; separate direct SSH commands inspect both containers; the Git branch/commit are read from the Docker `/workspace` bind-mount source on the host; and the container-side DB/.NET preflight and test script is Base64-encoded and piped to `docker exec -i <backend-container> sh`. The current container-side script passed a local `bash -n` syntax check. A remote rerun is required. None of the three blocked attempts constitutes a test pass or test failure; no scenario has executed yet.
+**Attempt 4 — successful execution**
+
+| Field | Recorded result |
+|---|---|
+| Runner start | 2026-12-12 00:45:03 (+03:30) |
+| Runner completion | 2026-12-12 00:45:16 (+03:30) |
+| Result | **PASS** |
+| Remote exit code | `0` |
+| Scenarios | **14/14 PASS; 0/14 FAIL** |
+| Git branch | `feature/mvp1-database-foundation` |
+| Tested source commit | `60b4a7f99fdbd24832a623445a7b70307e6b4253` |
+| Database | `bluesky` |
+| .NET SDK | `10.0.404` |
+| Backend container | `bluesky_backend` |
+| PostgreSQL container | `bluesky_postgres` |
+| Evidence log | `tools/asset/results/runner-asset-update-service-integrity-20261212-004503.log` (Windows local path: `C:\Users\Soheil\BlueSky\tools\asset\results\runner-asset-update-service-integrity-20261212-004503.log`) |
+
+All twelve `AST-UPD-SVC` scenarios and both `AST-UPD-DB` append-only history scenarios passed. The runner reported the remote branch, commit, database and .NET version, confirmed `__TESTS_STARTED__=true`, printed one result for every expected scenario ID, and ended with `TOTAL: 14/14 PASS; 0/14 FAIL`.
+
+The three earlier attempts remain recorded as startup blockers for troubleshooting history only. The fourth attempt validates the service/test source at the tested commit. The branch/commit metadata is retained above so this evidence remains reproducible and traceable.
+
+The runner fixes were applied in sequence: commit `7bc0170` added base64 transport for the container-side script and remote output logging; commit `276155e` added Docker context/exit diagnostics; commit `b5c0f0f` attempted to base64-encode the complete SSH-side preflight script to work around nested-shell quoting, but the subsequent remote attempt still exposed shell parsing problems. The runner was then replaced cleanly in commit `8410485` using the known-working `tools/asset/runner-asset-listing-api.ps1` pattern: a shared-style `Invoke-RemoteCommand` helper invokes SSH directly; separate direct SSH commands inspect both containers; the Git branch/commit are read from the Docker `/workspace` bind-mount source on the host; and the container-side DB/.NET preflight and test script is Base64-encoded and piped to `docker exec -i <backend-container> sh`. The current container-side script passed a local `bash -n` syntax check. The fourth attempt above succeeded. The three earlier blocked attempts were pre-test infrastructure failures, not test failures.
 
 Run from the repository root in PowerShell 7:
 
