@@ -157,6 +157,9 @@ public sealed class ContractRevocationService(
             contract.ValidTo,
             contract.Status,
             contract.CreatedAt,
-            contract.UpdatedAt));
+            contract.UpdatedAt,
+            contract.RevokedAt,
+            contract.RevokedByUserId,
+            contract.RevocationReason));
     }
 }
