@@ -1,9 +1,9 @@
 # BlueSky — Authorization Test Readiness and Plan
 
-**Version:** 1.0  
-**Status:** Assessment complete; authorization tests NOT TESTED  
+**Version:** 1.1  
+**Status:** Production JWT and local identity mapping implemented in source; authorization and token-validation execution pending  
 **Branch:** `feature/mvp1-database-foundation`  
-**Review date:** 2026-12-07
+**Review date:** 2026-12-12
 
 ## 1. Purpose
 
@@ -25,22 +25,24 @@ The following files were inspected on `feature/mvp1-database-foundation`:
 
 ### 2.1 Authentication pipeline
 
-**Finding: NOT IMPLEMENTED.**
+**Finding: IMPLEMENTED IN SOURCE; CONFIGURATION AND RUNTIME VERIFICATION PENDING.**
 
-- `Program.cs` does not register an ASP.NET Core authentication scheme.
-- No JWT bearer validation, token validation parameters, or authentication middleware are configured.
-- No authorization services, policies, or authorization middleware are configured.
-- No endpoint uses `RequireAuthorization`, an authorization attribute, or an equivalent policy.
-- The API currently has no authenticated principal that can be mapped to a BlueSky user.
+- Non-Development environments register JWT Bearer authentication using `Authentication:Authority` and `Authentication:Audience`.
+- Issuer, audience, lifetime, signing key, and HTTPS metadata are validated.
+- The validated token must contain exact `iss` and `sub` values. `IExternalIdentityResolver` resolves that pair to an active local user; the resulting `bluesky_user_id` claim is the only actor identifier passed to business services.
+- The production `/api/v1` route group requires the `BlueSkyUser` policy, which requires an authenticated principal and a resolved local user claim.
+- Development intentionally retains the explicit `X-Development-Acting-User-Id` test header and does not treat it as production authentication.
+- Nine PostgreSQL-backed identity-resolver tests are defined, including rejection of disabled local users. They have not yet been rerun after the latest changes. JWT bearer middleware and full HTTP authorization tests have not yet been executed.
 
 ### 2.2 Existing endpoint exposure
 
-- `POST /api/v1/buildings` is mapped only inside `app.Environment.IsDevelopment()`.
-- This endpoint performs request validation and calls `BuildingCreationService`, but does not check the caller's identity or role.
-- Development-only diagnostics are also mapped inside the Development block.
-- `GET /health/live` is mapped outside the Development block and is intentionally a liveness endpoint, not a protected business operation.
+- Asset registration, list, detail, update, contract assignment, contract creation, contract detail/history, renewal, revocation, and notification failure-alert routes are mapped under `/api/v1`.
+- In non-Development environments, the entire `/api/v1` route group requires `BlueSkyUser` authorization.
+- In Development, these endpoints use the explicit test-only `X-Development-Acting-User-Id` header to select a local test actor. That header is ignored as an authentication mechanism outside Development.
+- Building provisioning and diagnostics remain inside the Development-only block; the Platform Administrator role model and production provisioning operation remain unimplemented.
+- `GET /health/live` remains outside the protected route group and is intentionally a liveness endpoint.
 
-**Security interpretation:** The Development environment condition is an environment boundary, not authentication or authorization. The building-creation endpoint must not be exposed in a deployed environment until a real authentication and Platform Administrator authorization boundary is implemented.
+**Security interpretation:** Business API authentication is now implemented in source for non-Development environments. Platform-level building provisioning is still not production-enabled because a persisted Platform Administrator role/bootstrap workflow remains a separate prerequisite.
 
 ### 2.3 Existing identity and assignment data
 
@@ -49,7 +51,7 @@ The following files were inspected on `feature/mvp1-database-foundation`:
 - `building_admin_assignments` stores building ID, user ID, effective-from, effective-to, and history.
 - Foreign keys connect assignments to a building and a local user.
 - The migration's temporal exclusion constraint prevents overlapping assignment periods for the same building in MVP1.
-- The current database model can represent Building Administrator assignment history, but no API authorization code reads these assignments to decide access.
+- Contract, asset, and assignment services check that the resolved local user has an active Building Administrator assignment for the requested building. The checks use server time and the half-open interval `effective_from <= now < effective_to`, and hold a shared database lock during the operation. Service-level authorization tests exist in the relevant harnesses; the newly added assignment cases and expanded asset listing cases are still awaiting execution.
 
 ### 2.4 Platform Administrator model
 
@@ -81,14 +83,14 @@ Microsoft Entra External ID remains the approved provider direction. Tenant prov
 | Area | Can it be tested now? | Reason |
 |---|---|---|
 | PostgreSQL Building Administrator assignment constraints | Yes, at database level | Assignment table, foreign keys, period check, and exclusion constraint exist |
-| Current authenticated API access | No | No authentication handler or authenticated principal |
-| Building Administrator authorization through API | No | No authorization policies or protected building-scoped endpoint |
-| Cross-building API isolation | No | No protected building-scoped read/write endpoint to exercise |
-| Expired/future assignment access denial | No, not through API | No authorization evaluator consumes effective assignments |
+| Current authenticated API access | Implemented in source | JWT Bearer validation and a protected `/api/v1` group are configured outside Development; HTTP verification pending |
+| Building Administrator authorization through API | Partially implemented | Production route policy plus service-level active Building Administrator checks exist; HTTP authorization regression is pending |
+| Cross-building API isolation | Implemented in service/source; HTTP test pending | Services scope reads and writes by building and check active Building Administrator assignment; cross-building HTTP cases still need execution |
+| Expired/future assignment access denial | Implemented at service layer; full API test pending | Service checks the current half-open assignment interval using server time |
 | Platform Administrator API access | No | No persisted platform-role model or protected platform operation |
-| Real Entra token validation | Deferred | External tenant is not provisioned |
-| Provider-independent identity persistence | Schema, EF model, and migration-history record verified; issuer/subject resolution logic not implemented | Migration 004 is executed and recorded; columns, defaults, constraints, indexes, and migration-history row verified |
-| Provider-independent authorization logic | Can be implemented and tested next | It can use controlled test principals and local assignment data without pretending to validate Entra tokens |
+| Real Entra token validation | Deferred for provider verification | JWT middleware is implemented, but real tenant/client settings, signing metadata, and Entra-issued token tests require the approved Entra tenant |
+| Provider-independent identity mapping | Implemented in source; runtime tests pending | Exact issuer + subject maps to an active local user; nine PostgreSQL-backed resolver tests are defined and not yet rerun |
+| Provider-independent authorization logic | Partially implemented | Services evaluate active Building Administrator assignments; add protected HTTP tests and run the identity/API suites |
 
 ## 4. Permanent authorization test catalogue
 
@@ -96,16 +98,16 @@ Test IDs are permanent. Do not reuse or renumber them. Each executable test must
 
 | Test ID | Description | Expected result | Current status |
 |---|---|---|---|
-| BLD-SEC-001 | Reject an unauthenticated request to a protected business endpoint | HTTP 401 | NOT TESTED — no authentication pipeline/protected endpoint |
-| BLD-SEC-002 | Allow an active Building Administrator to access an operation for their assigned building | Authorized response | NOT TESTED — no authorization evaluator/protected endpoint |
-| BLD-SEC-003 | Deny a Building Administrator access to a different building | HTTP 403 or consistently selected non-disclosing 404 | NOT TESTED — no protected building-scoped endpoint |
-| BLD-SEC-004 | Deny an authenticated user with no Building Administrator assignment | HTTP 403 | NOT TESTED — no authorization evaluator/protected endpoint |
-| BLD-SEC-005 | Deny access after a Building Administrator assignment has expired | HTTP 403 | NOT TESTED — no authorization evaluator |
-| BLD-SEC-006 | Deny access before a future Building Administrator assignment becomes effective | HTTP 403 | NOT TESTED — no authorization evaluator |
-| BLD-SEC-007 | Permit access only while the assignment is effective at the evaluated instant | Authorized response only within the half-open effective period | NOT TESTED — no authorization evaluator |
+| BLD-SEC-001 | Reject an unauthenticated request to a protected business endpoint | HTTP 401 | IMPLEMENTED IN SOURCE — runtime HTTP test pending |
+| BLD-SEC-002 | Allow an active Building Administrator to access an operation for their assigned building | Authorized response | SERVICE IMPLEMENTED — API integration test pending |
+| BLD-SEC-003 | Deny a Building Administrator access to a different building | HTTP 403 or consistently selected non-disclosing 404 | SERVICE IMPLEMENTED — API integration test pending; contract lookups deliberately conceal cross-building contract IDs as not found after local building authorization |
+| BLD-SEC-004 | Deny an authenticated user with no Building Administrator assignment | HTTP 403 | SERVICE IMPLEMENTED — API integration test pending |
+| BLD-SEC-005 | Deny access after a Building Administrator assignment has expired | HTTP 403 | SERVICE IMPLEMENTED — runtime test pending |
+| BLD-SEC-006 | Deny access before a future Building Administrator assignment becomes effective | HTTP 403 | SERVICE IMPLEMENTED — runtime test pending |
+| BLD-SEC-007 | Permit access only while the assignment is effective at the evaluated instant | Authorized response only within the half-open effective period | SERVICE IMPLEMENTED — runtime test pending |
 | BLD-SEC-008 | Allow Platform Administrator access to platform-level building provisioning | Authorized response | NOT TESTED — platform-role model and protected operation absent |
 | BLD-SEC-009 | Prevent a Building Administrator from invoking a platform-only operation | HTTP 403 | NOT TESTED — platform-role model and protected operation absent |
-| BLD-SEC-010 | Reject invalid, expired, wrong-issuer, or wrong-audience external access tokens | HTTP 401 | DEFERRED — real Entra integration requires the external tenant |
+| BLD-SEC-010 | Reject invalid, expired, wrong-issuer, or wrong-audience external access tokens | HTTP 401 | JWT validation implemented in source; test against a controlled issuer pending; real Entra verification deferred until tenant provisioning |
 | BLD-SEC-011 | Accept a public pre-account membership request without creating a local user account or granting building access | Request accepted as Pending; no user or membership approval/access created | NOT TESTED — request endpoint not implemented |
 | BLD-SEC-012 | Ensure a Building Administrator can retrieve and review only membership requests for their currently assigned building | Own-building requests visible; other-building requests denied/not disclosed | NOT TESTED — request routing and protected review endpoint not implemented |
 | BLD-SEC-013 | Retain and escalate a Pending membership request when its building has no active Building Administrator assignment | Request remains Pending and is available to Platform Administrator handling; no arbitrary routing | NOT TESTED — routing/escalation workflow not implemented |
@@ -142,10 +144,10 @@ Test IDs are permanent. Do not reuse or renumber them. Each executable test must
 | BLD-SEC-046 | Validate Contract ID character set | Accept non-empty Contract IDs containing only ASCII English letters and digits (for example `AB12`, `abc123`, `00123`). Reject internal spaces, hyphens, underscores, punctuation, and non-ASCII letters. Leading/trailing whitespace is trimmed before validation; case-insensitive uniqueness still applies | NOT TESTED — Contract ID format validation not implemented |
 | BLD-SEC-047 | Enforce one primary resident account per contract | After a contract is associated with one resident account, attempt to approve or associate the same contract with a second resident account; reject the second association and preserve the original association. Do not create a second building membership under the same contract | NOT TESTED — contract-to-resident association is not implemented |
 | BLD-SEC-048 | Enforce one contract per resident within a building | Associate a resident account with one contract in a building; reject associating that same resident account with a second contract in the same building. Allow the same resident account to be associated with a contract in a different building. Preserve existing contract and membership records | NOT TESTED — resident-to-contract cardinality is not implemented |
-| BLD-SEC-049 | Persist every contract renewal as an immutable record | Renew a contract more than once; verify each renewal creates a distinct history row with the correct previous/new expiry, actor, and timestamp, while the contract row contains the latest expiry. Verify earlier history rows cannot be overwritten/deleted through the renewal workflow. Force a failure during renewal and verify both current expiry and history remain unchanged due to transaction rollback | NOT TESTED — atomic contract renewal history is not implemented |
-| BLD-SEC-050 | Enforce date-driven contract lifecycle | Before `valid_from`, contract is Scheduled and grants no access; from `valid_from` until but excluding `valid_to`, it is Active; at or after `valid_to`, it is Expired and grants no access. Verify evaluation is correct even when no background scheduler has run | NOT TESTED — contract lifecycle evaluation is not implemented |
-| BLD-SEC-051 | Enforce authorized, audited, terminal contract revocation | An authorized Building Administrator can revoke a contract before expiry only with a non-empty reason; persist actor, timestamp, and reason. An unauthorized actor or missing reason is rejected. A revoked contract grants no access and cannot be reactivated by renewal or date changes | NOT TESTED — contract revocation workflow is not implemented |
-| BLD-SEC-038 | Stop email retries after provider acceptance | When the configured email provider accepts a send request, mark it successfully dispatched and stop further retries; do not represent provider acceptance as confirmed inbox delivery or message reading. For rejected/unaccepted sends, continue the configured six-hour retry cadence up to the 24-hour limit | NOT TESTED — provider acceptance handling and retry scheduler not implemented |
+| BLD-SEC-049 | Persist every contract renewal as an immutable record | Renew a contract more than once; verify each renewal creates a distinct history row with the correct previous/new expiry, actor, and timestamp, while the contract row contains the latest expiry. Verify earlier history rows cannot be overwritten/deleted through the renewal workflow. Force a failure during renewal and verify both current expiry and history remain unchanged due to transaction rollback | SERVICE IMPLEMENTED; existing regression harness recorded historically; rerun pending |
+| BLD-SEC-050 | Enforce date-driven contract lifecycle | Before `valid_from`, contract is Scheduled and grants no access; from `valid_from` through inclusive `valid_to`, it is Active; the following local date is Expired | IMPLEMENTED; CT-LIF-001–009 were previously recorded PASS; rerun pending |
+| BLD-SEC-051 | Enforce authorized, audited, terminal contract revocation | An authorized Building Administrator can revoke a contract before expiry only with a non-empty reason; persist actor, timestamp, and reason. An unauthorized actor or missing reason is rejected. A revoked contract grants no access and cannot be reactivated by renewal or date changes | SERVICE IMPLEMENTED; six PostgreSQL integration tests added; execution pending |
+| BLD-SEC-038 | Stop email retries after provider acceptance | When the configured email provider accepts a send request, mark it successfully dispatched and stop further retries; do not represent provider acceptance as confirmed inbox delivery or message reading. For rejected/unaccepted sends, continue the configured six-hour retry cadence up to the 24-hour limit | IMPLEMENTED IN SOURCE; five provider-client unit tests added; scheduler/retry integration tests and execution pending |
 | BLD-SEC-037 | Preserve membership requests without automatic retention deletion | Verify that MVP1 does not automatically delete or anonymize membership requests; any future retention/deletion behavior requires a separately approved policy | NOT TESTED — membership-request retention policy is intentionally undefined |
 
 For BLD-SEC-003, the API must choose a consistent response policy. Returning 404 can reduce resource-existence disclosure; returning 403 is also valid if that is the deliberate API convention. Do not implement mixed behavior.
