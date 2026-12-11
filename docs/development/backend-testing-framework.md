@@ -32,6 +32,10 @@ backend/
 │   └── ...
 └── BlueSky.Api.Tests/
     ├── BlueSky.Api.Tests.csproj
+    ├── Services/
+    │   ├── Contracts/
+    │   ├── Identity/
+    │   └── Notifications/
     └── TestSupport/
         ├── ManualTimeProvider.cs
         └── ManualTimeProviderTests.cs
@@ -258,19 +262,11 @@ Layer distinction:
 - `db` tests PostgreSQL and SQL behavior directly.
 - `env` verifies runtime and deployment prerequisites; it does not replace build or functional tests.
 
-The product-level orchestrator is:
+A product-level orchestrator (`tools/runner-all.ps1`) is not present in the repository. Individual module runners remain the source of execution evidence; add an orchestrator only after their inputs, exit codes, and log formats have been standardized.
 
-`tools/runner-all.ps1`
+### Runner path reconciliation
 
-It invokes registered canonical runners and supports filtering by module, layer, and test type. It aggregates results without replacing each runner's independent output or log.
-
-### Legacy runner compatibility
-
-The existing runner:
-
-`tools/ContractTests/test-contract-backend.ps1`
-
-predates this naming convention. Treat it as a legacy runner until its behavior and callers have been inspected. Do not rename or delete it as part of a documentation-only change. When migrating it, introduce a canonical wrapper or controlled replacement, verify equivalent behavior, update callers, and retire the old path only after verification.
+The previous version of this document referenced `tools/ContractTests/test-contract-backend.ps1`. That path is not present in the current `tools/` tree and should be treated as a stale documentation reference. Use `tools/contract/runner-contract-service-regression.ps1` for the current xUnit suite.
 
 ### Scenario IDs and result logs
 
