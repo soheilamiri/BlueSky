@@ -448,7 +448,7 @@ their expected HTTP status and error codes.
 **Runner:** `tools/asset/runner-asset-update-api.ps1`  
 **Current status:** Runner and scenarios are implemented; execution evidence is pending.
 
-The runner requires an explicit Development write confirmation because it temporarily updates a real existing asset. It keeps the asset's status and type unchanged, so the run does not create an asset lifecycle status-history event. Its `finally` block restores the original AssetCode, Name, AssetType, Category, Description, and Status. The `UpdatedAt` timestamp will still be advanced by the update operation; this effect is logged. If restoration fails, the runner exits with failure and reports the affected asset ID.
+The runner requires an explicit Development write confirmation and selects only a dedicated test asset whose code starts with `ASTAPI-` or `TEST-`; it no longer selects an arbitrary inventory asset. It keeps the asset's status and type unchanged, so the run does not create an asset lifecycle status-history event. Its `finally` block restores the original AssetCode, Name, AssetType, Category, Description, and Status. The `UpdatedAt` timestamp will still be advanced by the update operation; this effect is logged. If restoration fails, the runner exits with failure and reports the affected asset ID.
 
 | Test ID | Expected behavior | Status |
 |---|---|---|
