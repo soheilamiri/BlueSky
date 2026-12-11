@@ -20,7 +20,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 | Registration HTTP API | `tools/asset/runner-asset-api-user.ps1` | 9 | Execution evidence not confirmed |
 | Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped |
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
-| Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 10 | Runtime evidence not confirmed; run after migration 007 is applied |
+| Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 11 | Runtime evidence not confirmed; run after migration 007 is applied |
 
 The scenario counts above are suite-local. They must not be added together as a count of unique test cases because some test IDs are reused by different endpoint runners.
 
@@ -377,7 +377,7 @@ their expected HTTP status and error codes.
 
 **Layer:** Application service + EF Core + PostgreSQL  
 **Harness:** \`tools/AssetAssignmentServiceCheck/\`  
-**Defined scenarios:** 10  
+**Defined scenarios:** 11  
 **Execution status:** Runtime evidence not confirmed. Apply \`database/migrations/007_contract_asset_assignments.sql\` before running.
 
 | Test ID | Test name | Main assertions | Recorded status |
@@ -447,7 +447,7 @@ The following capabilities are not proven by the existing passing results:
 | Asset update | No update endpoint/service or asset update suite is present | Not implemented / no tests |
 | Asset status lifecycle management | Status values are constrained and accepted at registration | No dedicated update/status-transition service or tests |
 | Asset deletion | Building deletion is restricted while assets exist | No asset deletion operation or lifecycle/history tests |
-| Contract-to-asset assignment | Migration, EF entities/configuration, service, Development routes, and a 10-scenario DB-backed harness are now present | Runtime harness execution remains pending; one-asset-to-multiple-contract policy is explicitly deferred |
+| Contract-to-asset assignment | Migration, EF entities/configuration, service, Development routes, and a 11-scenario DB-backed harness are now present | Runtime harness execution remains pending; one-asset-to-multiple-contract policy is explicitly deferred |
 | Concurrency | No asset registration concurrency scenario appears in the current suites | Concurrency behavior remains unverified |
 
 Important distinction: a status value being accepted at registration does not establish a status-transition workflow. Likewise, a database index existing does not establish that its behavior has been exercised by a test.
