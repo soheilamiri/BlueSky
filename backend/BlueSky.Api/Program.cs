@@ -37,6 +37,7 @@ builder.Services.AddScoped<ContractHistoryService>();
 builder.Services.AddScoped<AssetRegistrationService>();
 builder.Services.AddScoped<AssetListingService>();
 builder.Services.AddScoped<AssetDetailsService>();
+builder.Services.AddScoped<AssetAssignmentService>();
 builder.Services.AddScoped<IExternalIdentityResolver, ExternalIdentityResolver>();
 builder.Services.AddCountryCodeService();
 
@@ -260,6 +261,161 @@ if (app.Environment.IsDevelopment())
         };
     });
 
+    // Development-only contract asset-assignment endpoints. The acting-user
+    // header is accepted only in Development and is not production authentication.
+    app.MapGet("/api/v1/buildings/{buildingId:guid}/contracts/{contractId:guid}/asset-assignments", async (
+        Guid buildingId,
+        Guid contractId,
+        HttpRequest httpRequest,
+        AssetAssignmentService assignmentService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await assignmentService.ListAsync(
+            buildingId,
+            contractId,
+            actingUserId,
+            cancellationToken);
+
+        if (result.Succeeded)
+            return Results.Ok(result.Assignments);
+
+        return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
+    });
+
+    app.MapPost("/api/v1/buildings/{buildingId:guid}/contracts/{contractId:guid}/parking-assignments", async (
+        Guid buildingId,
+        Guid contractId,
+        CreateAssetAssignmentRequest request,
+        HttpRequest httpRequest,
+        AssetAssignmentService assignmentService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await assignmentService.AssignParkingAsync(
+            buildingId,
+            contractId,
+            actingUserId,
+            request,
+            cancellationToken);
+
+        if (result.Succeeded)
+        {
+            return Results.Created(
+                $"/api/v1/buildings/{buildingId}/contracts/{contractId}/asset-assignments",
+                result.Assignment);
+        }
+
+        return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
+    });
+
+    app.MapPost("/api/v1/buildings/{buildingId:guid}/contracts/{contractId:guid}/storage-assignments", async (
+        Guid buildingId,
+        Guid contractId,
+        CreateAssetAssignmentRequest request,
+        HttpRequest httpRequest,
+        AssetAssignmentService assignmentService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await assignmentService.AssignStorageAsync(
+            buildingId,
+            contractId,
+            actingUserId,
+            request,
+            cancellationToken);
+
+        if (result.Succeeded)
+        {
+            return Results.Created(
+                $"/api/v1/buildings/{buildingId}/contracts/{contractId}/asset-assignments",
+                result.Assignment);
+        }
+
+        return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
+    });
+
+    app.MapPatch("/api/v1/buildings/{buildingId:guid}/contracts/{contractId:guid}/parking-assignments/{assignmentId:guid}", async (
+        Guid buildingId,
+        Guid contractId,
+        Guid assignmentId,
+        CloseAssetAssignmentRequest request,
+        HttpRequest httpRequest,
+        AssetAssignmentService assignmentService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await assignmentService.CloseParkingAsync(
+            buildingId,
+            contractId,
+            assignmentId,
+            actingUserId,
+            request,
+            cancellationToken);
+
+        return result.Succeeded
+            ? Results.Ok(result.Assignment)
+            : MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
+    });
+
+    app.MapPatch("/api/v1/buildings/{buildingId:guid}/contracts/{contractId:guid}/storage-assignments/{assignmentId:guid}", async (
+        Guid buildingId,
+        Guid contractId,
+        Guid assignmentId,
+        CloseAssetAssignmentRequest request,
+        HttpRequest httpRequest,
+        AssetAssignmentService assignmentService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await assignmentService.CloseStorageAsync(
+            buildingId,
+            contractId,
+            assignmentId,
+            actingUserId,
+            request,
+            cancellationToken);
+
+        return result.Succeeded
+            ? Results.Ok(result.Assignment)
+            : MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
+    });
+
     // Development-only provisioning endpoint. It is not mapped in other environments.
     app.MapPost("/api/v1/buildings", async (
         CreateBuildingRequest request,
@@ -354,3 +510,19 @@ static string GetRequiredEnvironmentVariable(string name)
         ?? throw new InvalidOperationException(
             $"Required environment variable '{name}' is not configured.");
 }
+
+
+static IResult MapAssetAssignmentError(string errorCode, string message)
+    => errorCode switch
+    {
+        "forbidden" => Results.Json(
+            new { error = errorCode, message },
+            statusCode: StatusCodes.Status403Forbidden),
+        "building_not_found" or "contract_not_found" or
+        "asset_not_found" or "assignment_not_found" =>
+            Results.NotFound(new { error = errorCode, message }),
+        "contract_not_assignable" or "asset_type_mismatch" or
+        "duplicate_asset_assignment" or "assignment_already_closed" =>
+            Results.Conflict(new { error = errorCode, message }),
+        _ => Results.BadRequest(new { error = errorCode, message })
+    };
