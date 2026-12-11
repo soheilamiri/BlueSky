@@ -74,6 +74,8 @@ $results = New-Object System.Collections.Generic.List[object]
 $report = New-Object System.Collections.Generic.List[string]
 $adminToken = $null
 $nonAdminToken = $null
+$adminSecure = $null
+$nonAdminSecure = $null
 $tamperedToken = $null
 $finalStatus = "BLOCKED"
 
@@ -181,7 +183,6 @@ try {
     Write-Report "Access tokens are entered as SecureString and are never written to the report."
 
     # A Development API exposes this diagnostic route; a production/non-Development API must not.
-    $diagnostic = Invoke-SecurityRequest -Token "" 
     $diagnosticRequest = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get,"$($BaseUrl.TrimEnd('/'))/diagnostics/ef-model")
     $diagnosticResponse = $null
     try {
@@ -235,6 +236,8 @@ finally {
     $adminToken = $null
     $nonAdminToken = $null
     $tamperedToken = $null
+    if ($null -ne $adminSecure) { $adminSecure.Dispose() }
+    if ($null -ne $nonAdminSecure) { $nonAdminSecure.Dispose() }
     if (Test-Path -LiteralPath $reportPath) {
         Write-Report "Finished: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
         $report | Out-File -LiteralPath $reportPath -Encoding utf8
