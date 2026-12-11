@@ -20,6 +20,7 @@ var connectionString = new NpgsqlConnectionStringBuilder
 
 var timeProvider = TimeProvider.System;
 var results = new List<(string Id, string Description, string Status, string Detail)>();
+Console.WriteLine("__TESTS_STARTED__=true");
 
 await Run(
     "AST-ASG-SVC-001",
