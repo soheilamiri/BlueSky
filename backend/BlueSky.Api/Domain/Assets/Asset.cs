@@ -27,4 +27,10 @@ public sealed class Asset
     public DateTimeOffset UpdatedAt { get; set; }
 
     public Building Building { get; set; } = null!;
+
+    public ICollection<BlueSky.Api.Domain.Contracts.ContractParkingAssignment> ParkingAssignments { get; set; }
+        = new List<BlueSky.Api.Domain.Contracts.ContractParkingAssignment>();
+
+    public ICollection<BlueSky.Api.Domain.Contracts.ContractStorageAssignment> StorageAssignments { get; set; }
+        = new List<BlueSky.Api.Domain.Contracts.ContractStorageAssignment>();
 }
