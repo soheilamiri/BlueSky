@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$SshHost = $env:BLUESKY_SSH_HOST,
-    [string]$SshUser = $env:BLUESKY_SSH_USER,
+    [string]$SshHost = if ($env:BLUESKY_SSH_HOST) { $env:BLUESKY_SSH_HOST } else { '172.27.98.92' },
+    [string]$SshUser = if ($env:BLUESKY_SSH_USER) { $env:BLUESKY_SSH_USER } else { 'sysadmin' },
     [ValidateRange(1, 65535)][int]$SshPort = 22,
     [ValidatePattern('^[A-Za-z0-9_.-]+$')][string]$ContainerName = 'bluesky_backend',
     [ValidatePattern('^[A-Za-z0-9_./-]+$')][string]$RemoteRepoPath = '/workspace'
@@ -143,7 +143,7 @@ $remoteInnerScript = $remoteInnerScript.Trim()
     if (-not $hasValidSummary -or -not $hasExpectedRows) {
         if ($remoteExitCode -eq 0) {
             $finalStatus = 'INVALID'
-            Write-RunLog -Level 'WARN' -Message 'The process exited successfully but did not produce all six unique scenario rows and a valid TOTAL summary.'
+            Write-RunLog -Level 'WARN' -Message 'The process exited successfully but did not produce all twelve unique scenario rows and a valid TOTAL summary.'
         } else {
             $finalStatus = 'FAIL'
             Write-RunLog -Level 'FAIL' -Message "The remote harness failed before producing a complete, verifiable summary. Exit code: $remoteExitCode."
@@ -175,7 +175,7 @@ finally {
         Write-RunLog "Evidence log: $logPath"
     }
     Write-Host ''
-    Write-Host 'ASSET LISTING SERVICE INTEGRATION TEST SUMMARY' -ForegroundColor Cyan
+    Write-Host 'ASSET UPDATE SERVICE INTEGRATION TEST SUMMARY' -ForegroundColor Cyan
     Write-Host ('Runner:  {0}' -f $runnerId)
     $statusColor = if ($finalStatus -eq 'PASS') { 'Green' } elseif ($finalStatus -eq 'FAIL' -or $finalStatus -eq 'INVALID') { 'Red' } else { 'Yellow' }
     Write-Host ('Status:  {0}' -f $finalStatus) -ForegroundColor $statusColor
