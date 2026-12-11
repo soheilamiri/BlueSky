@@ -426,7 +426,7 @@ The test suite deliberately does not enforce or test whether one physical parkin
 **Service:** \`AssetUpdateService.UpdateAsync\`  
 **Endpoint:** \`PUT /api/v1/buildings/{buildingId}/assets/{assetId}\` (Development only)  
 **Harness:** \`tools/AssetUpdateServiceCheck/AssetUpdateServiceCheck.csproj\`  
-**Remote runner:** \`tools/runner-asset-update-service-integrity.ps1\`  
+**Remote runner:** \`tools/asset/runner-asset-update-service-integrity.ps1\`  
 **Defined scenarios:** 14  
 **Execution status:** **14/14 PASS** — completed on 2026-12-12 from 00:45:03 to 00:45:16 (+03:30). The first three attempts were blocked before test startup; the fourth completed all 12 service and two database scenarios with exit code 0. Migrations 007 and 008 were already applied.
 
@@ -449,74 +449,9 @@ The test suite deliberately does not enforce or test whether one physical parkin
 
 Each harness scenario creates its fixtures inside a transaction and rolls them back. It does not leave permanent test buildings, users, assets, assignments, or status-history rows.
 
-### 10.1 Execution attempts — 2026-12-12
+### 10.1 Detailed execution record
 
-**Attempt 1**
-
-| Field | Recorded result |
-|---|---|
-| Runner | `tools/runner-asset-update-service-integrity.ps1` |
-| Start time | 2026-12-12 00:16:52 (+03:30) |
-| Result | **BLOCKED** |
-| Remote exit code | `2` |
-| Scenario count | `0/14` |
-| Remote branch / commit / database / .NET | All reported as `unknown` |
-| Interpretation | The remote test-start marker was not received. This is a pre-test startup failure, not 14 failing scenarios and not a test pass. The summary did not identify which remote preflight stage stopped execution. |
-
-**Attempt 2**
-
-| Field | Recorded result |
-|---|---|
-| Runner | `tools/runner-asset-update-service-integrity.ps1` |
-| Start time | 2026-12-12 00:25:50 (+03:30) |
-| Result | **BLOCKED** |
-| Remote exit code | `30` |
-| Scenario count | `0/14` |
-| Remote diagnostic | `__DOCKER_INSPECT_ERROR__=true` |
-| Interpretation | The SSH host's Docker-inspection preflight returned a non-zero status even though its captured output was the string `true`. No container command or test harness was started. The recorded output did not contain the Docker command's exit code, context, server version, or matching container listing, so the underlying Docker/remote-shell cause remained undetermined. |
-
-**Attempt 3**
-
-| Field | Recorded result |
-|---|---|
-| Runner | `tools/runner-asset-update-service-integrity.ps1` |
-| Start time | 2026-12-12 00:31:25 (+03:30) |
-| Result | **BLOCKED** |
-| Remote exit code | `2` |
-| Scenario count | `0/14` |
-| Remote diagnostic | `bash: -c: line 44: syntax error: unexpected end of file from `if` command on line 37` |
-| Interpretation | The SSH host started parsing the remote preflight command, but nested shell quoting corrupted the submitted script. The error points to the final Docker-exec `if` block; the test container and harness were not started. |
-
-**Attempt 4 — successful execution**
-
-| Field | Recorded result |
-|---|---|
-| Runner start | 2026-12-12 00:45:03 (+03:30) |
-| Runner completion | 2026-12-12 00:45:16 (+03:30) |
-| Result | **PASS** |
-| Remote exit code | `0` |
-| Scenarios | **14/14 PASS; 0/14 FAIL** |
-| Git branch | `feature/mvp1-database-foundation` |
-| Tested source commit | `60b4a7f99fdbd24832a623445a7b70307e6b4253` |
-| Database | `bluesky` |
-| .NET SDK | `10.0.404` |
-| Backend container | `bluesky_backend` |
-| PostgreSQL container | `bluesky_postgres` |
-| Evidence log | `tools/asset/results/runner-asset-update-service-integrity-20261212-004503.log` (Windows local path: `C:\Users\Soheil\BlueSky\tools\asset\results\runner-asset-update-service-integrity-20261212-004503.log`) |
-
-All twelve `AST-UPD-SVC` scenarios and both `AST-UPD-DB` append-only history scenarios passed. The runner reported the remote branch, commit, database and .NET version, confirmed `__TESTS_STARTED__=true`, printed one result for every expected scenario ID, and ended with `TOTAL: 14/14 PASS; 0/14 FAIL`.
-
-The three earlier attempts remain recorded as startup blockers for troubleshooting history only. The fourth attempt validates the service/test source at the tested commit. The branch/commit metadata is retained above so this evidence remains reproducible and traceable.
-
-The runner fixes were applied in sequence: commit `7bc0170` added base64 transport for the container-side script and remote output logging; commit `276155e` added Docker context/exit diagnostics; commit `b5c0f0f` attempted to base64-encode the complete SSH-side preflight script to work around nested-shell quoting, but the subsequent remote attempt still exposed shell parsing problems. The runner was then replaced cleanly in commit `8410485` using the known-working `tools/asset/runner-asset-listing-api.ps1` pattern: a shared-style `Invoke-RemoteCommand` helper invokes SSH directly; separate direct SSH commands inspect both containers; the Git branch/commit are read from the Docker `/workspace` bind-mount source on the host; and the container-side DB/.NET preflight and test script is Base64-encoded and piped to `docker exec -i <backend-container> sh`. The current container-side script passed a local `bash -n` syntax check. The fourth attempt above succeeded. The three earlier blocked attempts were pre-test infrastructure failures, not test failures.
-
-Run from the repository root in PowerShell 7:
-
-~~~powershell
-.\tools\runner-asset-update-service-integrity.ps1
-~~~
-
-The update endpoint accepts only the four BR-168 status values. No additional transition matrix or terminal rule for \`Retired\` is approved in the current business rules. Each actual status change appends one immutable row to \`asset_status_history\` in the same transaction as the asset update. Re-submitting the current status does not create a duplicate event.
+The attempt-by-attempt chronology, remote environment metadata, all fourteen scenario outcomes, evidence-log location, and scope limitations are maintained in [docs/development/test-result-asset.md](./test-result-asset.md). The latest successful execution is 14/14 PASS on 2026-12-12 at 00:45 (+03:30). The three earlier attempts were blocked before the harness started and are retained there as troubleshooting history.
 
 ## 11. Test ID naming and overlap
 
@@ -561,8 +496,8 @@ The following capabilities are not proven by the existing passing results:
 | Registration API behavior | Nine HTTP scenarios and an auto-discovering SSH wrapper are implemented | Runtime result not confirmed; successful POST leaves one persistent development test asset |
 | Listing API behavior | Historical run passed 5/5; runner now supports an opt-in temporary building/admin fixture that covers both optional cases | New 7/7 execution evidence pending; cleanup must be confirmed from the new log |
 | Detail API behavior | Five required HTTP scenarios passed on 2026-12-11; one optional cross-building scenario skipped in that historical run | Rerun the read-only runner; the database now has assets across multiple buildings, but no new execution evidence is recorded yet |
-| Asset update and lifecycle status | Development PUT endpoint, authorized update service, 12 service scenarios, and append-only status-history table are implemented | Runtime execution of all 12 service and 2 database scenarios is pending; transition graph and Retired terminal policy are not approved |
-| Asset status lifecycle management | Four BR-168 statuses accepted by update service; actual changes append an immutable event in the same transaction; history UPDATE/DELETE/TRUNCATE blocked by PostgreSQL | Runtime evidence for the new update service/database suite pending |
+| Asset update and lifecycle status | Development PUT endpoint, authorized update service, 12 service scenarios, and append-only status-history table are implemented | Service/database suite passed 14/14 on 2026-12-12; see [test-result-asset.md](./test-result-asset.md). HTTP PUT route coverage remains separate; no transition graph or Retired terminal policy is approved |
+| Asset status lifecycle management | Four BR-168 statuses accepted by update service; actual changes append an immutable event in the same transaction; history UPDATE/DELETE/TRUNCATE blocked by PostgreSQL | 14/14 service and UPDATE/DELETE database scenarios passed on 2026-12-12; a dedicated TRUNCATE scenario is not part of this harness |
 | Asset deletion | Building deletion is restricted while assets exist | No asset deletion operation or lifecycle/history tests |
 | Contract-to-asset assignment | Migration, EF entities/configuration, service, Development routes, and a 14-scenario DB-backed harness are now present | Runtime harness execution remains pending; one-asset-to-multiple-contract policy is explicitly deferred |
 | Concurrency | No asset registration concurrency scenario appears in the current suites | Concurrency behavior remains unverified |
@@ -636,7 +571,7 @@ A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5
 - `tools/asset/runner-asset-registration-api.ps1`
 - `tools/asset/runner-asset-listing-api.ps1`
 - `tools/asset/runner-asset-detail-api.ps1`
-- `tools/runner-asset-update-service-integrity.ps1`
+- `tools/asset/runner-asset-update-service-integrity.ps1`
 - `tools/runner-asset-listing-service-integrity.ps1`
 
 ### Supporting test documentation
