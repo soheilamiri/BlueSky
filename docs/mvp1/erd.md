@@ -1,8 +1,8 @@
 # BlueSky — MVP1 Entity Relationship Model
 
-**Version:** 1.4  
+**Version:** 1.5  
 **Status:** Logical data model; physical PostgreSQL design baseline  
-**Date:** 2026-12-07
+**Date:** 2026-12-11
 
 ## 1. Purpose and design principles
 
@@ -83,7 +83,7 @@ Rules:
 - Asset types are `General`, `ParkingSpace`, and `StorageUnit`. Categories are `Infrastructure`, `Safety`, `Electrical`, `Mechanical`, `IT`, `Furniture`, `Appliance`, and `Other`. Categories are independent of asset type.
 - Asset statuses are `Active`, `UnderMaintenance`, `Inactive`, and `Retired`.
 - In MVP1, only `ParkingSpace` and `StorageUnit` assets are eligible for contract assignment. `General` assets are inventory-only and cannot be assigned to contracts. The assignment tables must validate asset type and same-building ownership.
-- A contract may have multiple parking and storage assignments. Each parking space and storage unit may have at most one active assignment at a time. Assigned assets must belong to the same building as the contract apartment.
+- A contract may have multiple parking and storage assignments. Whether the same parking space or storage unit may be assigned to different contracts over overlapping active periods is explicitly deferred (see business-rules.md). Do not enforce an asset-wide one-active-assignment constraint until that decision is approved. Assigned assets must belong to the same building as the contract apartment.
 - Asset assignment changes close the prior row by setting its inclusive `valid_to` date and create a new row; preserve history. A null `valid_to` denotes an open assignment period.
 - Each assignment carries `building_id`; composite foreign keys require its contract and asset to belong to that same building. Database triggers require `ParkingSpace` in `contract_parking_assignments` and `StorageUnit` in `contract_storage_assignments`; an asset's type cannot change after assignment history exists.
 - One open assignment for the same asset/contract pair is allowed. Whether the same physical asset may have overlapping open assignments to different contracts remains a deferred decision; no asset-wide uniqueness/exclusion constraint is applied until that decision is approved.
