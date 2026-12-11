@@ -169,7 +169,7 @@ try {
     New-Item -ItemType File -Path $script:RunLogPath -Force | Out-Null
 
     Write-RunLog "Starting guarded asset PUT API verification."
-    Write-RunLog "A single existing asset will be temporarily modified and restored; lifecycle status and asset type will not be changed."
+    Write-RunLog "A single dedicated test asset (ASTAPI-* or TEST- code) will be temporarily modified and restored; lifecycle status and asset type will not be changed."
     Write-RunLog "Explicit write confirmation: $ConfirmTemporaryAssetWrite."
     Write-RunLog "Target SSH: ${SshUser}@${SshHost}:$SshPort; expected branch: $ExpectedBranch; database: $ExpectedDatabaseName."
 
@@ -213,7 +213,9 @@ target AS MATERIALIZED (
            asset.created_at, asset.updated_at
     FROM public.buildings AS building
     INNER JOIN active_assignments AS assignment ON assignment.building_id = building.id
-    INNER JOIN public.assets AS asset ON asset.building_id = building.id
+    INNER JOIN public.assets AS asset
+        ON asset.building_id = building.id
+       AND (asset.asset_code ILIKE 'ASTAPI-%' OR asset.asset_code ILIKE 'TEST-%')
     ORDER BY building.created_at, building.id, asset.asset_code, asset.id
     LIMIT 1
 )
