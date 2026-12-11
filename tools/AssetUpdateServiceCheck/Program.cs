@@ -417,6 +417,7 @@ async Task<Guid> CreateContract(
         """);
 
     var validFrom = GetHelsinkiDate();
+    var contractCode = $"UPDTEST{Guid.NewGuid():N}";
     return await ScalarGuid(
         connection, transaction,
         """
@@ -430,8 +431,8 @@ async Task<Guid> CreateContract(
         """,
         ("building", fixture.BuildingId),
         ("issuer", issuerId),
-        ("contract_id", $"UPDTEST{Guid.NewGuid():N}"),
-        ("normalized", $"UPDTEST{Guid.NewGuid():N}".ToUpperInvariant()),
+        ("contract_id", contractCode),
+        ("normalized", contractCode.ToUpperInvariant()),
         ("apartment", apartmentId),
         ("valid_from", validFrom),
         ("valid_to", validFrom.AddYears(1)));
