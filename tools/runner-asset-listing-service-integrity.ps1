@@ -16,7 +16,8 @@ $ErrorActionPreference = "Stop"
 $runnerId = "runner-asset-listing-service-integrity"
 $scenarioIds = @(
     "AST-LIST-001", "AST-LIST-002", "AST-LIST-003",
-    "AST-LIST-004", "AST-LIST-005", "AST-LIST-006"
+    "AST-LIST-004", "AST-LIST-005", "AST-LIST-006",
+    "AST-LIST-007", "AST-LIST-008", "AST-LIST-009", "AST-LIST-010"
 )
 $runId = Get-Date -Format "yyyyMMdd-HHmmss"
 $resultsDirectory = Join-Path $PSScriptRoot "asset/results"
@@ -98,7 +99,7 @@ try {
     New-Item -ItemType File -Path $logPath -Force | Out-Null
 
     Write-RunLog "Runner: $runnerId"
-    Write-RunLog "Purpose: execute the six AssetListingService integration scenarios."
+    Write-RunLog "Purpose: execute the ten AssetListingService integration scenarios."
     Write-RunLog ("SSH target: {0}@{1}:{2}" -f $SshUser, $SshHost, $SshPort)
     Write-RunLog "Backend container: $ContainerName"
     Write-RunLog "PostgreSQL container: $DatabaseContainerName"
@@ -265,7 +266,7 @@ dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csp
 
     $duplicates = @($scenarioResults | Group-Object Id | Where-Object { $_.Count -gt 1 })
     $unexpected = @($scenarioResults | Where-Object { $_.Id -notin $scenarioIds })
-    $complete = $scenarioResults.Count -eq 6 -and $duplicates.Count -eq 0 -and $unexpected.Count -eq 0
+    $complete = $scenarioResults.Count -eq 10 -and $duplicates.Count -eq 0 -and $unexpected.Count -eq 0
 
     if (-not $complete -or $summaryCount -ne 1 -or $null -eq $summary) {
         $finalStatus = "INVALID"
@@ -273,10 +274,10 @@ dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csp
     }
     elseif (
         @($scenarioResults | Where-Object { $_.Status -ne "PASS" }).Count -ne 0 -or
-        $summary.Passed -ne 6 -or
-        $summary.TotalForPass -ne 6 -or
+        $summary.Passed -ne 10 -or
+        $summary.TotalForPass -ne 10 -or
         $summary.Failed -ne 0 -or
-        $summary.TotalForFail -ne 6 -or
+        $summary.TotalForFail -ne 10 -or
         $remoteExitCode -ne 0
     ) {
         $finalStatus = "FAIL"
@@ -284,7 +285,7 @@ dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csp
     }
     else {
         $finalStatus = "PASS"
-        Write-RunLog -Level "PASS" -Message "All six AST-LIST scenarios passed."
+        Write-RunLog -Level "PASS" -Message "All ten AST-LIST scenarios passed."
     }
 }
 catch {
