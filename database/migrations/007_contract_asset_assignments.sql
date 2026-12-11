@@ -190,7 +190,7 @@ EXECUTE FUNCTION public.validate_contract_storage_assignment_asset_type();
 CREATE FUNCTION public.validate_contract_parking_assignment_period()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-AS $
+AS $$
 DECLARE
     contract_valid_from DATE;
     contract_valid_to DATE;
@@ -227,7 +227,7 @@ BEGIN
 
     RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER trg_contract_parking_assignments_contract_period
 BEFORE INSERT OR UPDATE OF building_id, contract_id, valid_from, valid_to
@@ -238,7 +238,7 @@ EXECUTE FUNCTION public.validate_contract_parking_assignment_period();
 CREATE FUNCTION public.validate_contract_storage_assignment_period()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-AS $
+AS $$
 DECLARE
     contract_valid_from DATE;
     contract_valid_to DATE;
@@ -275,7 +275,7 @@ BEGIN
 
     RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER trg_contract_storage_assignments_contract_period
 BEFORE INSERT OR UPDATE OF building_id, contract_id, valid_from, valid_to
