@@ -276,7 +276,7 @@ Contract history, renewals, asset assignments, and expiration notifications work
 - Asset registration, listing, detail, update, and assignment routes are currently mapped only in the Development environment and use `X-Development-Acting-User-Id`. This is a test identity mechanism, not production authentication.
 - Step 4.8 adds separate `contract_parking_assignments` and `contract_storage_assignments` history tables, same-building composite foreign keys, asset-type and contract-period triggers, effective contract lifecycle validation, assignment creation/listing/closure service operations, and Development API routes. The new 14-scenario service/database harness has not yet been executed.
 - Asset lifecycle changes append to `asset_status_history` in the same transaction as the `assets` row update. The history is append-only at the database layer, and records the status before/after, acting Building Administrator, and change timestamp. Migration 008 creates the table and trigger.
-- The asset update/lifecycle service and status-history database suite passed all 14 scenarios on 2026-12-12 using branch `feature/mvp1-database-foundation`, tested source commit `60b4a7f99fdbd24832a623445a7b70307e6b4253`, database `bluesky`, and .NET SDK `10.0.404`. Evidence: `tools/asset/results/runner-asset-update-service-integrity-20261212-004503.log`. Three prior runner-startup blockers are retained in the asset test catalogue as troubleshooting history. Registry filtering or pagination, production authentication, listing-service and registration-API runtime confirmation, and the fixture-enabled optional HTTP scenarios remain incomplete.
+- The asset update/lifecycle service and status-history database suite passed all 14 scenarios on 2026-12-12 using branch `feature/mvp1-database-foundation`, tested source commit `60b4a7f99fdbd24832a623445a7b70307e6b4253`, database `bluesky`, and .NET SDK `10.0.404`. Detailed execution record: `docs/development/test-result-asset.md`, including the local evidence-log path and the three prior runner-startup blockers. Registry filtering or pagination, production authentication, listing-service and registration-API runtime confirmation, and the fixture-enabled optional HTTP scenarios remain incomplete.
 - No destructive asset-delete operation has been introduced. The schema provides lifecycle statuses, including `Retired`; any future lifecycle operation must preserve assignment and audit history.
 - Contract service test records cover creation, renewal, history, and database integrity. Broader uniqueness, concurrency, and notification testing remains pending.
 
@@ -466,7 +466,7 @@ The following results have been recorded in project test documentation. They are
 | Asset service registration | 8/8 passing | Registration service test record; does not establish complete registry management or asset assignment functionality |
 | Asset listing API | 5/5 executed | HTTP integration run on 2026-12-11; two optional fixture-dependent scenarios skipped |
 | Asset detail API | 5/5 executed | HTTP integration run on 2026-12-11; one optional cross-building asset scenario skipped in that historical run; a new rerun is pending |
-| Asset update/lifecycle service and database | 14 scenarios defined | First execution attempt on 2026-12-12 was BLOCKED before test startup (0/14 scenarios; remote exit 2); runner diagnostics updated, rerun pending |
+| Asset update/lifecycle service and database | 14 scenarios defined | **14/14 executed PASS** on 2026-12-12; tested source commit `60b4a7f99fdbd24832a623445a7b70307e6b4253`; detailed record in `docs/development/test-result-asset.md` |
 | Asset listing service | 6 scenarios defined | Existing remote runner is available; runtime execution pending |
 | Asset registration API | 9 scenarios defined | Auto-discovering SSH wrapper added; runtime execution pending; positive POST leaves one development test asset |
 | Asset assignment service/database | 10 scenarios defined | New Step 4.8 integration harness; runtime execution not yet confirmed |
@@ -475,7 +475,7 @@ The following results have been recorded in project test documentation. They are
 ### Verification caveats
 
 - Test results in this guide are based on recorded runner output and project evidence supplied on 2026-12-12; this documentation update did not independently rerun the suites.
-- Some older contract/asset test documents may still contain inconsistent scope or test-status statements. Use `docs/development/asset-detail-api-tests.md` as the canonical asset test inventory and execution record.
+- Some older contract/asset test documents may still contain inconsistent scope or test-status statements. Use `docs/development/asset-detail-api-tests.md` as the canonical asset test inventory, and `docs/development/test-result-asset.md` as the detailed asset update/lifecycle execution report.
 - The xUnit test inventory and recorded execution count need reconciliation.
 - Identity resolver test cases exist in source, but their execution is not confirmed by the reviewed evidence.
 - Full cross-module regression and unified test orchestration remain incomplete.
@@ -506,7 +506,7 @@ The project documentation contains different statements:
 
 ### 7.3 Asset testing coverage
 
-Use `docs/development/asset-detail-api-tests.md` as the canonical asset test inventory and execution record. The latest recorded evidence distinguishes the test layers:
+Use `docs/development/asset-detail-api-tests.md` as the canonical asset test inventory, and `docs/development/test-result-asset.md` as the detailed asset update/lifecycle execution report. The latest recorded evidence distinguishes the test layers:
 
 - Asset registration service: 8/8 PASS.
 - Asset update/lifecycle service and status-history database checks: 14/14 PASS on 2026-12-12. The tested source commit was `60b4a7f99fdbd24832a623445a7b70307e6b4253`.
