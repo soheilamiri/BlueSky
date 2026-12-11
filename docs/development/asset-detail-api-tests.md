@@ -20,7 +20,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 | Registration HTTP API | `tools/asset/runner-asset-api-user.ps1` | 9 | Execution evidence not confirmed |
 | Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped |
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
-| Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 11 | Runtime evidence not confirmed; run after migration 007 is applied |
+| Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 14 | Runtime evidence not confirmed; run after migration 007 is applied |
 
 The scenario counts above are suite-local. They must not be added together as a count of unique test cases because some test IDs are reused by different endpoint runners.
 
@@ -377,7 +377,7 @@ their expected HTTP status and error codes.
 
 **Layer:** Application service + EF Core + PostgreSQL  
 **Harness:** \`tools/AssetAssignmentServiceCheck/\`  
-**Defined scenarios:** 11  
+**Defined scenarios:** 14  
 **Execution status:** Runtime evidence not confirmed. Apply \`database/migrations/007_contract_asset_assignments.sql\` before running.
 
 | Test ID | Test name | Main assertions | Recorded status |
@@ -390,6 +390,9 @@ their expected HTTP status and error codes.
 | \`AST-ASG-SVC-006\` | Same asset cannot have duplicate open assignments to the same contract | \`duplicate_asset_assignment\`; one open history row remains | NOT TESTED |
 | \`AST-ASG-SVC-007\` | Closing an assignment preserves its row and a second close is rejected | \`valid_to\` is set; row remains; second close returns \`assignment_already_closed\` | NOT TESTED |
 | \`AST-ASG-SVC-008\` | Contract assignment listing returns both asset types | Both parking and storage rows are returned with asset details and periods | NOT TESTED |
+| `AST-ASG-SVC-009` | Scheduled contract accepts an assignment effective within its future validity period | Assignment succeeds with future `valid_from` | NOT TESTED |
+| `AST-ASG-SVC-010` | Effectively expired contract is rejected even when persisted status is stale | Lifecycle calculator returns `Expired`; no assignment is persisted | NOT TESTED |
+| `AST-ASG-SVC-011` | Revoked contract cannot receive a new asset assignment | `contract_not_assignable`; no assignment is persisted | NOT TESTED |
 | \`AST-ASG-DB-001\` | Database rejects a StorageUnit in the parking assignment table | Asset-type trigger rejects the insert with SQLSTATE \`23514\` | NOT TESTED |
 | \`AST-ASG-DB-002\` | Database rejects an asset reference from another building | Composite building relationship / trigger rejects the insert | NOT TESTED |
 | `AST-ASG-DB-003` | Database rejects an assignment period outside contract validity | Contract-period trigger rejects an out-of-range start date with SQLSTATE `23514` | NOT TESTED |
