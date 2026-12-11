@@ -1,11 +1,11 @@
 # BlueSky Backend — Automated Testing Framework
 
-**Version:** 1.1  
-**Status:** Framework scaffold committed; local execution pending  
+**Version:** 1.2  
+**Status:** xUnit test suites implemented for contract lifecycle/revocation, identity resolution, and contract-expiry notifications; current runtime verification pending  
 **Branch:** `feature/mvp1-database-foundation`  
 **Target framework:** .NET 10  
 **Test framework:** xUnit  
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-12
 
 ## 1. Purpose
 
@@ -19,7 +19,7 @@ A test is not PASS merely because its source compiles. Record PASS only after th
 |---|---|---|---|
 | Unit | Pure domain rules, date/time calculations, validation and state transitions | xUnit | No database, network or filesystem |
 | Service integration | EF Core queries, transaction boundaries and PostgreSQL-specific behaviour | xUnit + Npgsql + PostgreSQL | Dedicated test database only |
-| API integration | HTTP routing, request validation, dependency injection and authorization | ASP.NET Core integration test host (to be added when API testability is introduced) | In-memory host; dedicated test database only when required |
+| API integration | HTTP routing, request validation, dependency injection and authorization | Not implemented yet; use the documented PowerShell HTTP runners for the existing Development API surface | Current remote Development API; tests must use an explicitly confirmed development database and isolated fixtures |
 | Existing database harnesses | Direct PostgreSQL constraint, rollback and concurrency verification | Existing .NET console harnesses | Explicitly selected local development DB; never production |
 
 Do not use EF Core InMemory as evidence that PostgreSQL constraints, exclusion constraints, triggers, locking or transaction behaviour work. It does not reproduce those PostgreSQL semantics.
@@ -106,7 +106,7 @@ Run one category after traits are assigned:
 dotnet test backend/BlueSky.Api.Tests/BlueSky.Api.Tests.csproj --filter "Category=Unit"
 ```
 
-The initial scaffold includes three tests for the controllable clock. These validate the test support utility, not contract lifecycle behaviour.
+The current test project defines 50 executable test cases: 9 contract lifecycle, 7 contract revocation, 9 external identity resolver, 17 notification scheduler/worker (including five theory cases), 5 email provider adapter, and 3 controllable-clock test cases. The database-backed suites require PostgreSQL and the corresponding migrations. Their source definitions do not count as passing execution evidence.
 
 ## 6. Tool inventory
 
