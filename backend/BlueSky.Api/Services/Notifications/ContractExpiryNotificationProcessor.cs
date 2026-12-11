@@ -101,8 +101,10 @@ public sealed class ContractExpiryNotificationProcessor(
         var now = timeProvider.GetUtcNow();
         var leaseToken = Guid.NewGuid();
 
-        await using var transaction =
-            await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
+        var transaction = dbContext.Database.CurrentTransaction
+            ?? await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var ownedTransaction = ownsTransaction ? transaction : null;
 
         var candidates = await dbContext.NotificationOutbox
             .FromSqlInterpolated($"""
@@ -122,7 +124,8 @@ public sealed class ContractExpiryNotificationProcessor(
 
         if (item is null)
         {
-            await transaction.CommitAsync(cancellationToken);
+            if (ownsTransaction)
+                await transaction.CommitAsync(cancellationToken);
             return null;
         }
 
@@ -137,7 +140,8 @@ public sealed class ContractExpiryNotificationProcessor(
             WHERE id = {item.Id};
             """, cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
+        if (ownsTransaction)
+            await transaction.CommitAsync(cancellationToken);
 
         item.Status = "Processing";
         item.AttemptCount += 1;
@@ -272,8 +276,10 @@ public sealed class ContractExpiryNotificationProcessor(
         CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        await using var transaction =
-            await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
+        var transaction = dbContext.Database.CurrentTransaction
+            ?? await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var ownedTransaction = ownsTransaction ? transaction : null;
 
         var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE public.notification_outbox
@@ -284,7 +290,8 @@ public sealed class ContractExpiryNotificationProcessor(
 
         if (updated != 1)
         {
-            await transaction.RollbackAsync(cancellationToken);
+            if (ownsTransaction)
+                await transaction.RollbackAsync(cancellationToken);
             logger.LogWarning(
                 "Failure alert for reminder {NotificationId} was suppressed because its outbox lease changed.",
                 item.Id);
@@ -300,7 +307,8 @@ public sealed class ContractExpiryNotificationProcessor(
             CreatedAt = now
         });
         await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        if (ownsTransaction)
+            await transaction.CommitAsync(cancellationToken);
 
         logger.LogError(
             "Expiry reminder {NotificationId} failed after the 24-hour provider retry window.",
