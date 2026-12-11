@@ -60,6 +60,10 @@ await Run(
     "AST-ASG-DB-002",
     "Database rejects a cross-building asset reference",
     DatabaseRejectsCrossBuildingReference);
+await Run(
+    "AST-ASG-DB-003",
+    "Database rejects an assignment period outside contract validity",
+    DatabaseRejectsInvalidAssignmentPeriod);
 
 Console.WriteLine();
 Console.WriteLine("ASSET ASSIGNMENT SERVICE TEST SUMMARY");
@@ -392,6 +396,39 @@ async Task DatabaseRejectsCrossBuildingReference()
 
         Check(rejected,
             "PostgreSQL accepted an asset from another building.");
+    });
+}
+
+async Task DatabaseRejectsInvalidAssignmentPeriod()
+{
+    await WithFixture(async (_, connection, transaction, fixture) =>
+    {
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO public.contract_parking_assignments
+                (building_id, contract_id, parking_space_id, valid_from)
+            VALUES (@building, @contract, @asset, @valid_from);
+            """,
+            connection,
+            transaction);
+
+        command.Parameters.AddWithValue("building", fixture.BuildingId);
+        command.Parameters.AddWithValue("contract", fixture.ContractId);
+        command.Parameters.AddWithValue("asset", fixture.ParkingAssetId);
+        command.Parameters.AddWithValue("valid_from", fixture.ValidFrom.AddYears(2));
+
+        var rejected = false;
+        try
+        {
+            await command.ExecuteNonQueryAsync();
+        }
+        catch (PostgresException exception) when (exception.SqlState == "23514")
+        {
+            rejected = true;
+        }
+
+        Check(rejected,
+            "PostgreSQL accepted an assignment whose start date is after contract expiry.");
     });
 }
 
