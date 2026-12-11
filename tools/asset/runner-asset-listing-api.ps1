@@ -755,9 +755,10 @@ COMMIT;
     # of the casing supplied by the caller.
     if ($listPassed -and $assets.Count -gt 0) {
         $sampleAsset = $assets[0]
-        $filterQuery = "assetType=$([uri]::EscapeDataString(([string]$sampleAsset['assetType']).ToLowerInvariant()))" +
-            "&status=$([uri]::EscapeDataString(([string]$sampleAsset['status']).ToLowerInvariant()))" +
-            "&search=$([uri]::EscapeDataString(([string]$sampleAsset['assetCode']).ToLowerInvariant())"
+        $assetTypeFilter = [uri]::EscapeDataString(([string]$sampleAsset["assetType"]).ToLowerInvariant())
+        $statusFilter = [uri]::EscapeDataString(([string]$sampleAsset["status"]).ToLowerInvariant())
+        $assetCodeSearch = [uri]::EscapeDataString(([string]$sampleAsset["assetCode"]).ToLowerInvariant())
+        $filterQuery = "assetType=$assetTypeFilter&status=$statusFilter&search=$assetCodeSearch"
         $filteredResponse = Invoke-AssetGet -RequestBuildingId $buildingId -RequestActingUserId ([string]$actingUserId) -QueryString $filterQuery
         $filteredPassed = $filteredResponse.StatusCode -eq 200
         $filteredDetail = "GET $($filteredResponse.Uri)"
