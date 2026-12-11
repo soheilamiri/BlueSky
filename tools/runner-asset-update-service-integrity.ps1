@@ -154,7 +154,12 @@ rm -f "$script_file"
 exit "$result"
 '@
 $remoteCommand = $remoteCommand.Replace("__CONTAINER__", $ContainerName).Replace("__ENCODED_SCRIPT__", $encodedScript).Trim()
-    $sshArgs = @("-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-p", "$SshPort", "$SshUser@$SshHost", $remoteCommand)
+
+# Encode the complete SSH-side script too. This prevents the remote login shell
+# from reparsing embedded Docker format strings and nested quotes as shell syntax.
+$encodedRemoteCommand = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($remoteCommand))
+$sshCommand = "printf '%s' '$encodedRemoteCommand' | base64 -d | bash"
+    $sshArgs = @("-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-p", "$SshPort", "$SshUser@$SshHost", $sshCommand)
 
     $output = @(& $ssh.Source @sshArgs 2>&1)
     $remoteExitCode = $LASTEXITCODE
