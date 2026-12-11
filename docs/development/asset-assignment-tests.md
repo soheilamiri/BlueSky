@@ -54,6 +54,57 @@ The runner exits with:
 
 After execution, inspect the generated log in `tools/asset/results/`. Record the actual source commit, database, .NET SDK, scenario outcomes, remote exit code, and log path in the test result report. Do not mark Step 4.8 complete based on scenario definitions alone.
 
+## HTTP API coverage
+
+**Runner:** `tools/asset/runner-asset-assignment-api-user.ps1`  
+**Current execution status:** 10 HTTP scenarios are implemented; runtime execution is pending. The runner is restricted to a loopback BaseUrl and requires explicit Development and persistent-write confirmations.
+
+The runner requires:
+
+- An active Building Administrator in the target Development API.
+- A test contract in the selected building that is Active or Scheduled, plus its exact external Contract ID for confirmation.
+- A dedicated `ParkingSpace` asset and a dedicated `StorageUnit` asset in the same building; both asset codes must be confirmed exactly.
+- No existing open assignment of either selected asset to the selected contract.
+- A local SSH tunnel to the Development API if the API is hosted on the remote Docker host.
+
+| Test ID | Expected HTTP behavior | Status |
+|---|---|---|
+| AST-ASG-API-001 | Missing Development actor header returns 401. | PENDING |
+| AST-ASG-API-002 | User without an active Building Administrator assignment receives 403. | PENDING |
+| AST-ASG-API-003 | Parking assignment is created with HTTP 201 and a versioned `/api/v1` Location header. | PENDING |
+| AST-ASG-API-004 | Duplicate open assignment of the same parking asset to the same contract returns 409. | PENDING |
+| AST-ASG-API-005 | Storage assignment is created with HTTP 201 and a versioned `/api/v1` Location header. | PENDING |
+| AST-ASG-API-006 | Assignment listing returns both newly created open assignment rows. | PENDING |
+| AST-ASG-API-007 | Parking assignment is closed with HTTP 200 and retained as history. | PENDING |
+| AST-ASG-API-008 | Storage assignment is closed with HTTP 200 and retained as history. | PENDING |
+| AST-ASG-API-009 | Assignment listing returns both closed rows with their inclusive validity dates. | PENDING |
+| AST-ASG-API-010 | A second close attempt returns 409. | PENDING |
+
+Create a local SSH tunnel in a separate PowerShell terminal:
+
+```powershell
+ssh -N -L 8080:127.0.0.1:8080 sysadmin@172.27.98.92
+```
+
+Then run the HTTP suite from the repository root. Replace the sample values with the selected Development fixtures:
+
+```powershell
+.\tools\asset\runner-asset-assignment-api-user.ps1 `
+  -BaseUrl "http://127.0.0.1:8080" `
+  -BuildingId "<building-guid>" `
+  -ContractId "<contract-guid>" `
+  -ConfirmContractId "<exact-contract-id>" `
+  -ActingUserId "<active-building-admin-guid>" `
+  -ParkingAssetId "<parking-asset-guid>" `
+  -ConfirmParkingAssetCode "<exact-parking-asset-code>" `
+  -StorageAssetId "<storage-asset-guid>" `
+  -ConfirmStorageAssetCode "<exact-storage-asset-code>" `
+  -ConfirmDevelopmentTarget DEVELOPMENT `
+  -ConfirmPersistentWrite YES
+```
+
+The runner closes any open assignments it created (including unexpected duplicates) and verifies that none remain open for the two test asset IDs in this contract. The closed assignment rows are intentionally retained; the test does not delete history. Review cleanup output and the report under `tools/asset/results/`. Do not mark the HTTP layer PASS until the new 10-case execution log is reviewed.
+
 ## Deferred product decision
 
 Migration 007 and the assignment service intentionally do not prevent one physical parking or storage asset from being assigned to different contracts over overlapping periods. The current uniqueness rule only prevents duplicate open assignments for the same asset-contract pair.
