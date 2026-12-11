@@ -20,7 +20,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 | Registration HTTP API | `tools/asset/runner-asset-registration-api.ps1` (wrapper) + `runner-asset-api-user.ps1` | 9 | Auto-discovering SSH wrapper added; runtime evidence still not confirmed |
 | Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped in that run; opt-in temporary fixture mode now enables both |
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
-| Asset update/lifecycle service + PostgreSQL | `tools/AssetUpdateServiceCheck/` | 14 | Runtime evidence not confirmed; run after migrations 007 and 008 are applied |
+| Asset update/lifecycle service + PostgreSQL | `tools/AssetUpdateServiceCheck/` | 14 | **BLOCKED before test startup** — 2026-12-12; 0/14 scenarios; remote metadata was not emitted, exit code 2; runner diagnostics improved, rerun pending |
 | Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 14 | Runtime evidence not confirmed; run after migration 007 is applied |
 
 The scenario counts above are suite-local. They must not be added together as a count of unique test cases because some test IDs are reused by different endpoint runners.
@@ -30,7 +30,7 @@ The scenario counts above are suite-local. They must not be added together as a 
 - Database integrity: 8 executed, 8 passed, 0 failed.
 - Registration service: 8 executed, 8 passed, 0 failed.
 - Listing API: 5 executed, 5 passed, 0 failed; two optional scenarios were skipped.
-- The listing service (six scenarios) and registration API (nine scenarios) still have no confirmed runtime result in the reviewed project evidence. The new asset update/lifecycle suite defines 12 service scenarios and two append-only database scenarios; runtime evidence is pending. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped in that historical run. The new contract asset assignment suite defines 14 service/database scenarios; no execution record has yet been supplied.
+- The listing service (six scenarios) and registration API (nine scenarios) still have no confirmed runtime result in the reviewed project evidence. The asset update/lifecycle runner was attempted on 2026-12-12 but was blocked before test startup: 0/14 scenarios were reported, with remote exit code 2 and no branch/commit/database/.NET metadata. This is not a test failure; the cause was not identifiable from the summary output. Runner diagnostics and remote-script transport were improved in commit `7bc0170`; a rerun is pending. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped in that historical run. The new contract asset assignment suite defines 14 service/database scenarios; no execution record has yet been supplied.
 
 ---
 
@@ -427,7 +427,7 @@ The test suite deliberately does not enforce or test whether one physical parkin
 **Harness:** \`tools/AssetUpdateServiceCheck/AssetUpdateServiceCheck.csproj\`  
 **Remote runner:** \`tools/runner-asset-update-service-integrity.ps1\`  
 **Defined scenarios:** 14  
-**Execution status:** Runtime evidence not confirmed. Apply migrations 007 and 008 before running.
+**Execution status:** **BLOCKED before test startup** — first attempt on 2026-12-12 returned exit code 2 and reported 0/14 scenarios. The runner did not receive its branch, commit, database, or .NET metadata markers, and did not receive `__TESTS_STARTED__=true`. Therefore no scenario executed and no pass/fail result can be inferred. Migrations 007 and 008 are applied in the development database. The remote preflight diagnostics and script transport were improved in commit `7bc0170`; rerun is pending.
 
 | Test ID | Test name | Main assertions | Recorded status |
 |---|---|---|---|
@@ -447,6 +447,20 @@ The test suite deliberately does not enforce or test whether one physical parkin
 | \`AST-UPD-DB-002\` | Asset status history rejects deletes | PostgreSQL append-only trigger rejects DELETE with SQLSTATE \`55000\` | NOT TESTED |
 
 Each harness scenario creates its fixtures inside a transaction and rolls them back. It does not leave permanent test buildings, users, assets, assignments, or status-history rows.
+
+### 10.1 Execution attempt — 2026-12-12
+
+| Field | Recorded result |
+|---|---|
+| Runner | `tools/runner-asset-update-service-integrity.ps1` |
+| Start time | 2026-12-12 00:16:52 (+03:30) |
+| Result | **BLOCKED** |
+| Remote exit code | `2` |
+| Scenario count | `0/14` |
+| Remote branch / commit / database / .NET | All reported as `unknown` |
+| Interpretation | The remote test-start marker was not received. This is a pre-test startup failure, not 14 failing scenarios and not a test pass. The summary alone does not establish whether the SSH host, Docker/container preflight, or remote shell prevented script execution. |
+
+The runner was updated in commit `7bc0170` to transport the remote script through base64 over stdin, emit remote diagnostics in the console/log, and distinguish Docker, container, branch, database, and .NET preflight failures. The next run should provide a concrete blocker rather than silently leaving all metadata as `unknown`.
 
 Run from the repository root in PowerShell 7:
 
