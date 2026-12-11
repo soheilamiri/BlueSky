@@ -13,9 +13,21 @@ public sealed class AssetListingService(
     BlueSkyDbContext dbContext,
     TimeProvider timeProvider)
 {
+    // Kept for existing service callers. The API uses the query overload.
+    public Task<AssetListResult> ListAsync(
+        Guid buildingId,
+        Guid actingUserId,
+        CancellationToken cancellationToken)
+        => ListAsync(
+            buildingId,
+            actingUserId,
+            new AssetListQuery(),
+            cancellationToken);
+
     public async Task<AssetListResult> ListAsync(
         Guid buildingId,
         Guid actingUserId,
+        AssetListQuery query,
         CancellationToken cancellationToken)
     {
         if (buildingId == Guid.Empty || actingUserId == Guid.Empty)
@@ -23,6 +35,16 @@ public sealed class AssetListingService(
             return AssetListResult.Failure(
                 "invalid_request",
                 "Building and acting user identifiers are required.");
+        }
+
+        if (query.Page < 1 ||
+            query.PageSize is < 1 or > 100 ||
+            (long)(query.Page - 1) * query.PageSize > int.MaxValue ||
+            (query.SearchTerm?.Trim().Length ?? 0) > 100)
+        {
+            return AssetListResult.Failure(
+                "invalid_request",
+                "Page must be positive, PageSize must be between 1 and 100, the page offset must be supported, and SearchTerm cannot exceed 100 characters.");
         }
 
         var now = timeProvider.GetUtcNow();
@@ -71,11 +93,39 @@ public sealed class AssetListingService(
                 "The acting user is not an active administrator of this building.");
         }
 
-        var assets = await dbContext.Assets
+        var assetsQuery = dbContext.Assets
             .AsNoTracking()
-            .Where(asset => asset.BuildingId == buildingId)
+            .Where(asset => asset.BuildingId == buildingId);
+
+        if (!string.IsNullOrWhiteSpace(query.AssetType))
+        {
+            var assetType = query.AssetType.Trim();
+            assetsQuery = assetsQuery.Where(asset =>
+                asset.AssetType.ToLower() == assetType.ToLower());
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            var status = query.Status.Trim();
+            assetsQuery = assetsQuery.Where(asset =>
+                asset.Status.ToLower() == status.ToLower());
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.SearchTerm))
+        {
+            var searchTerm = query.SearchTerm.Trim().ToLowerInvariant();
+            assetsQuery = assetsQuery.Where(asset =>
+                asset.AssetCode.ToLower().Contains(searchTerm) ||
+                asset.Name.ToLower().Contains(searchTerm));
+        }
+
+        var totalCount = await assetsQuery.CountAsync(cancellationToken);
+
+        var assets = await assetsQuery
             .OrderBy(asset => asset.AssetCode)
             .ThenBy(asset => asset.Id)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
             .Select(asset => new AssetResponse(
                 asset.Id,
                 asset.BuildingId,
@@ -92,6 +142,6 @@ public sealed class AssetListingService(
         if (ownsTransaction)
             await transaction.CommitAsync(cancellationToken);
 
-        return AssetListResult.Success(assets);
+        return AssetListResult.Success(assets, totalCount, query.Page, query.PageSize);
     }
 }
