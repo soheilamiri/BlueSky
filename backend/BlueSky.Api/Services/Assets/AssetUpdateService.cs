@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using BlueSky.Api.Contracts.Assets;
 using BlueSky.Api.Data;
+using BlueSky.Api.Domain.Assets;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -191,6 +192,12 @@ public sealed class AssetUpdateService(
             }
         }
 
+        var previousStatus = asset.Status;
+        var statusChanged = !string.Equals(
+            previousStatus,
+            status,
+            StringComparison.Ordinal);
+
         asset.AssetCode = assetCode;
         asset.NormalizedAssetCode = assetCode.ToUpperInvariant();
         asset.Name = name;
@@ -201,6 +208,21 @@ public sealed class AssetUpdateService(
             : request.Description.Trim();
         asset.Status = status;
         asset.UpdatedAt = now;
+
+        if (statusChanged)
+        {
+            // Persist the status event in the same transaction as the asset
+            // update. Re-submitting the current status does not add noise.
+            dbContext.AssetStatusHistory.Add(new AssetStatusHistory
+            {
+                BuildingId = buildingId,
+                AssetId = assetId,
+                PreviousStatus = previousStatus,
+                NewStatus = status,
+                ChangedByUserId = actingUserId,
+                ChangedAt = now
+            });
+        }
 
         try
         {
