@@ -83,6 +83,7 @@ builder.Services.AddScoped<ContractLifecycleCalculator>();
 builder.Services.AddScoped<ContractCreationService>();
 builder.Services.AddScoped<ContractRenewalService>();
 builder.Services.AddScoped<ContractHistoryService>();
+builder.Services.AddScoped<ContractRevocationService>();
 builder.Services.AddScoped<AssetRegistrationService>();
 builder.Services.AddScoped<AssetListingService>();
 builder.Services.AddScoped<AssetDetailsService>();
@@ -183,332 +184,347 @@ if (app.Environment.IsDevelopment())
             .ToList();
         return Results.Ok(relationships);
     });
-
 }
 var apiGroup = app.MapGroup("/api/v1");
 if (!app.Environment.IsDevelopment()) apiGroup.RequireAuthorization("BlueSkyUser");
-    // Production identity comes from a validated JWT; Development uses the test-only acting-user header.
-    apiGroup.MapGet("/buildings/{buildingId:guid}/assets/{assetId:guid}", async (
-        Guid buildingId,
-        Guid assetId,
-        HttpRequest httpRequest,
-        AssetDetailsService assetService,
-        CancellationToken cancellationToken) =>
+// Production identity comes from a validated JWT; Development uses the test-only acting-user header.
+apiGroup.MapGet("/buildings/{buildingId:guid}/assets/{assetId:guid}", async (
+    Guid buildingId,
+    Guid assetId,
+    HttpRequest httpRequest,
+    AssetDetailsService assetService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await assetService.GetAsync(
+        buildingId,
+        assetId,
+        actingUserId.Value,
+        cancellationToken);
+    if (result.Succeeded)
+        return Results.Ok(result.Asset);
+    return result.ErrorCode switch
     {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await assetService.GetAsync(
-            buildingId,
-            assetId,
-            actingUserId.Value,
-            cancellationToken);
-        if (result.Succeeded)
-            return Results.Ok(result.Asset);
-        return result.ErrorCode switch
-        {
-            "forbidden" => Results.Json(
-                new { error = result.ErrorCode, message = result.ErrorMessage },
-                statusCode: StatusCodes.Status403Forbidden),
-            "building_not_found" or "asset_not_found" => Results.NotFound(
-                new { error = result.ErrorCode, message = result.ErrorMessage }),
-            _ => Results.BadRequest(
-                new { error = result.ErrorCode, message = result.ErrorMessage })
-        };
-    });
-    // Production identity comes from a validated JWT; Development uses the test-only acting-user header.
-    apiGroup.MapPut("/buildings/{buildingId:guid}/assets/{assetId:guid}", async (
-        Guid buildingId,
-        Guid assetId,
-        UpdateAssetRequest request,
-        HttpRequest httpRequest,
-        AssetUpdateService assetService,
-        CancellationToken cancellationToken) =>
+        "forbidden" => Results.Json(
+            new { error = result.ErrorCode, message = result.ErrorMessage },
+            statusCode: StatusCodes.Status403Forbidden),
+        "building_not_found" or "asset_not_found" => Results.NotFound(
+            new { error = result.ErrorCode, message = result.ErrorMessage }),
+        _ => Results.BadRequest(
+            new { error = result.ErrorCode, message = result.ErrorMessage })
+    };
+});
+// Production identity comes from a validated JWT; Development uses the test-only acting-user header.
+apiGroup.MapPut("/buildings/{buildingId:guid}/assets/{assetId:guid}", async (
+    Guid buildingId,
+    Guid assetId,
+    UpdateAssetRequest request,
+    HttpRequest httpRequest,
+    AssetUpdateService assetService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await assetService.UpdateAsync(
+        buildingId,
+        assetId,
+        actingUserId.Value,
+        request,
+        cancellationToken);
+    if (result.Succeeded)
+        return Results.Ok(result.Asset);
+    return result.ErrorCode switch
     {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await assetService.UpdateAsync(
-            buildingId,
-            assetId,
-            actingUserId.Value,
-            request,
-            cancellationToken);
-        if (result.Succeeded)
-            return Results.Ok(result.Asset);
-        return result.ErrorCode switch
-        {
-            "forbidden" => Results.Json(
-                new { error = result.ErrorCode, message = result.ErrorMessage },
-                statusCode: StatusCodes.Status403Forbidden),
-            "building_not_found" or "asset_not_found" => Results.NotFound(
-                new { error = result.ErrorCode, message = result.ErrorMessage }),
-            "duplicate_asset_code" or "asset_type_in_use" => Results.Conflict(
-                new { error = result.ErrorCode, message = result.ErrorMessage }),
-            _ => Results.BadRequest(
-                new { error = result.ErrorCode, message = result.ErrorMessage })
-        };
-    });
-    // Production identity comes from a validated JWT; Development uses the test-only acting-user header.
-    apiGroup.MapGet("/buildings/{buildingId:guid}/assets", async (
-        Guid buildingId,
-        HttpRequest httpRequest,
-        AssetListingService assetService,
-        CancellationToken cancellationToken,
-        string? assetType = null,
-        string? status = null,
-        string? search = null,
-        int page = 1,
-        int pageSize = 50) =>
+        "forbidden" => Results.Json(
+            new { error = result.ErrorCode, message = result.ErrorMessage },
+            statusCode: StatusCodes.Status403Forbidden),
+        "building_not_found" or "asset_not_found" => Results.NotFound(
+            new { error = result.ErrorCode, message = result.ErrorMessage }),
+        "duplicate_asset_code" or "asset_type_in_use" => Results.Conflict(
+            new { error = result.ErrorCode, message = result.ErrorMessage }),
+        _ => Results.BadRequest(
+            new { error = result.ErrorCode, message = result.ErrorMessage })
+    };
+});
+// Production identity comes from a validated JWT; Development uses the test-only acting-user header.
+apiGroup.MapGet("/buildings/{buildingId:guid}/assets", async (
+    Guid buildingId,
+    HttpRequest httpRequest,
+    AssetListingService assetService,
+    CancellationToken cancellationToken,
+    string? assetType = null,
+    string? status = null,
+    string? search = null,
+    int page = 1,
+    int pageSize = 50) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await assetService.ListAsync(
+        buildingId,
+        actingUserId.Value,
+        new AssetListQuery(assetType, status, search, page, pageSize),
+        cancellationToken);
+    if (result.Succeeded)
     {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await assetService.ListAsync(
-            buildingId,
-            actingUserId.Value,
-            new AssetListQuery(assetType, status, search, page, pageSize),
-            cancellationToken);
-        if (result.Succeeded)
-        {
-            httpRequest.HttpContext.Response.Headers["X-Total-Count"] =
-                result.TotalCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            httpRequest.HttpContext.Response.Headers["X-Page"] =
-                result.Page.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            httpRequest.HttpContext.Response.Headers["X-Page-Size"] =
-                result.PageSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            return Results.Ok(result.Assets);
-        }
-        return result.ErrorCode switch
-        {
-            "forbidden" => Results.Json(
-                new { error = result.ErrorCode, message = result.ErrorMessage },
-                statusCode: StatusCodes.Status403Forbidden),
-            "building_not_found" => Results.NotFound(
-                new { error = result.ErrorCode, message = result.ErrorMessage }),
-            _ => Results.BadRequest(
-                new { error = result.ErrorCode, message = result.ErrorMessage })
-        };
-    });
-    // Production identity comes from a validated JWT; Development uses the test-only acting-user header.
-    apiGroup.MapPost("/buildings/{buildingId:guid}/assets", async (
-        Guid buildingId,
-        CreateAssetRequest request,
-        HttpRequest httpRequest,
-        AssetRegistrationService assetService,
-        CancellationToken cancellationToken) =>
+        httpRequest.HttpContext.Response.Headers["X-Total-Count"] =
+            result.TotalCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        httpRequest.HttpContext.Response.Headers["X-Page"] =
+            result.Page.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        httpRequest.HttpContext.Response.Headers["X-Page-Size"] =
+            result.PageSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Results.Ok(result.Assets);
+    }
+    return result.ErrorCode switch
     {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await assetService.RegisterAsync(
-            buildingId,
-            actingUserId.Value,
-            request,
-            cancellationToken);
-        if (result.Succeeded)
-        {
-            return Results.Created(
-                $"/buildings/{buildingId}/assets/{result.Asset!.Id}",
-                result.Asset);
-        }
-        return result.ErrorCode switch
-        {
-            "forbidden" => Results.Json(
-                new { error = result.ErrorCode, message = result.ErrorMessage },
-                statusCode: StatusCodes.Status403Forbidden),
-            "building_not_found" => Results.NotFound(
-                new { error = result.ErrorCode, message = result.ErrorMessage }),
-            "duplicate_asset_code" => Results.Conflict(
-                new { error = result.ErrorCode, message = result.ErrorMessage }),
-            _ => Results.BadRequest(
-                new { error = result.ErrorCode, message = result.ErrorMessage })
-        };
-    });
-    // Production identity comes from a validated JWT; Development uses the test-only acting-user header.
-    apiGroup.MapGet("/buildings/{buildingId:guid}/contracts/{contractId:guid}/asset-assignments", async (
-        Guid buildingId,
-        Guid contractId,
-        HttpRequest httpRequest,
-        AssetAssignmentService assignmentService,
-        CancellationToken cancellationToken) =>
+        "forbidden" => Results.Json(
+            new { error = result.ErrorCode, message = result.ErrorMessage },
+            statusCode: StatusCodes.Status403Forbidden),
+        "building_not_found" => Results.NotFound(
+            new { error = result.ErrorCode, message = result.ErrorMessage }),
+        _ => Results.BadRequest(
+            new { error = result.ErrorCode, message = result.ErrorMessage })
+    };
+});
+// Production identity comes from a validated JWT; Development uses the test-only acting-user header.
+apiGroup.MapPost("/buildings/{buildingId:guid}/assets", async (
+    Guid buildingId,
+    CreateAssetRequest request,
+    HttpRequest httpRequest,
+    AssetRegistrationService assetService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await assetService.RegisterAsync(
+        buildingId,
+        actingUserId.Value,
+        request,
+        cancellationToken);
+    if (result.Succeeded)
     {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await assignmentService.ListAsync(
-            buildingId,
-            contractId,
-            actingUserId.Value,
-            cancellationToken);
-        if (result.Succeeded)
-            return Results.Ok(result.Assignments);
-        return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
-    });
-    apiGroup.MapPost("/buildings/{buildingId:guid}/contracts/{contractId:guid}/parking-assignments", async (
-        Guid buildingId,
-        Guid contractId,
-        CreateAssetAssignmentRequest request,
-        HttpRequest httpRequest,
-        AssetAssignmentService assignmentService,
-        CancellationToken cancellationToken) =>
+        return Results.Created(
+            $"/buildings/{buildingId}/assets/{result.Asset!.Id}",
+            result.Asset);
+    }
+    return result.ErrorCode switch
     {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await assignmentService.AssignParkingAsync(
-            buildingId,
-            contractId,
-            actingUserId.Value,
-            request,
-            cancellationToken);
-        if (result.Succeeded)
-        {
-            return Results.Created(
-                $"/buildings/{buildingId}/contracts/{contractId}/asset-assignments",
-                result.Assignment);
-        }
-        return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
-    });
-    apiGroup.MapPost("/buildings/{buildingId:guid}/contracts/{contractId:guid}/storage-assignments", async (
-        Guid buildingId,
-        Guid contractId,
-        CreateAssetAssignmentRequest request,
-        HttpRequest httpRequest,
-        AssetAssignmentService assignmentService,
-        CancellationToken cancellationToken) =>
+        "forbidden" => Results.Json(
+            new { error = result.ErrorCode, message = result.ErrorMessage },
+            statusCode: StatusCodes.Status403Forbidden),
+        "building_not_found" => Results.NotFound(
+            new { error = result.ErrorCode, message = result.ErrorMessage }),
+        "duplicate_asset_code" => Results.Conflict(
+            new { error = result.ErrorCode, message = result.ErrorMessage }),
+        _ => Results.BadRequest(
+            new { error = result.ErrorCode, message = result.ErrorMessage })
+    };
+});
+// Production identity comes from a validated JWT; Development uses the test-only acting-user header.
+apiGroup.MapGet("/buildings/{buildingId:guid}/contracts/{contractId:guid}/asset-assignments", async (
+    Guid buildingId,
+    Guid contractId,
+    HttpRequest httpRequest,
+    AssetAssignmentService assignmentService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await assignmentService.ListAsync(
+        buildingId,
+        contractId,
+        actingUserId.Value,
+        cancellationToken);
+    if (result.Succeeded)
+        return Results.Ok(result.Assignments);
+    return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
+});
+apiGroup.MapPost("/buildings/{buildingId:guid}/contracts/{contractId:guid}/parking-assignments", async (
+    Guid buildingId,
+    Guid contractId,
+    CreateAssetAssignmentRequest request,
+    HttpRequest httpRequest,
+    AssetAssignmentService assignmentService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await assignmentService.AssignParkingAsync(
+        buildingId,
+        contractId,
+        actingUserId.Value,
+        request,
+        cancellationToken);
+    if (result.Succeeded)
     {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await assignmentService.AssignStorageAsync(
-            buildingId,
-            contractId,
-            actingUserId.Value,
-            request,
-            cancellationToken);
-        if (result.Succeeded)
-        {
-            return Results.Created(
-                $"/buildings/{buildingId}/contracts/{contractId}/asset-assignments",
-                result.Assignment);
-        }
-        return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
-    });
-    apiGroup.MapPatch("/buildings/{buildingId:guid}/contracts/{contractId:guid}/parking-assignments/{assignmentId:guid}", async (
-        Guid buildingId,
-        Guid contractId,
-        Guid assignmentId,
-        CloseAssetAssignmentRequest request,
-        HttpRequest httpRequest,
-        AssetAssignmentService assignmentService,
-        CancellationToken cancellationToken) =>
+        return Results.Created(
+            $"/buildings/{buildingId}/contracts/{contractId}/asset-assignments",
+            result.Assignment);
+    }
+    return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
+});
+apiGroup.MapPost("/buildings/{buildingId:guid}/contracts/{contractId:guid}/storage-assignments", async (
+    Guid buildingId,
+    Guid contractId,
+    CreateAssetAssignmentRequest request,
+    HttpRequest httpRequest,
+    AssetAssignmentService assignmentService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await assignmentService.AssignStorageAsync(
+        buildingId,
+        contractId,
+        actingUserId.Value,
+        request,
+        cancellationToken);
+    if (result.Succeeded)
     {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await assignmentService.CloseParkingAsync(
-            buildingId,
-            contractId,
-            assignmentId,
-            actingUserId.Value,
-            request,
-            cancellationToken);
-        return result.Succeeded
-            ? Results.Ok(result.Assignment)
-            : MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
-    });
-    apiGroup.MapPatch("/buildings/{buildingId:guid}/contracts/{contractId:guid}/storage-assignments/{assignmentId:guid}", async (
-        Guid buildingId,
-        Guid contractId,
-        Guid assignmentId,
-        CloseAssetAssignmentRequest request,
-        HttpRequest httpRequest,
-        AssetAssignmentService assignmentService,
-        CancellationToken cancellationToken) =>
-    {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await assignmentService.CloseStorageAsync(
-            buildingId,
-            contractId,
-            assignmentId,
-            actingUserId.Value,
-            request,
-            cancellationToken);
-        return result.Succeeded
-            ? Results.Ok(result.Assignment)
-            : MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
-    });
-    // Contract endpoints: production access is JWT-protected; Development uses its explicit test identity header.
-    apiGroup.MapPost("/buildings/{buildingId:guid}/contracts", async (
-        Guid buildingId,
-        CreateContractRequest request,
-        HttpRequest httpRequest,
-        ContractCreationService contractService,
-        CancellationToken cancellationToken) =>
-    {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await contractService.CreateAsync(
-            buildingId,
-            actingUserId.Value,
-            request,
-            cancellationToken);
-        return result.Succeeded
-            ? Results.Created(
-                $"/buildings/{buildingId}/contracts/{result.Contract!.Id}",
-                result.Contract)
-            : MapContractError(result.ErrorCode!, result.ErrorMessage!);
-    });
-    apiGroup.MapGet("/buildings/{buildingId:guid}/contracts/{contractId:guid}", async (
-        Guid buildingId,
-        Guid contractId,
-        HttpRequest httpRequest,
-        ContractHistoryService contractService,
-        CancellationToken cancellationToken) =>
-    {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await contractService.GetHistoryAsync(
-            buildingId,
-            contractId,
-            actingUserId.Value,
-            cancellationToken);
-        return result.Succeeded
-            ? Results.Ok(result.History!.Contract)
-            : MapContractError(result.ErrorCode!, result.ErrorMessage!);
-    });
-    apiGroup.MapGet("/buildings/{buildingId:guid}/contracts/{contractId:guid}/history", async (
-        Guid buildingId,
-        Guid contractId,
-        HttpRequest httpRequest,
-        ContractHistoryService contractService,
-        CancellationToken cancellationToken) =>
-    {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await contractService.GetHistoryAsync(
-            buildingId,
-            contractId,
-            actingUserId.Value,
-            cancellationToken);
-        return result.Succeeded
-            ? Results.Ok(result.History)
-            : MapContractError(result.ErrorCode!, result.ErrorMessage!);
-    });
-    apiGroup.MapPost("/buildings/{buildingId:guid}/contracts/{contractId:guid}/renewals", async (
-        Guid buildingId,
-        Guid contractId,
-        RenewContractRequest request,
-        HttpRequest httpRequest,
-        ContractRenewalService contractService,
-        CancellationToken cancellationToken) =>
-    {
-        var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
-        if (actingUserId is null) return Results.Unauthorized();
-        var result = await contractService.RenewAsync(
-            buildingId,
-            contractId,
-            actingUserId.Value,
-            request,
-            cancellationToken);
-        return result.Succeeded
-            ? Results.Ok(result.Renewal)
-            : MapContractError(result.ErrorCode!, result.ErrorMessage!);
-    });
+        return Results.Created(
+            $"/buildings/{buildingId}/contracts/{contractId}/asset-assignments",
+            result.Assignment);
+    }
+    return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
+});
+apiGroup.MapPatch("/buildings/{buildingId:guid}/contracts/{contractId:guid}/parking-assignments/{assignmentId:guid}", async (
+    Guid buildingId,
+    Guid contractId,
+    Guid assignmentId,
+    CloseAssetAssignmentRequest request,
+    HttpRequest httpRequest,
+    AssetAssignmentService assignmentService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await assignmentService.CloseParkingAsync(
+        buildingId,
+        contractId,
+        assignmentId,
+        actingUserId.Value,
+        request,
+        cancellationToken);
+    return result.Succeeded
+        ? Results.Ok(result.Assignment)
+        : MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
+});
+apiGroup.MapPatch("/buildings/{buildingId:guid}/contracts/{contractId:guid}/storage-assignments/{assignmentId:guid}", async (
+    Guid buildingId,
+    Guid contractId,
+    Guid assignmentId,
+    CloseAssetAssignmentRequest request,
+    HttpRequest httpRequest,
+    AssetAssignmentService assignmentService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await assignmentService.CloseStorageAsync(
+        buildingId,
+        contractId,
+        assignmentId,
+        actingUserId.Value,
+        request,
+        cancellationToken);
+    return result.Succeeded
+        ? Results.Ok(result.Assignment)
+        : MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
+});
+// Contract endpoints: production access is JWT-protected; Development uses its explicit test identity header.
+apiGroup.MapPost("/buildings/{buildingId:guid}/contracts", async (
+    Guid buildingId,
+    CreateContractRequest request,
+    HttpRequest httpRequest,
+    ContractCreationService contractService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await contractService.CreateAsync(
+        buildingId,
+        actingUserId.Value,
+        request,
+        cancellationToken);
+    return result.Succeeded
+        ? Results.Created(
+            $"/buildings/{buildingId}/contracts/{result.Contract!.Id}",
+            result.Contract)
+        : MapContractError(result.ErrorCode!, result.ErrorMessage!);
+});
+apiGroup.MapGet("/buildings/{buildingId:guid}/contracts/{contractId:guid}", async (
+    Guid buildingId,
+    Guid contractId,
+    HttpRequest httpRequest,
+    ContractHistoryService contractService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await contractService.GetHistoryAsync(
+        buildingId,
+        contractId,
+        actingUserId.Value,
+        cancellationToken);
+    return result.Succeeded
+        ? Results.Ok(result.History!.Contract)
+        : MapContractError(result.ErrorCode!, result.ErrorMessage!);
+});
+apiGroup.MapGet("/buildings/{buildingId:guid}/contracts/{contractId:guid}/history", async (
+    Guid buildingId,
+    Guid contractId,
+    HttpRequest httpRequest,
+    ContractHistoryService contractService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await contractService.GetHistoryAsync(
+        buildingId,
+        contractId,
+        actingUserId.Value,
+        cancellationToken);
+    return result.Succeeded
+        ? Results.Ok(result.History)
+        : MapContractError(result.ErrorCode!, result.ErrorMessage!);
+});
+apiGroup.MapPost("/buildings/{buildingId:guid}/contracts/{contractId:guid}/revocation", async (
+    Guid buildingId,
+    Guid contractId,
+    RevokeContractRequest request,
+    HttpRequest httpRequest,
+    ContractRevocationService contractService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await contractService.RevokeAsync(
+        buildingId, contractId, actingUserId.Value, request, cancellationToken);
+    return result.Succeeded
+        ? Results.Ok(result.Contract)
+        : MapContractError(result.ErrorCode!, result.ErrorMessage!);
+});
+apiGroup.MapPost("/buildings/{buildingId:guid}/contracts/{contractId:guid}/renewals", async (
+    Guid buildingId,
+    Guid contractId,
+    RenewContractRequest request,
+    HttpRequest httpRequest,
+    ContractRenewalService contractService,
+    CancellationToken cancellationToken) =>
+{
+    var actingUserId = ResolveActingUserId(httpRequest.HttpContext);
+    if (actingUserId is null) return Results.Unauthorized();
+    var result = await contractService.RenewAsync(
+        buildingId,
+        contractId,
+        actingUserId.Value,
+        request,
+        cancellationToken);
+    return result.Succeeded
+        ? Results.Ok(result.Renewal)
+        : MapContractError(result.ErrorCode!, result.ErrorMessage!);
+});
     if (app.Environment.IsDevelopment())
     {
     app.MapPost("/api/v1/buildings", async (
@@ -592,7 +608,6 @@ static string GetRequiredEnvironmentVariable(string name)
         ?? throw new InvalidOperationException(
             $"Required environment variable '{name}' is not configured.");
 }
-
 static Guid? ResolveActingUserId(HttpContext httpContext)
 {
     var environment = httpContext.RequestServices.GetRequiredService<IHostEnvironment>();
@@ -615,7 +630,7 @@ static IResult MapContractError(string errorCode, string message)
         "apartment_not_in_building" or "issuer_not_found" or "holder_not_found" =>
             Results.NotFound(new { error = errorCode, message }),
         "duplicate_contract_id" or "holder_already_has_contract" or
-        "overlapping_contract_period" =>
+        "overlapping_contract_period" or "contract_revoked" or "contract_expired" =>
             Results.Conflict(new { error = errorCode, message }),
         "invalid_building_timezone" =>
             Results.Problem(
