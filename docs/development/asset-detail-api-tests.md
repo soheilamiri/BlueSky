@@ -574,7 +574,7 @@ A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5
 - `tools/asset/runner-asset-registration-api.ps1`
 - `tools/asset/runner-asset-listing-api.ps1`
 - `tools/asset/runner-asset-detail-api.ps1`
-- `tools/runner-asset-update-service-integrity.ps1
+- `tools/runner-asset-update-service-integrity.ps1`
 - `tools/runner-asset-listing-service-integrity.ps1`
 
 ### Supporting test documentation
