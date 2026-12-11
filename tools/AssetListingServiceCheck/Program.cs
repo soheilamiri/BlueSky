@@ -46,6 +46,23 @@ await Run(
     "Empty building or acting-user identifiers are rejected",
     RejectsEmptyIdentifiers);
 
+await Run(
+    "AST-LIST-007",
+    "Asset type and lifecycle status filters are applied together",
+    FiltersByTypeAndStatus);
+await Run(
+    "AST-LIST-008",
+    "Search matches asset code and name without case sensitivity",
+    SearchesAssetCodeAndName);
+await Run(
+    "AST-LIST-009",
+    "Pagination returns a stable page and the filtered total count",
+    PaginatesWithTotalCount);
+await Run(
+    "AST-LIST-010",
+    "Invalid page, page size, and search length are rejected",
+    RejectsInvalidQuery);
+
 Console.WriteLine();
 Console.WriteLine("ASSET LISTING SERVICE TEST SUMMARY");
 Console.WriteLine("ID             STATUS  DESCRIPTION");
@@ -174,6 +191,110 @@ async Task RejectsEmptyIdentifiers()
         "An empty acting-user ID was not rejected as invalid_request.");
 }
 
+async Task FiltersByTypeAndStatus()
+{
+    await WithFixture(async (db, connection, transaction, fixture) =>
+    {
+        await InsertAsset(connection, transaction, fixture.BuildingId,
+            "FILTER-PARK", "Basement Parking", "ParkingSpace", "Active");
+        await InsertAsset(connection, transaction, fixture.BuildingId,
+            "FILTER-STOR", "Storage Room", "StorageUnit", "Active");
+        await InsertAsset(connection, transaction, fixture.BuildingId,
+            "FILTER-RETIRED", "Retired Parking", "ParkingSpace", "Retired");
+
+        var service = new AssetListingService(db, timeProvider);
+        var result = await service.ListAsync(
+            fixture.BuildingId,
+            fixture.AdminId,
+            new AssetListQuery(AssetType: "parkingspace", Status: "active"),
+            CancellationToken.None);
+
+        Check(result.Succeeded, result.ErrorMessage ?? "Filtered listing failed.");
+        Check(result.Assets!.Count == 1 &&
+              result.Assets[0].AssetCode == "FILTER-PARK",
+            "The type/status filters returned an unexpected asset set.");
+        Check(result.TotalCount == 1, "Filtered total count should be 1.");
+    });
+}
+
+async Task SearchesAssetCodeAndName()
+{
+    await WithFixture(async (db, connection, transaction, fixture) =>
+    {
+        await InsertAsset(connection, transaction, fixture.BuildingId,
+            "CAMERA-01", "Entrance Monitoring Device");
+        await InsertAsset(connection, transaction, fixture.BuildingId,
+            "ACCESS-01", "Camera Access Controller");
+
+        var service = new AssetListingService(db, timeProvider);
+        var byName = await service.ListAsync(
+            fixture.BuildingId,
+            fixture.AdminId,
+            new AssetListQuery(SearchTerm: "MONITORING"),
+            CancellationToken.None);
+        var byCode = await service.ListAsync(
+            fixture.BuildingId,
+            fixture.AdminId,
+            new AssetListQuery(SearchTerm: "camera-01"),
+            CancellationToken.None);
+
+        Check(byName.Succeeded && byName.Assets!.Count == 1 &&
+              byName.Assets[0].AssetCode == "CAMERA-01",
+            "Case-insensitive name search did not return the expected asset.");
+        Check(byCode.Succeeded && byCode.Assets!.Count == 1 &&
+              byCode.Assets[0].AssetCode == "CAMERA-01",
+            "Case-insensitive asset-code search did not return the expected asset.");
+    });
+}
+
+async Task PaginatesWithTotalCount()
+{
+    await WithFixture(async (db, connection, transaction, fixture) =>
+    {
+        await InsertAsset(connection, transaction, fixture.BuildingId, "PAGE-C", "Page C");
+        await InsertAsset(connection, transaction, fixture.BuildingId, "PAGE-A", "Page A");
+        await InsertAsset(connection, transaction, fixture.BuildingId, "PAGE-B", "Page B");
+
+        var service = new AssetListingService(db, timeProvider);
+        var result = await service.ListAsync(
+            fixture.BuildingId,
+            fixture.AdminId,
+            new AssetListQuery(Page: 2, PageSize: 1),
+            CancellationToken.None);
+
+        Check(result.Succeeded && result.Assets!.Count == 1,
+            "Page 2 should contain exactly one asset.");
+        Check(result.Assets[0].AssetCode == "PAGE-B",
+            "Pagination did not preserve the AssetCode/ID sort order.");
+        Check(result.TotalCount == 3 && result.Page == 2 && result.PageSize == 1,
+            "Pagination metadata is incorrect.");
+    });
+}
+
+async Task RejectsInvalidQuery()
+{
+    await WithFixture(async (db, _, _, fixture) =>
+    {
+        var service = new AssetListingService(db, timeProvider);
+        var invalidPage = await service.ListAsync(
+            fixture.BuildingId, fixture.AdminId,
+            new AssetListQuery(Page: 0), CancellationToken.None);
+        var invalidPageSize = await service.ListAsync(
+            fixture.BuildingId, fixture.AdminId,
+            new AssetListQuery(PageSize: 101), CancellationToken.None);
+        var longSearch = await service.ListAsync(
+            fixture.BuildingId, fixture.AdminId,
+            new AssetListQuery(SearchTerm: new string('x', 101)), CancellationToken.None);
+
+        Check(invalidPage.ErrorCode == "invalid_request",
+            "A page number below 1 was not rejected.");
+        Check(invalidPageSize.ErrorCode == "invalid_request",
+            "A page size above 100 was not rejected.");
+        Check(longSearch.ErrorCode == "invalid_request",
+            "A search term longer than 100 characters was not rejected.");
+    });
+}
+
 async Task WithFixture(
     Func<BlueSkyDbContext, NpgsqlConnection, NpgsqlTransaction, Fixture, Task> action,
     bool createAdminAssignment = true)
@@ -267,7 +388,9 @@ async Task<Guid> InsertAsset(
     NpgsqlTransaction transaction,
     Guid buildingId,
     string assetCode,
-    string name)
+    string name,
+    string assetType = "General",
+    string status = "Active")
 {
     return await ScalarGuid(
         connection,
@@ -278,13 +401,15 @@ async Task<Guid> InsertAsset(
              asset_type, category, description, status)
         VALUES
             (@building, @code, @normalizedCode, @name,
-             'General', 'IT', 'Asset listing integration fixture', 'Active')
+             @assetType, 'IT', 'Asset listing integration fixture', @status)
         RETURNING id;
         """,
         ("building", buildingId),
         ("code", assetCode),
         ("normalizedCode", assetCode.ToUpperInvariant()),
-        ("name", name));
+        ("name", name),
+        ("assetType", assetType),
+        ("status", status));
 }
 
 async Task<Guid> ScalarGuid(
