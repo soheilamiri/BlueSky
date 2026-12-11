@@ -109,14 +109,36 @@ $remoteScript = $remoteScript.Replace("__REPO_PATH__", $RemoteRepoPath).Replace(
 # Base64 transport avoids nested-shell quoting of the multiline script over SSH.
 $encodedScript = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($remoteScript))
 $remoteCommand = @'
-container_state="$(docker inspect --format '{{.State.Running}}' __CONTAINER__ 2>&1)" || {
-    echo "__DOCKER_INSPECT_ERROR__=$container_state"
+docker_bin="$(command -v docker 2>/dev/null || true)"
+echo "__DOCKER_BIN__=$docker_bin"
+if [ -z "$docker_bin" ]; then
+    echo "Docker CLI is not available in the SSH user's PATH."
+    exit 33
+fi
+
+docker_version="$(docker --version 2>&1 || true)"
+docker_context="$(docker context show 2>&1 || true)"
+echo "__DOCKER_VERSION__=$docker_version"
+echo "__DOCKER_CONTEXT__=$docker_context"
+
+if container_state="$(docker inspect --format '{{.State.Running}}' "__CONTAINER__" 2>&1)"; then
+    echo "__DOCKER_INSPECT_EXIT__=0"
+    echo "__CONTAINER_STATE__=$container_state"
+else
+    inspect_exit=$?
+    echo "__DOCKER_INSPECT_EXIT__=$inspect_exit"
+    echo "__DOCKER_INSPECT_OUTPUT__=$container_state"
+    docker_ps="$(docker ps --filter "name=^/__CONTAINER__$" --format '{{.Names}}' 2>&1 || true)"
+    echo "__DOCKER_PS_MATCH__=$docker_ps"
+    docker_info_error="$(docker info --format '{{.ServerVersion}}' 2>&1 || true)"
+    echo "__DOCKER_SERVER_VERSION__=$docker_info_error"
     exit 30
-}
+fi
+
 if [ "$container_state" != "true" ]; then
     echo "__CONTAINER_STATE__=$container_state"
     exit 31
-}
+fi
 script_file="/tmp/asset-update-runner-$$.sh"
 if ! printf '%s' '__ENCODED_SCRIPT__' | base64 -d > "$script_file"; then
     echo "Could not decode remote test script."
@@ -166,6 +188,7 @@ $remoteCommand = $remoteCommand.Replace("__CONTAINER__", $ContainerName).Replace
     if ($remoteExitCode -eq 30) { Stop-Blocked "Docker inspection failed on the SSH host; review the REMOTE diagnostic above." }
     if ($remoteExitCode -eq 31) { Stop-Blocked "Backend container '$ContainerName' is not running on the SSH host." }
     if ($remoteExitCode -eq 32) { Stop-Blocked "Could not decode the remote test script on the SSH host." }
+    if ($remoteExitCode -eq 33) { Stop-Blocked "Docker CLI is not available in the SSH user's PATH." }
     if (-not $executionStarted) { Stop-Blocked "Remote test harness did not confirm startup (exit code $remoteExitCode)." }
 
     foreach ($id in $scenarioIds) {
