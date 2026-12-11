@@ -220,12 +220,15 @@ public sealed class ContractExpiryNotificationProcessor(
         CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+        var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE public.notification_outbox
             SET status = 'Stale', locked_until = NULL, lease_token = NULL,
                 last_error = 'contract_or_recipient_changed', updated_at = {now}
             WHERE id = {item.Id} AND lease_token = {item.LeaseToken};
             """, cancellationToken);
+
+        if (updated != 1)
+            logger.LogWarning("Stale reminder {NotificationId} lost its outbox lease before completion.", item.Id);
     }
 
     private async Task CompleteAsAcceptedAsync(
@@ -233,7 +236,7 @@ public sealed class ContractExpiryNotificationProcessor(
         CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+        var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE public.notification_outbox
             SET status = 'Accepted', provider_accepted_at = {now},
                 locked_until = NULL, lease_token = NULL, last_error = NULL,
@@ -241,9 +244,16 @@ public sealed class ContractExpiryNotificationProcessor(
             WHERE id = {item.Id} AND lease_token = {item.LeaseToken};
             """, cancellationToken);
 
-        logger.LogInformation(
-            "Expiry reminder {NotificationId} was accepted by the configured email provider.",
-            item.Id);
+        if (updated == 1)
+        {
+            logger.LogInformation(
+                "Expiry reminder {NotificationId} was accepted by the configured email provider.",
+                item.Id);
+        }
+        else
+        {
+            logger.LogWarning("Accepted reminder {NotificationId} lost its outbox lease before completion.", item.Id);
+        }
     }
 
     private async Task RetryOrFailAsync(
@@ -256,25 +266,34 @@ public sealed class ContractExpiryNotificationProcessor(
 
         if (now - firstAttemptAt < RetryWindow)
         {
-            await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE public.notification_outbox
                 SET status = 'Pending', next_attempt_at = {now.Add(RetryInterval)},
                     locked_until = NULL, lease_token = NULL, last_error = {errorCode},
                     updated_at = {now}
                 WHERE id = {item.Id} AND lease_token = {item.LeaseToken};
                 """, cancellationToken);
+            if (updated != 1)
+                logger.LogWarning("Retry for reminder {NotificationId} was not scheduled because its outbox lease changed.", item.Id);
             return;
         }
 
         await using var transaction =
             await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+        var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE public.notification_outbox
             SET status = 'Failed', locked_until = NULL, lease_token = NULL,
                 last_error = {errorCode}, updated_at = {now}
             WHERE id = {item.Id} AND lease_token = {item.LeaseToken};
             """, cancellationToken);
+
+        if (updated != 1)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            logger.LogWarning("Failure alert for reminder {NotificationId} was suppressed because its outbox lease changed.", item.Id);
+            return;
+        }
 
         dbContext.NotificationFailureAlerts.Add(new NotificationFailureAlert
         {
