@@ -136,7 +136,7 @@ echo "__PREFLIGHT_OK__=true"
 '@
     $preflight = $preflight.Replace('__REPO__', $RemoteRepoPath).Replace('__BRANCH_EXPECTED__', $ExpectedBranch).Replace('__PROJECT__', $HarnessProject)
     $preflightEncoded = ConvertTo-RemoteBase64 -ScriptText $preflight
-    $preflightCommand = "printf '%s' '$preflightEncoded' | docker exec -i '$ContainerName' sh"
+    $preflightCommand = "printf '%s' '$preflightEncoded' | base64 -d | docker exec -i '$ContainerName' sh"
     $preflightResult = Invoke-RemoteCommand -Command $preflightCommand -Description 'Validate branch, commit, SDK, database environment, and harness'
 
     foreach ($line in $preflightResult.Output) {
@@ -177,7 +177,7 @@ dotnet run --project "__PROJECT__" --configuration Release
 '@
     $runScript = $runScript.Replace('__REPO__', $RemoteRepoPath).Replace('__PROJECT__', $HarnessProject)
     $runEncoded = ConvertTo-RemoteBase64 -ScriptText $runScript
-    $runCommand = "printf '%s' '$runEncoded' | docker exec -i '$ContainerName' sh"
+    $runCommand = "printf '%s' '$runEncoded' | base64 -d | docker exec -i '$ContainerName' sh"
     $testResult = Invoke-RemoteCommand -Command $runCommand -Description 'Run the eight asset database-integrity scenarios'
     $remoteExitCode = $testResult.ExitCode
 
