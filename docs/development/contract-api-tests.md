@@ -53,7 +53,7 @@ The following operations are mapped in the protected `/api/v1` route group:
 ## Executable Development HTTP runner
 
 **Runner:** `tools/contract/runner-contract-api-user.ps1`  
-**Current execution status:** 18 HTTP cases are implemented; runtime execution is pending.
+**Current execution status:** 21 HTTP cases are implemented; runtime execution is pending.
 
 The runner is deliberately write-capable. On a successful run it creates one unique contract, creates one renewal history event, and revokes the contract with an audit reason. It never deletes the contract or renewal history. Its fixture parameters must identify a dedicated test apartment and a valid contract issuer in the same building; the supplied IDs are confirmed twice by mandatory exact-match parameters.
 
@@ -96,12 +96,27 @@ The runner first requires the Development-only `/diagnostics/ef-model` and `/hea
 
 | Runner scenario | Coverage |
 |---|---|
-| CON-API-001–003 | Missing/malformed Development identity and non-administrator authorization |
-| CON-API-004–005 | Invalid ContractId and invalid validity period |
-| CON-API-006–007 | Contract creation, versioned Location, and duplicate ContractId conflict |
-| CON-API-008–010 | Contract retrieval, missing contract response, and initial history |
-| CON-API-011–013 | Invalid renewal, valid renewal event, and renewal history |
-| CON-API-014–018 | Revocation validation, revocation audit, repeated-revoke prevention, renewal-after-revocation prevention, and final history |
+| CON-API-001 | Active Building Administrator creates a contract; 201 Location must use `/api/v1`. | PENDING |
+| CON-API-002 | Missing Development actor header returns 401. | PENDING |
+| CON-API-003 | User without active Building Administrator assignment cannot create a contract (403). | PENDING |
+| CON-API-004 | Apartment does not belong to the requested building (404). | PENDING |
+| CON-API-005 | Unknown issuer returns 404. | PENDING |
+| CON-API-006 | Duplicate ContractId in the same building returns 409. | PENDING |
+| CON-API-007 | ContractId containing punctuation returns 400. | PENDING |
+| CON-API-008 | Retrieve the created contract in its building (200). | PENDING |
+| CON-API-009 | Unknown contract ID returns 404 after building authorization. | PENDING |
+| CON-API-010 | Contract history contains the ordered renewal event. | PENDING |
+| CON-API-011 | Valid later expiry creates a renewal event (200). | PENDING |
+| CON-API-012 | Renewal date not later than current expiry returns 400. | PENDING |
+| CON-API-014 | Renewal of a revoked contract returns 409. | PENDING |
+| CON-API-016 | Revoke renewed contract and return audit metadata (200). | PENDING |
+| CON-API-017 | Blank revocation reason returns 400. | PENDING |
+| CON-API-018 | Non-administrator cannot revoke a contract (403). | PENDING |
+| CON-API-020 | Second revocation returns 409 and preserves original audit data. | PENDING |
+| CON-API-DEV-001 | Malformed Development actor header returns 401. | PENDING |
+| CON-API-DEV-002 | ValidTo earlier than ValidFrom returns 400. | PENDING |
+| CON-API-DEV-003 | Initial contract history contains no renewal events. | PENDING |
+| CON-API-DEV-004 | Final history retains renewal and revocation audit details. | PENDING |
 
 The runner includes a `finally` cleanup attempt: if it created a contract but did not complete revocation, it attempts to revoke the contract and retain the audit history. If cleanup cannot be verified, the report identifies the contract GUID; inspect it before rerunning. The HTTP runner does not exercise production JWT signature, issuer, audience, expiration, or Entra identity mapping. Those scenarios remain pending under authorization testing.
 
