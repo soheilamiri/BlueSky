@@ -12,11 +12,13 @@ public sealed class EmailProviderClientTests
     [Fact]
     public async Task SendContractExpiryReminderAsync_WhenProviderAccepts_ReturnsAcceptedAndSendsIdempotencyKey()
     {
-        HttpRequestMessage? captured = null;
-        var handler = new StubHandler((request, _) =>
+        string? capturedIdempotencyKey = null;
+        string? capturedBody = null;
+        var handler = new StubHandler(async (request, cancellationToken) =>
         {
-            captured = request;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Accepted));
+            capturedIdempotencyKey = request.Headers.GetValues("Idempotency-Key").Single();
+            capturedBody = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.Accepted);
         });
         using var httpClient = new HttpClient(handler);
         var client = CreateClient(httpClient);
@@ -28,12 +30,9 @@ public sealed class EmailProviderClientTests
 
         Assert.True(result.Accepted);
         Assert.Null(result.ErrorCode);
-        Assert.NotNull(captured);
-        Assert.Equal(notification.Id.ToString("N"),
-            captured!.Headers.GetValues("Idempotency-Key").Single());
+        Assert.Equal(notification.Id.ToString("N"), capturedIdempotencyKey);
 
-        using var document = JsonDocument.Parse(
-            await captured.Content!.ReadAsStringAsync());
+        using var document = JsonDocument.Parse(capturedBody!);
         Assert.Equal("resident@example.test",
             document.RootElement.GetProperty("to")[0].GetProperty("email").GetString());
         Assert.Contains("10 days",
