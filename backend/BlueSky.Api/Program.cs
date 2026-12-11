@@ -36,6 +36,7 @@ builder.Services.AddScoped<ContractRenewalService>();
 builder.Services.AddScoped<ContractHistoryService>();
 builder.Services.AddScoped<AssetRegistrationService>();
 builder.Services.AddScoped<AssetListingService>();
+builder.Services.AddScoped<AssetDetailsService>();
 builder.Services.AddScoped<IExternalIdentityResolver, ExternalIdentityResolver>();
 builder.Services.AddCountryCodeService();
 
@@ -139,6 +140,44 @@ if (app.Environment.IsDevelopment())
             .ToList();
 
         return Results.Ok(relationships);
+    });
+
+    // Development-only asset detail endpoint. The acting-user header is
+    // accepted only in Development and must never be used as production authentication.
+    app.MapGet("/api/v1/buildings/{buildingId:guid}/assets/{assetId:guid}", async (
+        Guid buildingId,
+        Guid assetId,
+        HttpRequest httpRequest,
+        AssetDetailsService assetService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await assetService.GetAsync(
+            buildingId,
+            assetId,
+            actingUserId,
+            cancellationToken);
+
+        if (result.Succeeded)
+            return Results.Ok(result.Asset);
+
+        return result.ErrorCode switch
+        {
+            "forbidden" => Results.Json(
+                new { error = result.ErrorCode, message = result.ErrorMessage },
+                statusCode: StatusCodes.Status403Forbidden),
+            "building_not_found" or "asset_not_found" => Results.NotFound(
+                new { error = result.ErrorCode, message = result.ErrorMessage }),
+            _ => Results.BadRequest(
+                new { error = result.ErrorCode, message = result.ErrorMessage })
+        };
     });
 
     // Development-only asset listing endpoint. The acting-user header is
