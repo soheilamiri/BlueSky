@@ -88,8 +88,20 @@ public sealed class ExternalIdentityResolverTests
             Assert.Null(result);
         });
 
+    [Fact(DisplayName = "ID-RES-009: an inactive local user does not resolve")]
+    public Task ResolveUserIdAsync_InactiveLocalUser_ReturnsNull()
+        => WithSeededIdentityAsync(
+            async (resolver, _, issuer, subject) =>
+            {
+                var result = await resolver.ResolveUserIdAsync(
+                    issuer, subject, CancellationToken.None);
+                Assert.Null(result);
+            },
+            userStatus: "disabled");
+
     private static async Task WithSeededIdentityAsync(
-        Func<IExternalIdentityResolver, Guid, string, string, Task> assertion)
+        Func<IExternalIdentityResolver, Guid, string, string, Task> assertion,
+        string userStatus = "active")
     {
         var connectionString = BuildConnectionString();
         var options = new DbContextOptionsBuilder<BlueSkyDbContext>()
@@ -111,7 +123,7 @@ public sealed class ExternalIdentityResolverTests
             {
                 Id = userId,
                 Email = $"identity-resolver-{suffix}@example.invalid",
-                Status = "active",
+                Status = userStatus,
                 CreatedAt = DateTimeOffset.UtcNow
             });
 
