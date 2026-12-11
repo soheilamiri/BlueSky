@@ -19,7 +19,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 | Listing service + EF Core/PostgreSQL | `tools/runner-asset-listing-service-integrity.ps1` | 10 | Historical 6/6 PASS on 2026-12-12; four new filter/search/pagination scenarios added after that commit and are pending rerun |
 | Registration HTTP API | `tools/asset/runner-asset-registration-api.ps1` (wrapper) + `runner-asset-api-user.ps1` | 9 | Auto-discovering SSH wrapper added; runtime evidence still not confirmed |
 | Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 12 (10 required, 2 fixture-dependent) | Historical 5/5 required PASS — 2026-12-11; five new filter/search/pagination HTTP scenarios added after that run and are pending rerun; 2 optional fixture scenarios remain |
-| Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
+| Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |\n| Asset update HTTP API | `tools/asset/runner-asset-update-api.ps1` | 8 (7 required, 1 fixture-dependent) | Runner implemented; runtime evidence pending; original fields restored, UpdatedAt advances |
 | Asset update/lifecycle service + PostgreSQL | `tools/AssetUpdateServiceCheck/` | 14 | **14/14 PASS** — 2026-12-12 00:45 (+03:30); fourth attempt succeeded after three runner-startup blockers |
 | Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 14 | Migration 007 is applied; runtime evidence still not confirmed |
 | Contract asset assignment HTTP API | `tools/asset/runner-asset-assignment-api-user.ps1` | 10 | New runner added; runtime evidence pending; uses confirmed Development fixtures and closes created rows |
@@ -59,7 +59,7 @@ The asset registration, listing, and detail HTTP routes are currently mapped onl
 - **Service integration tests** invoke an application service with EF Core and a real PostgreSQL database. They do not prove HTTP routing or HTTP response behavior.
 - **HTTP/API tests** issue requests through the actual API route and validate HTTP status codes and response payloads.
 - Read-only listing and detail runners discover fixtures through a PostgreSQL read-only transaction. They do not create or change database records.
-- The registration API runner performs persistent writes. Its positive-control registration creates an asset that the runner deliberately does not delete. Run it only against a confirmed development database and accept the explicit write confirmation.
+- The registration API runner performs persistent writes. Its positive-control registration creates an asset that the runner deliberately does not delete. The positive-control test now also asserts the `201 Location` path is versioned under `/api/v1`. Run it only against a confirmed development database and accept the explicit write confirmation.
 
 Do not run write-capable test runners against production or staging.
 
@@ -282,7 +282,7 @@ The four additional service cases and the runner changes are source-only until t
 |---|---|---:|---|
 | `AST-API-AUTH-001` | Reject missing development acting-user header | 401 | NOT CONFIRMED |
 | `AST-API-AUTH-002` | Reject malformed development acting-user header | 401 | NOT CONFIRMED |
-| `AST-API-CRE-001` | Register asset as active building administrator | 201; response contains required asset fields and matches requested building/code | NOT CONFIRMED |
+| `AST-API-CRE-001` | Register asset as active building administrator | 201; response contains required asset fields, matches requested building/code, and `Location` points to `/api/v1/buildings/{buildingId}/assets/{assetId}` | NOT CONFIRMED |
 | `AST-API-CRE-002` | Reject duplicate asset code within the same building | 409 | NOT CONFIRMED |
 | `AST-API-AUTH-003` | Reject user without active building administrator assignment | 403 | NOT CONFIRMED |
 | `AST-API-RES-001` | Return not found for a nonexistent building | 404 | NOT CONFIRMED |
