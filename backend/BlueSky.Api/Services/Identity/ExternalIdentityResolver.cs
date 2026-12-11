@@ -21,7 +21,10 @@ public sealed class ExternalIdentityResolver(
             .AsNoTracking()
             .Where(identity =>
                 identity.Issuer == issuer &&
-                identity.Subject == subject)
+                identity.Subject == subject &&
+                dbContext.Users.Any(user =>
+                    user.Id == identity.UserId &&
+                    user.Status == "active"))
             .Select(identity => (Guid?)identity.UserId)
             .SingleOrDefaultAsync(cancellationToken);
     }
