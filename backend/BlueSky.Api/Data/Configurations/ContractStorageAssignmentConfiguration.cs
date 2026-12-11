@@ -71,8 +71,9 @@ public sealed class ContractStorageAssignmentConfiguration
                 assignment.ContractId,
                 assignment.StorageUnitId
             })
+            .IsUnique()
             .HasFilter("valid_to IS NULL")
-            .HasDatabaseName("ix_contract_storage_assignments_open");
+            .HasDatabaseName("uq_contract_storage_assignments_open_contract_asset");
 
         builder.HasOne(assignment => assignment.Contract)
             .WithMany(contract => contract.StorageAssignments)
