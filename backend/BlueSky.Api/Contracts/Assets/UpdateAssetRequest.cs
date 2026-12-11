@@ -4,7 +4,7 @@ namespace BlueSky.Api.Contracts.Assets;
 /// Full replacement of mutable asset fields. All fields are required except
 /// Description, which may be null or whitespace to clear it.
 /// </summary>
-public sealed class UpdateAssetRequest
+public sealed record UpdateAssetRequest
 {
     public string AssetCode { get; init; } = string.Empty;
 
