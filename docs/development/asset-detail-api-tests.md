@@ -19,7 +19,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 | Listing service + EF Core/PostgreSQL | `tools/runner-asset-listing-service-integrity.ps1` | 6 | Execution evidence not confirmed |
 | Registration HTTP API | `tools/asset/runner-asset-api-user.ps1` | 9 | Execution evidence not confirmed |
 | Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped |
-| Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | Runner added; runtime execution pending |
+| Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
 
 The scenario counts above are suite-local. They must not be added together as a count of unique test cases because some test IDs are reused by different endpoint runners.
 
@@ -28,7 +28,7 @@ The scenario counts above are suite-local. They must not be added together as a 
 - Database integrity: 8 executed, 8 passed, 0 failed.
 - Registration service: 8 executed, 8 passed, 0 failed.
 - Listing API: 5 executed, 5 passed, 0 failed; two optional scenarios were skipped.
-- The listing service, registration API, and detail API suites have no confirmed runtime result in the reviewed project evidence.
+- The listing service and registration API suites have no confirmed runtime result in the reviewed project evidence. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped because a second-building asset fixture was unavailable.
 
 ---
 
