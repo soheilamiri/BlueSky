@@ -11,4 +11,7 @@ public sealed record ContractResponse(
     DateOnly ValidTo,
     string Status,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? RevokedAt = null,
+    Guid? RevokedByUserId = null,
+    string? RevocationReason = null);
