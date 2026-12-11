@@ -57,7 +57,7 @@ Run these commands from the repository root (the current backend container uses 
 
 ## 3. Current migration inventory
 
-The database migration history currently contains nine migration files. The description below records each migration's purpose and the principal integrity rules it adds.
+The repository currently contains ten migration files. The latest recorded development-database verification covered the first nine files; migration 009 is newly added and has not yet been applied or verified. The description below records each migration's purpose and the principal integrity rules it adds.
 
 | Version | File | Purpose and principal changes |
 |---|---|---|
@@ -70,8 +70,9 @@ The database migration history currently contains nine migration files. The desc
 | 006 | `006_asset_registry.sql` | Creates the building-scoped asset registry. Adds normalized case-insensitive asset-code uniqueness per building, controlled asset types/categories/statuses, name/code checks, and building/category/status and building/type indexes. |
 | 007 | `007_contract_asset_assignments.sql` | Adds historical contract-to-ParkingSpace and contract-to-StorageUnit assignment tables, same-building composite foreign keys, assignment-period checks, asset-type validation triggers, contract-period validation triggers, duplicate-open-assignment prevention for the same contract/asset pair, and protection against changing an asset type after assignment history exists. |
 | 008 | `008_asset_status_history.sql` | Adds append-only asset lifecycle status history. Stores building, asset, previous/new status, acting user, and timestamp. Enforces same-building asset association, valid status values, and database rejection of UPDATE, DELETE, and TRUNCATE. |
+| 009 | `009_contract_expiry_notifications.sql` | Adds durable contract-expiry notification outbox and in-app failure-alert tables, current-expiry/recipient/interval idempotency, due/retry/lease metadata, same-building contract relationship, and delivery status constraints. |
 
-## 4. Important behavior introduced by migrations 007 and 008
+## 4. Important behavior introduced by migrations 007, 008, and 009
 
 ### 4.1 Migration 007 — contract asset assignments
 
@@ -109,6 +110,24 @@ The migration adds an index for looking up an asset's history in reverse chronol
 The database table protects the history once written. The asset update service is responsible for inserting a history row only when the status actually changes, in the same transaction as the corresponding asset update. Re-submitting the current status is not a new lifecycle event.
 
 The allowed status values are enforced, but this migration does not define a transition graph or make `Retired` a terminal state. Those business rules have not been approved.
+
+### 4.3 Migration 009 — contract expiry notification outbox
+
+Migration 009 adds two tables:
+
+- `notification_outbox` records each logical contract-expiry reminder, its current expiry date and interval, the affected building and resident, the provider dispatch state, retry counters/times, a worker lease, provider acceptance timestamp, and last error code.
+- `notification_failure_alerts` stores a recipient-scoped in-app alert when the provider has not accepted an email within the 24-hour retry window.
+
+Integrity behavior:
+
+- The outbox uses a composite foreign key to `contracts(id, building_id)`, preventing a reminder from associating a contract with the wrong building.
+- A unique key over contract, resident, expiry date, and reminder interval prevents duplicate logical reminders when the worker polls repeatedly.
+- Reminder offsets are restricted to 0 through 60 days in 10-day increments, matching BR-155.
+- Status and attempt-count checks constrain the worker lifecycle; an Accepted row must have a provider-acceptance timestamp.
+- Each failure outbox row can produce at most one failure alert.
+- The provider idempotency header is derived from the outbox UUID. Database uniqueness prevents duplicate scheduled records; the selected email provider must separately honor the idempotency key to protect against retries after an accepted request whose response was lost.
+
+Migration 009 is newly added in source control. **It has not yet been applied to the development database.** The latest supplied migration run covered 001 through 008 (nine applied files because versions 005 and 005-1 are separate migration files). Review and apply 009 using the procedure below, then verify the ledger shows ten applied files and zero pending.
 
 ## 5. Safe migration procedure
 
@@ -159,10 +178,10 @@ The runner applies only migrations absent from `public.schema_migrations`, in ve
 dotnet run --project tools/DatabaseMigrator -- --status
 ```
 
-For the current repository migration set, the expected final summary is:
+After migration 009 is applied, the expected final summary is:
 
 ```text
-Summary: 9 applied; 0 pending.
+Summary: 10 applied; 0 pending.
 ```
 
 Optionally inspect the ledger directly from PostgreSQL:
@@ -210,8 +229,8 @@ The two bodies were corrected to use matching `AS $$` and `$$;` delimiters. The 
 
 Recorded result:
 
-- Migrations 001, 002, 003, 004, 005, 005-1, 006, 007, and 008 are `[APPLIED]`.
-- Summary: **9 applied; 0 pending**.
-- The subsequent apply command reported that migrations 007 and 008 were applied successfully and that all pending migrations completed.
+- Migrations 001, 002, 003, 004, 005, 005-1, 006, 007, and 008 were `[APPLIED]` in the latest recorded development run.
+- Recorded summary at that time: **9 applied; 0 pending**.
+- Migration 009 has since been added to the repository. It is not included in that historic run and is pending until the migrator is run again.
 
-This records the successful schema migration run in the development environment. It is not a substitute for the runtime test evidence tracked in [Asset and contract-asset API test catalogue](asset-detail-api-tests.md) or for production migration approval.
+This records the successful schema migration run in the development environment up to migration 008. It does not claim that migration 009 has been applied. After applying 009, update this section with the actual runner output and timestamp. This is not a substitute for runtime test evidence or production migration approval.
