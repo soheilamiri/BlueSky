@@ -448,7 +448,9 @@ The test suite deliberately does not enforce or test whether one physical parkin
 
 Each harness scenario creates its fixtures inside a transaction and rolls them back. It does not leave permanent test buildings, users, assets, assignments, or status-history rows.
 
-### 10.1 Execution attempt — 2026-12-12
+### 10.1 Execution attempts — 2026-12-12
+
+**Attempt 1**
 
 | Field | Recorded result |
 |---|---|
@@ -458,9 +460,21 @@ Each harness scenario creates its fixtures inside a transaction and rolls them b
 | Remote exit code | `2` |
 | Scenario count | `0/14` |
 | Remote branch / commit / database / .NET | All reported as `unknown` |
-| Interpretation | The remote test-start marker was not received. This is a pre-test startup failure, not 14 failing scenarios and not a test pass. The summary alone does not establish whether the SSH host, Docker/container preflight, or remote shell prevented script execution. |
+| Interpretation | The remote test-start marker was not received. This is a pre-test startup failure, not 14 failing scenarios and not a test pass. The summary did not identify which remote preflight stage stopped execution. |
 
-The runner was updated in commit `7bc0170` to transport the remote script through base64 over stdin, emit remote diagnostics in the console/log, and distinguish Docker, container, branch, database, and .NET preflight failures. The next run should provide a concrete blocker rather than silently leaving all metadata as `unknown`.
+**Attempt 2**
+
+| Field | Recorded result |
+|---|---|
+| Runner | `tools/runner-asset-update-service-integrity.ps1` |
+| Start time | 2026-12-12 00:25:50 (+03:30) |
+| Result | **BLOCKED** |
+| Remote exit code | `30` |
+| Scenario count | `0/14` |
+| Remote diagnostic | `__DOCKER_INSPECT_ERROR__=true` |
+| Interpretation | The SSH host's Docker-inspection preflight returned a non-zero status even though its captured output was the string `true`. No container command or test harness was started. The recorded output does not contain the Docker command's exit code, context, server version, or matching container listing, so the underlying Docker/remote-shell cause remains undetermined. |
+
+The runner was updated in commit `7bc0170` to transport the remote script through base64 over stdin and emit remote output. A further diagnostic update in commit `276155e` records the Docker executable, CLI version, active context, inspect exit code and output, matching `docker ps` entry, and Docker server version when inspection fails. A rerun is required to capture those diagnostics. Neither attempt constitutes a test pass or test failure; no scenario has executed yet.
 
 Run from the repository root in PowerShell 7:
 
