@@ -2,7 +2,7 @@
 
 ## Status
 
-The source implementation for contract-expiry reminder scheduling, durable delivery, retries, and recipient-scoped failure alerts is present. Five provider adapter unit tests and sixteen PostgreSQL-backed scheduler/worker cases (including five reminder-interval theory cases) have been added, but none has been executed in this session. Migration 009 has **not** yet been applied to the development database. The selected provider must be configured and verified before enabling the worker.
+The source implementation for contract-expiry reminder scheduling, durable delivery, retries, and recipient-scoped failure alerts is present. Five provider adapter unit tests and seventeen PostgreSQL-backed scheduler/worker cases (including five reminder-interval theory cases) have been added, but none has been executed in this session. Migration 009 has **not** yet been applied to the development database. The selected provider must be configured and verified before enabling the worker.
 
 This scope covers contract-expiry reminders only. Other BR-154 membership lifecycle and pending membership-request notifications remain part of the membership notification scope and are not implemented by this contract-expiry worker.
 
@@ -38,6 +38,7 @@ A queued reminder is revalidated immediately before dispatch. It is marked stale
 - The retry window ends 24 hours after the first attempt.
 - If the provider has not accepted the message within 24 hours, the outbox row becomes `Failed` and an in-app alert is created for the affected resident.
 - Outbox leases and `FOR UPDATE SKIP LOCKED` allow multiple worker instances to claim different rows.
+- BR-107 retention is 24 months from the original notification event creation. The worker removes aged outbox events and associated failure alerts after this boundary, but does not delete a currently leased dispatch.
 - The stable `Idempotency-Key` is the notification outbox UUID. The provider **must** honor this key to prevent duplicate email when a worker loses the response after provider acceptance and retries.
 
 ### Provider adapter contract
@@ -100,6 +101,7 @@ The API derives the recipient from the validated BlueSky identity in production.
 | Retry schedule at 6-hour intervals and 24-hour terminal failure | Implemented in `ContractExpiryNotificationProcessorTests`; execution pending |
 | Lease contention / multiple worker instances | Lease logic implemented; concurrent-worker stress test remains to be added |
 | In-app alert recipient isolation and mark-read | Service-level assertions added to the 24-hour failure test; HTTP endpoint integration tests remain to be added |
+| 24-month notification and delivery-attempt retention | Implemented in processor; PostgreSQL test added, execution pending |
 | Selected provider sandbox compatibility and idempotency | Pending provider selection/configuration |
 
 Do not mark Step 4.9 complete until the migration is applied, the worker and provider integration tests pass, the real provider's idempotency behaviour is verified, and failure alerts are exercised end-to-end.
