@@ -16,7 +16,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 |---|---|---:|---|
 | PostgreSQL constraints and referential integrity | `tools/asset/runner-asset-db-integrity.ps1` | 8 | **8/8 PASS** — 2026-12-11 |
 | Registration service + EF Core/PostgreSQL | `tools/AssetRegistrationServiceCheck/` | 8 | **8/8 PASS** — 2026-12-10 |
-| Listing service + EF Core/PostgreSQL | `tools/runner-asset-listing-service-integrity.ps1` | 6 | Runner and transactional harness ready; runtime evidence still not confirmed |
+| Listing service + EF Core/PostgreSQL | `tools/runner-asset-listing-service-integrity.ps1` | 6 | **BLOCKED before scenario execution** — 2026-12-12 00:59 (+03:30); harness compile error CS1061; fix committed, rerun pending |
 | Registration HTTP API | `tools/asset/runner-asset-registration-api.ps1` (wrapper) + `runner-asset-api-user.ps1` | 9 | Auto-discovering SSH wrapper added; runtime evidence still not confirmed |
 | Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped in that run; opt-in temporary fixture mode now enables both |
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
@@ -31,7 +31,7 @@ The scenario counts above are suite-local. They must not be added together as a 
 - Registration service: 8 executed, 8 passed, 0 failed.
 - Listing API: 5 executed, 5 passed, 0 failed; two optional scenarios were skipped.
 - Asset update/lifecycle service and status-history database integrity: 14 executed, 14 passed, 0 failed on 2026-12-12 at 00:45 (+03:30). Three earlier attempts were blocked before test startup; the fourth succeeded using the refactored SSH/Docker runner.
-- The listing service (six scenarios) and registration API (nine scenarios) still have no confirmed runtime result in the reviewed project evidence. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped in that historical run. The new contract asset assignment suite defines 14 service/database scenarios; no execution record has yet been supplied.
+- The listing service has no confirmed scenario result: its 2026-12-12 00:59 run reached the backend harness but compilation stopped before any scenario executed (CS1061; see Section 5.2). The missing EF Core relational transaction namespace and runner output handling have since been fixed; a successful rerun is still required. The registration API (nine scenarios) also has no confirmed runtime result. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped in that historical run. The new contract asset assignment suite defines 14 service/database scenarios; no execution record has yet been supplied.
 
 ---
 
@@ -177,7 +177,7 @@ Use a dedicated development/test database, never production.
 **Service:** `AssetListingService.ListAsync`  
 **Test layer:** Application service + EF Core + PostgreSQL  
 **Defined scenarios:** 6  
-**Execution status:** Runtime evidence not confirmed in the reviewed project record.
+**Execution status:** Six scenarios remain NOT CONFIRMED. The latest attempt was BLOCKED during compilation before any test scenario ran; see Section 5.2.
 
 | Test ID | Test name | Main assertions | Recorded status |
 |---|---|---|---|
@@ -210,6 +210,31 @@ Run the PowerShell runner from the repository root in PowerShell 7:
 ~~~
 
 The runner connects over SSH and independently verifies that `bluesky_backend` and `bluesky_postgres` are running. It reads the branch and commit from the host-side source of the backend container's `/workspace` bind mount, then sends a Base64-encoded preflight/test script to `docker exec -i` on the backend container; this avoids the nested multiline SSH/shell quoting used by the earlier version. Preflight requires non-empty `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values, the expected database name, and the .NET CLI. The result is accepted only when the runner receives exactly one row for each of the six expected IDs, all six rows are PASS, one TOTAL summary reports 6/6 PASS and 0/6 FAIL, and the remote exit code is zero. Logs are written to `tools/asset/results/`. Until a real execution record is supplied, keep all six cases marked NOT CONFIRMED.
+
+### 5.2 Latest execution attempt — 2026-12-12
+
+| Field | Recorded value |
+|---|---|
+| Start time | 2026-12-12 00:59:09 (+03:30) |
+| Result | **BLOCKED before test execution** |
+| Scenario results | 0/6; no scenario rows were emitted |
+| Remote branch | `feature/mvp1-database-foundation` |
+| Remote source commit | `0e8614d17201bfbf4f2ba96e3a8683f21660c472` |
+| Database | `bluesky` |
+| .NET SDK | `10.0.404` |
+| Remote compile error | `Program.cs(185,56): CS1061` — `IDbContextTransaction` did not expose `GetDbTransaction` because `Microsoft.EntityFrameworkCore.Storage` was not imported |
+| Runner log | `tools/asset/results/runner-asset-listing-service-integrity-20261212-005909.log` |
+| Remote exit code | Not captured by this attempt; runner output processing stopped on an empty output line |
+
+Both containers were reported running, the expected branch and commit were verified, the configured database matched, and the .NET SDK was available. The C# compiler error stopped the harness before its six scenarios ran. Therefore all six scenario statuses above remain NOT CONFIRMED; this attempt is not a test failure.
+
+Two corrective changes were committed after this attempt:
+
+- `tools/AssetListingServiceCheck/Program.cs` now imports `Microsoft.EntityFrameworkCore.Storage`, which provides the `GetDbTransaction()` extension.
+- `tools/runner-asset-listing-service-integrity.ps1` now permits blank output lines in the remote logger, so a blank line cannot interrupt SSH output processing and discard the remote exit code. The runner's `__TESTS_STARTED__` marker now comes from the compiled C# process rather than the shell wrapper, distinguishing a successful application start from a mere `dotnet run` launch.
+
+A rerun is required to establish the actual six-scenario result.
+
 
 ---
 
