@@ -57,6 +57,10 @@ CREATE INDEX ix_contract_parking_assignments_open
     ON public.contract_parking_assignments (building_id, contract_id, parking_space_id)
     WHERE valid_to IS NULL;
 
+CREATE UNIQUE INDEX uq_contract_parking_assignments_open_contract_asset
+    ON public.contract_parking_assignments (building_id, contract_id, parking_space_id)
+    WHERE valid_to IS NULL;
+
 COMMENT ON TABLE public.contract_parking_assignments IS
     'Historical relationship between a contract and a ParkingSpace asset. Close an open row by setting valid_to; never delete assignment history.';
 
@@ -94,6 +98,10 @@ CREATE INDEX ix_contract_storage_assignments_asset_period
     ON public.contract_storage_assignments (building_id, storage_unit_id, valid_from);
 
 CREATE INDEX ix_contract_storage_assignments_open
+    ON public.contract_storage_assignments (building_id, contract_id, storage_unit_id)
+    WHERE valid_to IS NULL;
+
+CREATE UNIQUE INDEX uq_contract_storage_assignments_open_contract_asset
     ON public.contract_storage_assignments (building_id, contract_id, storage_unit_id)
     WHERE valid_to IS NULL;
 
