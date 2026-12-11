@@ -149,7 +149,7 @@ public sealed class ContractExpiryNotificationProcessor(
             ?? await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await using var ownedTransaction = ownsTransaction ? transaction : null;
 
-        var candidates = await dbContext.NotificationOutbox
+        var candidates = dbContext.NotificationOutbox
             .FromSqlInterpolated($"""
                 SELECT *
                 FROM public.notification_outbox
