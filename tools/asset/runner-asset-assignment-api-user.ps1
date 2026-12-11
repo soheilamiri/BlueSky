@@ -77,6 +77,7 @@ $validFrom = $null
 $validFromText = $null
 $parkingOpen = $false
 $storageOpen = $false
+$cleanupSucceeded = $false
 $finalStatus = "BLOCKED"
 
 function Write-Report {
@@ -372,18 +373,59 @@ catch {
     Write-Report "RUNNER ERROR: $($_.Exception.GetBaseException().Message)"
 }
 finally {
-    if ($parkingOpen -and $parkingAssignmentId -ne [Guid]::Empty) {
-        $cleanup = Send-Request -Method "PATCH" -RequestEndpoint "$parkingEndpoint/$parkingAssignmentId" -Body @{ validTo = $validFromText } -ActorMode "Admin"
-        if ($cleanup.StatusCode -eq 200) { $parkingOpen = $false }
-        Write-Report "CLEANUP PARKING: $(if ($parkingOpen) { 'FAILED — inspect assignment ' + $parkingAssignmentId } else { 'closed and retained' })"
+    if ($null -ne $validFromText) {
+        try {
+            # Discover by asset ID, not only the first response ID. This also cleans up
+            # any unexpected duplicate row if the duplicate-rejection test exposes a defect.
+            $beforeCleanup = Send-Request -Method "GET" -RequestEndpoint $assignmentEndpoint -Body $null -ActorMode "Admin"
+            if ($beforeCleanup.StatusCode -ne 200) {
+                throw "Could not read assignment history during cleanup (HTTP $($beforeCleanup.StatusCode))."
+            }
+
+            $beforeItems = @($beforeCleanup.Body | ConvertFrom-Json)
+            $testAssetIds = @([string]$parsedParkingAssetId, [string]$parsedStorageAssetId)
+            $openItems = @($beforeItems | Where-Object {
+                [string]$_.assetId -in $testAssetIds -and $null -eq $_.validTo
+            })
+
+            foreach ($item in $openItems) {
+                $assignmentIdToClose = [Guid]::Parse([string]$item.assignmentId)
+                $route = if ([string]$item.assetType -ceq "ParkingSpace") { $parkingEndpoint } else { $storageEndpoint }
+                $cleanup = Send-Request -Method "PATCH" -RequestEndpoint "$route/$assignmentIdToClose" -Body @{ validTo = $validFromText } -ActorMode "Admin"
+                if ($cleanup.StatusCode -ne 200) {
+                    Write-Report "CLEANUP FAILED: assignment $assignmentIdToClose returned HTTP $($cleanup.StatusCode)."
+                }
+                else {
+                    Write-Report "CLEANUP: assignment $assignmentIdToClose closed and retained."
+                }
+            }
+
+            $afterCleanup = Send-Request -Method "GET" -RequestEndpoint $assignmentEndpoint -Body $null -ActorMode "Admin"
+            if ($afterCleanup.StatusCode -ne 200) {
+                throw "Could not verify assignment history after cleanup (HTTP $($afterCleanup.StatusCode))."
+            }
+
+            $afterItems = @($afterCleanup.Body | ConvertFrom-Json)
+            $remainingOpen = @($afterItems | Where-Object {
+                [string]$_.assetId -in $testAssetIds -and $null -eq $_.validTo
+            })
+            $cleanupSucceeded = $remainingOpen.Count -eq 0
+            if (-not $cleanupSucceeded) {
+                $remainingIds = @($remainingOpen | ForEach-Object { [string]$_.assignmentId })
+                Write-Report "CRITICAL: open test assignments remain: $($remainingIds -join ', '). Inspect before rerunning."
+            }
+        }
+        catch {
+            $cleanupSucceeded = $false
+            Write-Report "CRITICAL CLEANUP ERROR: $($_.Exception.GetBaseException().Message)"
+        }
     }
-    if ($storageOpen -and $storageAssignmentId -ne [Guid]::Empty) {
-        $cleanup = Send-Request -Method "PATCH" -RequestEndpoint "$storageEndpoint/$storageAssignmentId" -Body @{ validTo = $validFromText } -ActorMode "Admin"
-        if ($cleanup.StatusCode -eq 200) { $storageOpen = $false }
-        Write-Report "CLEANUP STORAGE: $(if ($storageOpen) { 'FAILED — inspect assignment ' + $storageAssignmentId } else { 'closed and retained' })"
+    else {
+        $cleanupSucceeded = $true
     }
 
     $httpClient.Dispose()
+    Write-Report "Cleanup verified: $cleanupSucceeded"
     Write-Report "Finished: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
     $report | Out-File -LiteralPath $reportPath -Encoding utf8
 }
@@ -391,7 +433,7 @@ finally {
 $passed = @($results | Where-Object { $_.Passed }).Count
 $failed = $results.Count - $passed
 $complete = $results.Count -eq 10
-$allClosed = -not $parkingOpen -and -not $storageOpen
+$allClosed = $cleanupSucceeded
 $allPassed = $complete -and $failed -eq 0 -and $allClosed
 $finalStatus = if ($allPassed) { "PASS" } elseif ($results.Count -eq 0) { "BLOCKED" } else { "FAIL" }
 
