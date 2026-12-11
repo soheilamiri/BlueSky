@@ -155,6 +155,21 @@ Record every result, including passing, failing, unresolved, and deferred tests.
 - Development-only endpoints are reviewed.
 - Test evidence is documented.
 
+### 3.3 PostgreSQL migration workflow
+
+The authoritative SQL schema history is maintained in `database/migrations/` and applied by `tools/DatabaseMigrator`. The migrator records successful applications in `public.schema_migrations`, serializes concurrent runs with a PostgreSQL advisory lock, and applies each migration and its ledger entry in one transaction.
+
+Use the dedicated [PostgreSQL database migration runbook](../development/database-migrations.md) for:
+
+- The purpose and schema changes of migrations 001 through 008.
+- The migration runner's ordering, transaction, and ledger behavior.
+- Required environment variables and status/dry-run/apply commands.
+- Preflight checks, production backup guidance, post-migration verification, and failure recovery.
+
+**Development database state (2026-12-12):** all nine migration files (001, 002, 003, 004, 005, 005-1, 006, 007, and 008) are recorded as applied; the migrator reports `9 applied; 0 pending`. Migrations 007 and 008 were applied successfully after correcting the two malformed PL/pgSQL dollar-quote delimiters in migration 007 (commit `a04c88d`).
+
+Migration completion confirms that the database schema was applied. It does not mark the asset update, asset listing, asset registration, or contract asset assignment service/API test suites as passed; their runtime evidence remains tracked separately.
+
 ---
 
 ## 4. MVP1 backend modules
@@ -272,6 +287,7 @@ Contract history, renewals, asset assignments, and expiration notifications work
 - Asset registration, listing, detail, update, and assignment routes are currently mapped only in the Development environment and use `X-Development-Acting-User-Id`. This is a test identity mechanism, not production authentication.
 - Step 4.8 adds separate `contract_parking_assignments` and `contract_storage_assignments` history tables, same-building composite foreign keys, asset-type and contract-period triggers, effective contract lifecycle validation, assignment creation/listing/closure service operations, and Development API routes. The new 14-scenario service/database harness has not yet been executed.
 - Asset lifecycle changes append to `asset_status_history` in the same transaction as the `assets` row update. The history is append-only at the database layer, and records the status before/after, acting Building Administrator, and change timestamp. Migration 008 creates the table and trigger.
+- PostgreSQL migrations 007 (contract parking/storage assignment history) and 008 (asset lifecycle status history) are now applied in the development database. The complete migration inventory and operating procedure are documented in [the database migration runbook](../development/database-migrations.md).
 - Registry filtering or pagination and production authentication remain incomplete. Asset update and lifecycle service implementation is now present, but its 14 scenarios await runtime execution. Listing-service and registration-API runtime confirmation and the fixture-enabled optional HTTP scenarios also remain pending.
 - No destructive asset-delete operation has been introduced. The schema provides lifecycle statuses, including `Retired`; any future lifecycle operation must preserve assignment and audit history.
 - Contract service test records cover creation, renewal, history, and database integrity. Broader uniqueness, concurrency, and notification testing remains pending.
