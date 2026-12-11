@@ -125,10 +125,14 @@ function Invoke-ContractRequest {
         }
 
         $response = $client.SendAsync($request).GetAwaiter().GetResult()
+        $location = $null
+        if ($null -ne $response.Headers.Location) {
+            $location = $response.Headers.Location.OriginalString
+        }
         return [pscustomobject]@{
             StatusCode = [int]$response.StatusCode
             Body = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-            Location = if ($null -ne $response.Headers.Location) { $response.Headers.Location.OriginalString } else { $null }
+            Location = $location
             TransportError = $null
         }
     }
