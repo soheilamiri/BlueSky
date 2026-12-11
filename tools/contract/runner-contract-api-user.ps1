@@ -158,6 +158,7 @@ function Add-ContractCase {
         [string]$ExpectedError,
         [switch]$ValidateContract,
         [switch]$ValidateHistory,
+        [switch]$ValidateEmptyHistory,
         [switch]$ValidateRenewal,
         [switch]$ValidateRevocation,
         [switch]$ValidateLocation
@@ -203,6 +204,20 @@ function Add-ContractCase {
         catch {
             $passed = $false
             $detail = "Contract response could not be parsed: $($_.Exception.Message)"
+        }
+    }
+
+    if ($passed -and $ValidateEmptyHistory) {
+        try {
+            $history = $response.Body | ConvertFrom-Json
+            if ([string]$history.contract.id -cne [string]$createdContractId -or @($history.renewals).Count -ne 0) {
+                $passed = $false
+                $detail = "Initial history should contain the created contract and no renewal rows."
+            }
+        }
+        catch {
+            $passed = $false
+            $detail = "Initial history response could not be parsed."
         }
     }
 
@@ -313,13 +328,13 @@ try {
         validTo = $ValidTo
     }
 
-    $null = Add-ContractCase -TestId "CON-API-001" -Description "Reject contract creation without Development acting-user header" -Method "POST" -RequestUrl $contractsCollection -Body $createBody -ExpectedStatus 401 -ActorMode "Missing"
-    $null = Add-ContractCase -TestId "CON-API-002" -Description "Reject malformed Development acting-user header" -Method "POST" -RequestUrl $contractsCollection -Body $createBody -ExpectedStatus 401 -ActorMode "Malformed"
+    $null = Add-ContractCase -TestId "CON-API-002" -Description "Reject contract creation without Development acting-user header" -Method "POST" -RequestUrl $contractsCollection -Body $createBody -ExpectedStatus 401 -ActorMode "Missing"
+    $null = Add-ContractCase -TestId "CON-API-DEV-001" -Description "Reject malformed Development acting-user header" -Method "POST" -RequestUrl $contractsCollection -Body $createBody -ExpectedStatus 401 -ActorMode "Malformed"
     $null = Add-ContractCase -TestId "CON-API-003" -Description "Reject contract creation by a user without active Building Administrator assignment" -Method "POST" -RequestUrl $contractsCollection -Body $createBody -ExpectedStatus 403 -ActorMode "NonAdmin"
 
     $invalidIdBody = $createBody.Clone()
     $invalidIdBody.contractId = "$contractCode-INVALID"
-    $invalidId = Add-ContractCase -TestId "CON-API-004" -Description "Reject ContractId containing unsupported punctuation" -Method "POST" -RequestUrl $contractsCollection -Body $invalidIdBody -ExpectedStatus 400 -ActorMode "Admin"
+    $invalidId = Add-ContractCase -TestId "CON-API-007" -Description "Reject ContractId containing unsupported punctuation" -Method "POST" -RequestUrl $contractsCollection -Body $invalidIdBody -ExpectedStatus 400 -ActorMode "Admin"
     try {
         $invalidError = ($invalidId.Body | ConvertFrom-Json).error
         if ([string]$invalidError -cne "invalid_contract_id") {
@@ -333,7 +348,7 @@ try {
     $invalidPeriodBody = $createBody.Clone()
     $invalidPeriodBody.validFrom = $ValidTo
     $invalidPeriodBody.validTo = $ValidFrom
-    $invalidPeriod = Add-ContractCase -TestId "CON-API-005" -Description "Reject ValidTo earlier than ValidFrom" -Method "POST" -RequestUrl $contractsCollection -Body $invalidPeriodBody -ExpectedStatus 400 -ActorMode "Admin"
+    $invalidPeriod = Add-ContractCase -TestId "CON-API-DEV-002" -Description "Reject ValidTo earlier than ValidFrom" -Method "POST" -RequestUrl $contractsCollection -Body $invalidPeriodBody -ExpectedStatus 400 -ActorMode "Admin"
     try {
         $periodError = ($invalidPeriod.Body | ConvertFrom-Json).error
         if ([string]$periodError -cne "invalid_validity_period") {
@@ -344,7 +359,15 @@ try {
     }
     catch {}
 
-    $create = Add-ContractCase -TestId "CON-API-006" -Description "Active Building Administrator creates a contract and receives a versioned Location header" -Method "POST" -RequestUrl $contractsCollection -Body $createBody -ExpectedStatus 201 -ActorMode "Admin" -ValidateLocation
+    $missingApartmentBody = $createBody.Clone()
+    $missingApartmentBody.apartmentId = [string][Guid]::NewGuid()
+    $missingApartment = Add-ContractCase -TestId "CON-API-004" -Description "Reject an apartment that does not belong to the requested building" -Method "POST" -RequestUrl $contractsCollection -Body $missingApartmentBody -ExpectedStatus 404 -ActorMode "Admin" -ExpectedError "apartment_not_in_building"
+
+    $missingIssuerBody = $createBody.Clone()
+    $missingIssuerBody.issuerId = [string][Guid]::NewGuid()
+    $missingIssuer = Add-ContractCase -TestId "CON-API-005" -Description "Reject a contract issuer that does not exist" -Method "POST" -RequestUrl $contractsCollection -Body $missingIssuerBody -ExpectedStatus 404 -ActorMode "Admin" -ExpectedError "issuer_not_found"
+
+    $create = Add-ContractCase -TestId "CON-API-001" -Description "Active Building Administrator creates a contract and receives a versioned Location header" -Method "POST" -RequestUrl $contractsCollection -Body $createBody -ExpectedStatus 201 -ActorMode "Admin" -ValidateLocation
     if ($create.StatusCode -ne 201) { throw "Contract creation did not return 201; stopping dependent tests." }
 
     $created = $create.Body | ConvertFrom-Json
@@ -352,30 +375,32 @@ try {
     if ([string]$created.contractId -cne $contractCode) { throw "Created ContractId did not match the generated value." }
 
     $contractUrl = "$contractsCollection/$createdContractId"
-    $null = Add-ContractCase -TestId "CON-API-007" -Description "Reject duplicate ContractId in the same building" -Method "POST" -RequestUrl $contractsCollection -Body $createBody -ExpectedStatus 409 -ActorMode "Admin" -ExpectedError "duplicate_contract_id"
+    $null = Add-ContractCase -TestId "CON-API-006" -Description "Reject duplicate ContractId in the same building" -Method "POST" -RequestUrl $contractsCollection -Body $createBody -ExpectedStatus 409 -ActorMode "Admin" -ExpectedError "duplicate_contract_id"
     $null = Add-ContractCase -TestId "CON-API-008" -Description "Retrieve the created contract within its building" -Method "GET" -RequestUrl $contractUrl -Body $null -ExpectedStatus 200 -ActorMode "Admin" -ValidateContract
 
     $missingContractUrl = "$contractsCollection/$([Guid]::NewGuid())"
     $null = Add-ContractCase -TestId "CON-API-009" -Description "Return not found for a contract ID that does not exist in this building" -Method "GET" -RequestUrl $missingContractUrl -Body $null -ExpectedStatus 404 -ActorMode "Admin" -ExpectedError "contract_not_found"
 
-    $null = Add-ContractCase -TestId "CON-API-010" -Description "Retrieve initial contract history with no renewal events" -Method "GET" -RequestUrl "$contractUrl/history" -Body $null -ExpectedStatus 200 -ActorMode "Admin"
+    $null = Add-ContractCase -TestId "CON-API-DEV-003" -Description "Retrieve initial contract history with no renewal events" -Method "GET" -RequestUrl "$contractUrl/history" -Body $null -ExpectedStatus 200 -ActorMode "Admin" -ValidateEmptyHistory
 
-    $invalidRenewal = Add-ContractCase -TestId "CON-API-011" -Description "Reject renewal date that is not later than the current expiry" -Method "POST" -RequestUrl "$contractUrl/renewals" -Body @{ newValidTo = $ValidTo } -ExpectedStatus 400 -ActorMode "Admin" -ExpectedError "invalid_renewal_date"
+    $invalidRenewal = Add-ContractCase -TestId "CON-API-012" -Description "Reject renewal date that is not later than the current expiry" -Method "POST" -RequestUrl "$contractUrl/renewals" -Body @{ newValidTo = $ValidTo } -ExpectedStatus 400 -ActorMode "Admin" -ExpectedError "invalid_renewal_date"
 
-    $renewal = Add-ContractCase -TestId "CON-API-012" -Description "Renew the contract and return the immutable renewal event" -Method "POST" -RequestUrl "$contractUrl/renewals" -Body @{ newValidTo = $RenewalValidTo } -ExpectedStatus 200 -ActorMode "Admin" -ValidateRenewal
+    $renewal = Add-ContractCase -TestId "CON-API-011" -Description "Renew the contract and return the immutable renewal event" -Method "POST" -RequestUrl "$contractUrl/renewals" -Body @{ newValidTo = $RenewalValidTo } -ExpectedStatus 200 -ActorMode "Admin" -ValidateRenewal
     if ($renewal.StatusCode -ne 200) { throw "Valid contract renewal failed; stopping dependent history and revocation tests." }
 
-    $null = Add-ContractCase -TestId "CON-API-013" -Description "Contract history contains the single renewal event in date order" -Method "GET" -RequestUrl "$contractUrl/history" -Body $null -ExpectedStatus 200 -ActorMode "Admin" -ValidateHistory
+    $null = Add-ContractCase -TestId "CON-API-010" -Description "Contract history contains the single renewal event in date order" -Method "GET" -RequestUrl "$contractUrl/history" -Body $null -ExpectedStatus 200 -ActorMode "Admin" -ValidateHistory
 
-    $null = Add-ContractCase -TestId "CON-API-014" -Description "Reject blank contract revocation reason" -Method "POST" -RequestUrl "$contractUrl/revocation" -Body @{ reason = " " } -ExpectedStatus 400 -ActorMode "Admin" -ExpectedError "invalid_revocation_reason"
+    $null = Add-ContractCase -TestId "CON-API-017" -Description "Reject blank contract revocation reason" -Method "POST" -RequestUrl "$contractUrl/revocation" -Body @{ reason = " " } -ExpectedStatus 400 -ActorMode "Admin" -ExpectedError "invalid_revocation_reason"
 
-    $revocation = Add-ContractCase -TestId "CON-API-015" -Description "Revoke the renewed contract and preserve audit metadata" -Method "POST" -RequestUrl "$contractUrl/revocation" -Body @{ reason = $reason } -ExpectedStatus 200 -ActorMode "Admin" -ValidateRevocation
+    $revocation = Add-ContractCase -TestId "CON-API-016" -Description "Revoke the renewed contract and preserve audit metadata" -Method "POST" -RequestUrl "$contractUrl/revocation" -Body @{ reason = $reason } -ExpectedStatus 200 -ActorMode "Admin" -ValidateRevocation
     if ($revocation.StatusCode -eq 200) { $revoked = $true }
 
-    $null = Add-ContractCase -TestId "CON-API-016" -Description "Reject a second revocation without rewriting original audit data" -Method "POST" -RequestUrl "$contractUrl/revocation" -Body @{ reason = "attempted overwrite" } -ExpectedStatus 409 -ActorMode "Admin" -ExpectedError "contract_revoked"
-    $null = Add-ContractCase -TestId "CON-API-017" -Description "Reject renewal after terminal contract revocation" -Method "POST" -RequestUrl "$contractUrl/renewals" -Body @{ newValidTo = $RenewalValidTo } -ExpectedStatus 409 -ActorMode "Admin" -ExpectedError "contract_revoked"
+    $null = Add-ContractCase -TestId "CON-API-018" -Description "Reject revocation by a user without active Building Administrator assignment" -Method "POST" -RequestUrl "$contractUrl/revocation" -Body @{ reason = "unauthorized revoke attempt" } -ExpectedStatus 403 -ActorMode "NonAdmin" -ExpectedError "forbidden"
 
-    $finalHistory = Add-ContractCase -TestId "CON-API-018" -Description "Final history retains renewal and revocation audit details" -Method "GET" -RequestUrl "$contractUrl/history" -Body $null -ExpectedStatus 200 -ActorMode "Admin"
+    $null = Add-ContractCase -TestId "CON-API-020" -Description "Reject a second revocation without rewriting original audit data" -Method "POST" -RequestUrl "$contractUrl/revocation" -Body @{ reason = "attempted overwrite" } -ExpectedStatus 409 -ActorMode "Admin" -ExpectedError "contract_revoked"
+    $null = Add-ContractCase -TestId "CON-API-014" -Description "Reject renewal after terminal contract revocation" -Method "POST" -RequestUrl "$contractUrl/renewals" -Body @{ newValidTo = $RenewalValidTo } -ExpectedStatus 409 -ActorMode "Admin" -ExpectedError "contract_revoked"
+
+    $finalHistory = Add-ContractCase -TestId "CON-API-DEV-004" -Description "Final history retains renewal and revocation audit details" -Method "GET" -RequestUrl "$contractUrl/history" -Body $null -ExpectedStatus 200 -ActorMode "Admin"
     if ($finalHistory.StatusCode -eq 200) {
         $history = $finalHistory.Body | ConvertFrom-Json
         $passedAudit = [string]$history.contract.status -ceq "Revoked" -and
@@ -422,7 +447,7 @@ finally {
 
 $passed = @($results | Where-Object { $_.Passed }).Count
 $failed = $results.Count - $passed
-$complete = $results.Count -eq 18
+$complete = $results.Count -eq 21
 $allPassed = $complete -and $failed -eq 0 -and $cleanupSucceeded -and $revoked
 $finalStatus = if ($allPassed) { "PASS" } elseif ($results.Count -eq 0) { "BLOCKED" } else { "FAIL" }
 
