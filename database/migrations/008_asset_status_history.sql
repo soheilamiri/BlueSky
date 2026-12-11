@@ -60,4 +60,10 @@ ON public.asset_status_history
 FOR EACH ROW
 EXECUTE FUNCTION public.prevent_asset_status_history_mutation();
 
+CREATE TRIGGER trg_asset_status_history_no_truncate
+BEFORE TRUNCATE
+ON public.asset_status_history
+FOR EACH STATEMENT
+EXECUTE FUNCTION public.prevent_asset_status_history_mutation();
+
 COMMIT;
