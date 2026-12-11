@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using BlueSky.Api.Contracts;
 using BlueSky.Api.Contracts.Buildings;
 using BlueSky.Api.Contracts.Assets;
 using BlueSky.Api.Contracts.Contracts;
@@ -231,12 +232,12 @@ apiGroup.MapGet("/buildings/{buildingId:guid}/assets/{assetId:guid}", async (
   return result.ErrorCode switch
   {
       "forbidden" => Results.Json(
-          new { error = result.ErrorCode, message = result.ErrorMessage },
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!),
           statusCode: StatusCodes.Status403Forbidden),
       "building_not_found" or "asset_not_found" => Results.NotFound(
-          new { error = result.ErrorCode, message = result.ErrorMessage }),
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!)),
       _ => Results.BadRequest(
-          new { error = result.ErrorCode, message = result.ErrorMessage })
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!))
   };
 });
 // Production identity comes from a validated JWT; Development uses the test-only acting-user header.
@@ -261,14 +262,14 @@ apiGroup.MapPut("/buildings/{buildingId:guid}/assets/{assetId:guid}", async (
   return result.ErrorCode switch
   {
       "forbidden" => Results.Json(
-          new { error = result.ErrorCode, message = result.ErrorMessage },
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!),
           statusCode: StatusCodes.Status403Forbidden),
       "building_not_found" or "asset_not_found" => Results.NotFound(
-          new { error = result.ErrorCode, message = result.ErrorMessage }),
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!)),
       "duplicate_asset_code" or "asset_type_in_use" => Results.Conflict(
-          new { error = result.ErrorCode, message = result.ErrorMessage }),
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!)),
       _ => Results.BadRequest(
-          new { error = result.ErrorCode, message = result.ErrorMessage })
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!))
   };
 });
 // Production identity comes from a validated JWT; Development uses the test-only acting-user header.
@@ -303,12 +304,12 @@ apiGroup.MapGet("/buildings/{buildingId:guid}/assets", async (
   return result.ErrorCode switch
   {
       "forbidden" => Results.Json(
-          new { error = result.ErrorCode, message = result.ErrorMessage },
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!),
           statusCode: StatusCodes.Status403Forbidden),
       "building_not_found" => Results.NotFound(
-          new { error = result.ErrorCode, message = result.ErrorMessage }),
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!)),
       _ => Results.BadRequest(
-          new { error = result.ErrorCode, message = result.ErrorMessage })
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!))
   };
 });
 // Production identity comes from a validated JWT; Development uses the test-only acting-user header.
@@ -335,14 +336,14 @@ apiGroup.MapPost("/buildings/{buildingId:guid}/assets", async (
   return result.ErrorCode switch
   {
       "forbidden" => Results.Json(
-          new { error = result.ErrorCode, message = result.ErrorMessage },
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!),
           statusCode: StatusCodes.Status403Forbidden),
       "building_not_found" => Results.NotFound(
-          new { error = result.ErrorCode, message = result.ErrorMessage }),
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!)),
       "duplicate_asset_code" => Results.Conflict(
-          new { error = result.ErrorCode, message = result.ErrorMessage }),
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!)),
       _ => Results.BadRequest(
-          new { error = result.ErrorCode, message = result.ErrorMessage })
+          new ApiErrorResponse(result.ErrorCode!, result.ErrorMessage!))
   };
 });
 // Production identity comes from a validated JWT; Development uses the test-only acting-user header.
@@ -647,32 +648,31 @@ static IResult MapContractError(string errorCode, string message)
     => errorCode switch
     {
         "forbidden" => Results.Json(
-            new { error = errorCode, message },
+            new ApiErrorResponse(errorCode, message),
             statusCode: StatusCodes.Status403Forbidden),
         "building_not_found" or "contract_not_found" or
         "apartment_not_in_building" or "issuer_not_found" or "holder_not_found" =>
-            Results.NotFound(new { error = errorCode, message }),
+            Results.NotFound(new ApiErrorResponse(errorCode, message)),
         "duplicate_contract_id" or "holder_already_has_contract" or
         "overlapping_contract_period" or "contract_revoked" or "contract_expired" =>
-            Results.Conflict(new { error = errorCode, message }),
+            Results.Conflict(new ApiErrorResponse(errorCode, message)),
         "invalid_building_timezone" =>
-            Results.Problem(
-                title: "Building timezone configuration is invalid.",
-                detail: message,
+            Results.Json(
+                new ApiErrorResponse(errorCode, message),
                 statusCode: StatusCodes.Status500InternalServerError),
-        _ => Results.BadRequest(new { error = errorCode, message })
+        _ => Results.BadRequest(new ApiErrorResponse(errorCode, message))
     };
 static IResult MapAssetAssignmentError(string errorCode, string message)
     => errorCode switch
     {
         "forbidden" => Results.Json(
-            new { error = errorCode, message },
+            new ApiErrorResponse(errorCode, message),
             statusCode: StatusCodes.Status403Forbidden),
         "building_not_found" or "contract_not_found" or
         "asset_not_found" or "assignment_not_found" =>
-            Results.NotFound(new { error = errorCode, message }),
+            Results.NotFound(new ApiErrorResponse(errorCode, message)),
         "contract_not_assignable" or "asset_type_mismatch" or
         "duplicate_asset_assignment" or "assignment_already_closed" =>
-            Results.Conflict(new { error = errorCode, message }),
-        _ => Results.BadRequest(new { error = errorCode, message })
+            Results.Conflict(new ApiErrorResponse(errorCode, message)),
+        _ => Results.BadRequest(new ApiErrorResponse(errorCode, message))
     };
