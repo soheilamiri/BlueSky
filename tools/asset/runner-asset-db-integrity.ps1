@@ -54,7 +54,11 @@ function Stop-Blocked {
 
 function ConvertTo-RemoteBase64 {
     param([Parameter(Mandatory = $true)][string]$ScriptText)
-    return [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($ScriptText))
+
+    # PowerShell here-strings use Windows CRLF; normalize scripts before sending
+    # them to the Linux container shell through stdin.
+    $linuxScriptText = $ScriptText -replace "`r`n", "`n" -replace "`r", "`n"
+    return [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($linuxScriptText))
 }
 
 function Invoke-RemoteCommand {
