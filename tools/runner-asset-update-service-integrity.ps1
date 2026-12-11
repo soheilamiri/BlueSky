@@ -58,15 +58,30 @@ try {
 
     $remoteScript = @'
 set -eu
-cd __REPO_PATH__
-branch="$(git branch --show-current)"
-commit="$(git rev-parse HEAD)"
-db_name="$(printenv DB_NAME)"
-dotnet_version="$(dotnet --version)"
+cd "__REPO_PATH__"
+
+# Report environment metadata before any guard can stop the run.
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    branch="$(git branch --show-current 2>/dev/null || true)"
+    commit="$(git rev-parse HEAD 2>/dev/null || true)"
+    if [ -z "$branch" ]; then branch="DETACHED"; fi
+else
+    branch="NOT_A_GIT_WORKTREE"
+    commit="unknown"
+fi
+
+db_name="$(printenv DB_NAME 2>/dev/null || true)"
+if command -v dotnet >/dev/null 2>&1; then
+    dotnet_version="$(dotnet --version 2>&1 || true)"
+else
+    dotnet_version="NOT_INSTALLED"
+fi
+
 echo "__BRANCH__=$branch"
 echo "__COMMIT__=$commit"
 echo "__DB_NAME__=$db_name"
 echo "__DOTNET__=$dotnet_version"
+
 if [ "$branch" != "feature/mvp1-database-foundation" ]; then
     echo "Expected feature/mvp1-database-foundation branch."
     exit 21
@@ -77,22 +92,53 @@ if [ "$db_name" != "__EXPECTED_DATABASE__" ]; then
 fi
 for name in DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD; do
     if ! printenv "$name" >/dev/null 2>&1; then
-        echo "Missing required DB environment variable."
+        echo "Missing required DB environment variable: $name"
         exit 20
     fi
 done
+if ! command -v dotnet >/dev/null 2>&1; then
+    echo ".NET SDK/runtime command was not found inside the backend container."
+    exit 24
+fi
+
 echo "__TESTS_STARTED__=true"
 dotnet run --project tools/AssetUpdateServiceCheck/AssetUpdateServiceCheck.csproj --configuration Release
 '@
-    $remoteScript = $remoteScript.Replace("__REPO_PATH__", $RemoteRepoPath).Replace("__EXPECTED_DATABASE__", $ExpectedDatabaseName).Trim()
-    $remoteCommand = "docker inspect --format '{{.State.Running}}' $ContainerName | grep -qx true && docker exec $ContainerName sh -lc '$remoteScript'"
+$remoteScript = $remoteScript.Replace("__REPO_PATH__", $RemoteRepoPath).Replace("__EXPECTED_DATABASE__", $ExpectedDatabaseName).Trim()
+
+# Base64 transport avoids nested-shell quoting of the multiline script over SSH.
+$encodedScript = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($remoteScript))
+$remoteCommand = @'
+container_state="$(docker inspect --format '{{.State.Running}}' __CONTAINER__ 2>&1)" || {
+    echo "__DOCKER_INSPECT_ERROR__=$container_state"
+    exit 30
+}
+if [ "$container_state" != "true" ]; then
+    echo "__CONTAINER_STATE__=$container_state"
+    exit 31
+}
+script_file="/tmp/asset-update-runner-$$.sh"
+if ! printf '%s' '__ENCODED_SCRIPT__' | base64 -d > "$script_file"; then
+    echo "Could not decode remote test script."
+    rm -f "$script_file"
+    exit 32
+fi
+if docker exec -i "__CONTAINER__" sh < "$script_file"; then
+    result=0
+else
+    result=$?
+fi
+rm -f "$script_file"
+exit "$result"
+'@
+$remoteCommand = $remoteCommand.Replace("__CONTAINER__", $ContainerName).Replace("__ENCODED_SCRIPT__", $encodedScript).Trim()
     $sshArgs = @("-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-p", "$SshPort", "$SshUser@$SshHost", $remoteCommand)
 
     $output = @(& $ssh.Source @sshArgs 2>&1)
     $remoteExitCode = $LASTEXITCODE
     foreach ($item in $output) {
         $line = $item.ToString()
-        Add-Content -LiteralPath $logPath -Value $line -Encoding UTF8
+        Write-RunLog -Level "REMOTE" -Message $line
         if ($line -match '^__BRANCH__=(.*)$') { $metadata.Branch = $Matches[1].Trim() }
         elseif ($line -match '^__COMMIT__=(.*)$') { $metadata.Commit = $Matches[1].Trim() }
         elseif ($line -match '^__DB_NAME__=(.*)$') { $metadata.Database = $Matches[1].Trim() }
@@ -114,8 +160,12 @@ dotnet run --project tools/AssetUpdateServiceCheck/AssetUpdateServiceCheck.cspro
     Write-RunLog "Database: $($metadata.Database)"
     Write-RunLog ".NET SDK: $($metadata.DotNet)"
     if ($remoteExitCode -eq 20) { Stop-Blocked "Remote container is missing required DB_* variables." }
-    if ($remoteExitCode -eq 21) { Stop-Blocked "Remote repository branch is not feature/mvp1-database-foundation." }
+    if ($remoteExitCode -eq 21) { Stop-Blocked "Remote repository is not on feature/mvp1-database-foundation (reported branch: '$($metadata.Branch)')." }
     if ($remoteExitCode -eq 22) { Stop-Blocked "Expected database '$ExpectedDatabaseName'; remote container uses '$($metadata.Database)'." }
+    if ($remoteExitCode -eq 24) { Stop-Blocked "The .NET SDK/runtime command is not available inside the backend container." }
+    if ($remoteExitCode -eq 30) { Stop-Blocked "Docker inspection failed on the SSH host; review the REMOTE diagnostic above." }
+    if ($remoteExitCode -eq 31) { Stop-Blocked "Backend container '$ContainerName' is not running on the SSH host." }
+    if ($remoteExitCode -eq 32) { Stop-Blocked "Could not decode the remote test script on the SSH host." }
     if (-not $executionStarted) { Stop-Blocked "Remote test harness did not confirm startup (exit code $remoteExitCode)." }
 
     foreach ($id in $scenarioIds) {
