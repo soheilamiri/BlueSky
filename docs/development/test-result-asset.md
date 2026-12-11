@@ -13,13 +13,18 @@ This report consolidates detailed execution records for selected asset service s
 
 The successful results above are historical and remain valid only for the exact source commits and scenario sets recorded in Sections 1 and 5. Subsequent implementation expanded the asset listing suite from six to ten service scenarios by adding type/status filters, case-insensitive code/name search, pagination/total-count assertions, and invalid-query validation. The expanded ten-scenario runner has **not** yet been executed; only AST-LIST-001 through AST-LIST-006 have the historic 6/6 PASS evidence above.
 
-A dedicated asset-assignment service/database runner has also been added for the fourteen AST-ASG scenarios. Those scenarios are defined but **not yet executed**. The registration API (nine HTTP cases), fixture-dependent optional listing/detail HTTP cases, and asset update HTTP coverage remain separate gates. Do not treat the historic 28/28 registration/update/list service totals as evidence for these newer scenarios.
+A dedicated asset-assignment service/database runner defines fourteen AST-ASG scenarios; a separate Development HTTP runner now defines ten create/list/close/history scenarios. Both remain **not yet executed**. Existing asset HTTP runners cover registration (9 scenarios), update (7 required + 1 fixture-dependent), listing (10 required + 2 fixture-dependent), and detail (5 required + 1 fixture-dependent). Historical listing/detail HTTP passes cover only the earlier required subset. The update runner now selects only `ASTAPI-`/`TEST-` assets, and the registration runner asserts the versioned `/api/v1` Location header. Do not treat the historic 28/28 registration/update/list service totals as evidence for these newer scenarios.
 
-Current commands:
+Current commands (run each only against the explicitly selected Development API/database and reviewed fixtures):
 
 ~~~powershell
 .\tools\runner-asset-listing-service-integrity.ps1
 .\tools\asset\runner-asset-assignment-service-integrity.ps1
+.\tools\asset\runner-asset-registration-api.ps1
+.\tools\asset\runner-asset-detail-api.ps1
+.\tools\asset\runner-asset-listing-api.ps1
+.\tools\asset\runner-asset-update-api.ps1
+.\tools\asset\runner-asset-assignment-api-user.ps1
 ~~~
 
 After each run, append the exact source commit, database, .NET SDK, scenario counts, remote exit code, and log file. The current source-state checklist is in [asset-detail-api-tests.md](./asset-detail-api-tests.md).
