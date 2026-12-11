@@ -85,7 +85,7 @@ echo "__RUN_STARTED__=true"
 dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj --configuration Release
 '@
     $remoteInnerScript = $remoteInnerScript.Replace('__REMOTE_REPO_PATH__', $RemoteRepoPath)
-    $remoteInnerScript = ($remoteInnerScript -replace "(\r?\n)+", '; ').Trim()
+$remoteInnerScript = $remoteInnerScript.Trim()
     $remoteCommand = "docker inspect --format '{{.State.Running}}' $ContainerName | grep -qx true && docker exec $ContainerName sh -lc '$remoteInnerScript'"
     $sshArguments = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-p', "$SshPort", "$SshUser@$SshHost", $remoteCommand)
 
