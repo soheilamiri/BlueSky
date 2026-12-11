@@ -458,10 +458,17 @@ public sealed class AssetAssignmentService(
                 "The acting user is not an active administrator of this building.");
         }
 
+        // Lock the contract while closing an assignment so a concurrent
+        // renewal cannot extend its validity between the date check and commit.
         var contractPeriod = await dbContext.Contracts
+            .FromSqlInterpolated($"""
+                SELECT *
+                FROM public.contracts
+                WHERE id = {contractId}
+                  AND building_id = {buildingId}
+                FOR SHARE
+                """)
             .AsNoTracking()
-            .Where(item => item.Id == contractId && item.BuildingId == buildingId)
-            .Select(item => new { item.ValidFrom, item.ValidTo })
             .SingleOrDefaultAsync(cancellationToken);
 
         if (contractPeriod is null)
