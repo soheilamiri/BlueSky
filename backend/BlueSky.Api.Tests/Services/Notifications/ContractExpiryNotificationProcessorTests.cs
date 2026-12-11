@@ -226,7 +226,7 @@ public sealed class ContractExpiryNotificationProcessorTests
             var holderAlerts = await alertService.ListAsync(
                 fixture.HolderId, unreadOnly: true, pageSize: 50, cancellationToken: CancellationToken.None);
             var administratorAlerts = await alertService.ListAsync(
-                fixture.AdminId, unreadOnly: false, pageSize: 50, CancellationToken.None);
+                fixture.AdminId, unreadOnly: false, pageSize: 50, cancellationToken: CancellationToken.None);
             Assert.Single(holderAlerts);
             Assert.Empty(administratorAlerts);
 
