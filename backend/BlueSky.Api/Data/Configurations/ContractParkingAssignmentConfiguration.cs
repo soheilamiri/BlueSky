@@ -71,8 +71,9 @@ public sealed class ContractParkingAssignmentConfiguration
                 assignment.ContractId,
                 assignment.ParkingSpaceId
             })
+            .IsUnique()
             .HasFilter("valid_to IS NULL")
-            .HasDatabaseName("ix_contract_parking_assignments_open");
+            .HasDatabaseName("uq_contract_parking_assignments_open_contract_asset");
 
         builder.HasOne(assignment => assignment.Contract)
             .WithMany(contract => contract.ParkingAssignments)
