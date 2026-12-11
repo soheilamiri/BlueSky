@@ -51,7 +51,7 @@ The asset registration, listing, and detail HTTP routes are currently mapped onl
 
 ### 2.2 Test layer distinctions
 
-- **Database integrity tests** issue direct PostgreSQL writes and validate named foreign-key, CHECK, unique, or delete-restriction behavior.
+- **Database integrity tests** issue direct PostgreSQL writes and validate named foreign-key, CHECK, and delete-restriction behavior. The current eight-case database suite does not exercise the asset-code unique index.
 - **Service integration tests** invoke an application service with EF Core and a real PostgreSQL database. They do not prove HTTP routing or HTTP response behavior.
 - **HTTP/API tests** issue requests through the actual API route and validate HTTP status codes and response payloads.
 - Read-only listing and detail runners discover fixtures through a PostgreSQL read-only transaction. They do not create or change database records.
