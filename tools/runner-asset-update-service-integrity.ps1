@@ -103,7 +103,7 @@ $remoteInnerScript = $remoteInnerScript.Trim()
         elseif ($line -match '^__META_COMMIT__=(.*)$') { $metadata.Commit = $Matches[1].Trim() }
         elseif ($line -match '^__META_DOTNET__=(.*)$') { $metadata.DotNet = $Matches[1].Trim() }
         elseif ($line -eq '__RUN_STARTED__=true') { $executionStarted = $true }
-        elseif ($line -match '^\s*(AST-LIST-\d{3})\s+(PASS|FAIL)\s+(.+?)\s*$') {
+        elseif ($line -match '^\s*(AST-UPD-SVC-\d{3})\s+(PASS|FAIL)\s+(.+?)\s*$') {
             $scenarioResults += [pscustomobject]@{ Id = $Matches[1]; Status = $Matches[2]; Description = $Matches[3] }
         }
         if ($line -match 'TOTAL:\s*(\d+)/(\d+)\s+PASS;\s*(\d+)/(\d+)\s+FAIL') {
@@ -143,7 +143,7 @@ $remoteInnerScript = $remoteInnerScript.Trim()
     if (-not $hasValidSummary -or -not $hasExpectedRows) {
         if ($remoteExitCode -eq 0) {
             $finalStatus = 'INVALID'
-            Write-RunLog -Level 'WARN' -Message 'The process exited successfully but did not produce all six unique scenario rows and a valid TOTAL summary.'
+            Write-RunLog -Level 'WARN' -Message 'The process exited successfully but did not produce all twelve unique scenario rows and a valid TOTAL summary.'
         } else {
             $finalStatus = 'FAIL'
             Write-RunLog -Level 'FAIL' -Message "The remote harness failed before producing a complete, verifiable summary. Exit code: $remoteExitCode."
@@ -154,7 +154,7 @@ $remoteInnerScript = $remoteInnerScript.Trim()
         Write-RunLog -Level 'FAIL' -Message ("Harness summary: {0}/6 PASS; {1}/6 FAIL; process exit code {2}." -f $summary.Passed, $summary.Failed, $remoteExitCode)
     } else {
         $finalStatus = 'PASS'
-        Write-RunLog -Level 'PASS' -Message 'All six AST-LIST scenarios passed and the harness returned exit code 0.'
+        Write-RunLog -Level 'PASS' -Message 'All twelve AST-UPD-SVC scenarios passed and the harness returned exit code 0.'
     }
 }
 catch {
@@ -175,7 +175,7 @@ finally {
         Write-RunLog "Evidence log: $logPath"
     }
     Write-Host ''
-    Write-Host 'ASSET LISTING SERVICE INTEGRATION TEST SUMMARY' -ForegroundColor Cyan
+    Write-Host 'ASSET UPDATE SERVICE INTEGRATION TEST SUMMARY' -ForegroundColor Cyan
     Write-Host ('Runner:  {0}' -f $runnerId)
     $statusColor = if ($finalStatus -eq 'PASS') { 'Green' } elseif ($finalStatus -eq 'FAIL' -or $finalStatus -eq 'INVALID') { 'Red' } else { 'Yellow' }
     Write-Host ('Status:  {0}' -f $finalStatus) -ForegroundColor $statusColor
