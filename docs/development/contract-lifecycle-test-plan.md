@@ -1,14 +1,14 @@
 # BlueSky — Contract Lifecycle Test Plan
 
 **Version:** 1.0  
-**Status:** Lifecycle calculator unit tests CT-LIF-001–009 PASS; contract service integration results recorded separately  
+**Status:** Lifecycle calculator CT-LIF-001–009 historically PASS; revocation service tests added (6, pending); reminder scheduling/dispatch implemented in source (integration tests pending)  
 **Branch:** `feature/mvp1-database-foundation`  
 **Related rules:** BR-014, BR-015, BR-020–BR-025, BR-146, BR-147, BR-155, BR-161–BR-167  
 **Last updated:** 2026-12-09
 
 ## 1. Purpose and scope
 
-This document defines the permanent test catalogue and execution status for contract lifecycle behaviour. The lifecycle calculator, creation service, renewal service, and history service are now implemented at the service layer; HTTP endpoints and notification scheduling remain outstanding.
+This document defines the permanent test catalogue and execution status for contract lifecycle behaviour. Lifecycle calculation, creation, renewal, history, and revocation services are implemented. Contract HTTP endpoints and a durable expiry-notification outbox/worker have been added. The new revocation/provider/scheduler/API test suites are not yet fully executed.
 
 It covers:
 - Building-local date and timezone interpretation.
@@ -32,7 +32,7 @@ Execution evidence is maintained in `docs/development/contract-service-integrati
 7. At or after the expiry boundary, the expired contract cannot be renewed to preserve membership; a new contract and membership request are required.
 8. Renewal updates the contract and inserts one immutable history row in the same database transaction.
 9. A revoked contract cannot be renewed or reactivated.
-10. Expiry reminders begin 45 days before `valid_to`, repeat every 10 days, and stop at expiry. A renewal or expiry-date change suppresses reminders made stale by the previous expiry date. A renewal or expiry-date change suppresses reminders made stale by the previous expiry date.
+10. Expiry reminders begin 60 days before `valid_to`, repeat every 10 days, and include the expiry date (60/50/40/30/20/10/0 days remaining). A renewal or expiry-date change suppresses reminders made stale by the previous expiry date, as specified by BR-155.
 
 ## 3. Date/time test convention
 
@@ -75,6 +75,9 @@ IDs are permanent. Do not reuse or renumber them. Add implementation and executi
 | CT-REV-003 | Already revoked contract is revoked again | Reject or idempotent result per service contract; never rewrite original revocation metadata | PLANNED |
 | CT-REV-004 | Date recalculation after revocation | Remains Revoked | PLANNED |
 | CT-REV-005 | Renewal after revocation | Reject | PLANNED |
+| CT-REV-006 | Revocation attempted by a user without an active Building Administrator assignment | `forbidden`; contract remains unchanged | IMPLEMENTED IN xUnit; execution pending |
+| CT-REV-007 | Revocation attempted after the inclusive expiry boundary | `contract_expired`; contract remains unchanged | IMPLEMENTED IN xUnit; execution pending |
+| CT-REV-008 | Revocation lookup scoped to the requested building | No cross-building contract or audit data is disclosed | IMPLEMENTED IN xUnit; execution pending |
 | CT-ID-001 | Leading/trailing whitespace in Contract ID | Trim before persistence; preserve submitted value for audit/display as approved | PLANNED |
 | CT-ID-002 | Contract ID case variants within same building | Normalized duplicate rejected | PLANNED |
 | CT-ID-003 | Same normalized Contract ID in different buildings | Allowed | PLANNED |
@@ -103,30 +106,42 @@ These scenarios must run against PostgreSQL with the actual SQL migrations and c
 | CT-DB-013 | Concurrent renewal attempts | No lost update or duplicate extension/history; one valid outcome | PLANNED |
 | CT-DB-014 | Renewal history previous_valid_to does not match current contract value | Service rejects inconsistent renewal | PLANNED |
 
-## 6. Reminder scheduling scenarios
+## 6. Reminder scheduling and delivery scenarios
 
-| Test ID | Scenario | Expected result | Initial status |
+The canonical reminder cadence is defined by BR-155: 60 days before the recorded `valid_to`, then every 10 days through the inclusive expiry date.
+
+| Test ID | Scenario | Expected result | Status |
 |---|---|---|---|
-| CT-NOT-001 | Contract reaches 45 days before valid_to | First reminder becomes due | PLANNED |
-| CT-NOT-002 | 35 days remain | Second reminder becomes due | PLANNED |
-| CT-NOT-003 | 25, 15 and 5 days remain | One reminder at each approved 10-day interval | PLANNED |
-| CT-NOT-004 | Expiry date is reached | Final due reminder is not skipped | PLANNED |
-| CT-NOT-005 | Renewal changes valid_to before old reminder is sent | Old-expiry reminder suppressed | PLANNED |
-| CT-NOT-006 | Contract is revoked | Future expiry reminders suppressed | PLANNED |
-| CT-NOT-007 | Same reminder scheduler runs twice for one due interval | No duplicate logical reminder | PLANNED |
+| CT-NOT-001 | Contract reaches 60 building-local days before `valid_to` | First reminder becomes due | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-002 | Contract reaches 50 days before `valid_to` | Second reminder becomes due exactly once | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-003 | Contract reaches 40, 30, 20, and 10 days before `valid_to` | One reminder at each 10-day interval | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-004 | Contract reaches the inclusive expiry date (0 days remaining) | Final reminder becomes due on `valid_to`, not the following date | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-005 | Contract has more than 60 days remaining | No reminder is enqueued | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-006 | Renewal changes `valid_to` before an old-expiry reminder is sent | Old-expiry outbox row becomes Stale and is not dispatched | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-007 | Contract is revoked before a queued reminder is sent | Reminder becomes Stale and is not dispatched | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-008 | Same scheduler runs repeatedly for one contract/recipient/expiry interval | Unique outbox key prevents duplicate logical reminders | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-009 | Provider accepts reminder with 2xx response | Outbox becomes Accepted; later retry is not sent | Provider adapter implemented; unit test added, not run |
+| CT-NOT-010 | Provider rejects or is unavailable | Outbox is rescheduled six hours later while within the 24-hour window | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-011 | No provider acceptance within 24 hours | Outbox becomes Failed; one in-app alert is created for the affected resident | IMPLEMENTED IN SOURCE; DB/HTTP test pending |
+| CT-NOT-012 | Worker restarts after the retry window has elapsed | No late retry is sent; terminal failure/alert path is used | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-013 | Two workers claim due rows concurrently | Lease token and `FOR UPDATE SKIP LOCKED` prevent concurrent processing of the same active lease | IMPLEMENTED IN SOURCE; concurrency test pending |
+| CT-NOT-014 | Provider accepted message but worker lost response/restarted | Stable outbox idempotency key prevents duplicate provider dispatch; verify selected provider honors the key | Provider contract documented; sandbox test pending |
+| CT-NOT-015 | Holder or recipient email changes before send | Queued message is marked Stale; no message is sent to former recipient | IMPLEMENTED IN SOURCE; DB test pending |
 
-## 7. Service/API scenarios deferred until implementation
+## 7. Remaining service/API and deployment coverage
 
-The following remain outside the currently implemented and verified service-level scope:
+The following work remains outside the currently executed/verified scope:
 
-- Contract creation concurrency and additional edge-case validation beyond the reported CRT-SVC suite.
+- Contract creation concurrency and additional edge cases beyond the recorded creation-service suite.
 - Renewal concurrency and stale-write handling under competing requests.
-- Revocation actor authorization and audit behaviour.
+- HTTP execution for create, detail, history, renewal, and revocation endpoints.
+- JWT 401/403 behaviour, external identity mapping, disabled-user rejection, and cross-building API isolation.
+- Notification failure-alert HTTP owner isolation and mark-read behavior.
 - Membership continuity integration on timely renewal.
 - New membership request requirement after expiry.
-- HTTP status codes and response payloads for invalid lifecycle operations.
+- OpenAPI and standardized error DTO review.
 
-When those operations are implemented, add service tests first, then API tests. Do not invent endpoint paths or expected HTTP status codes before the API contract is approved.
+Current endpoint contract and test cases are documented in `docs/development/contract-api-tests.md`. Notification provider configuration, migration, and operational procedures are documented in `docs/development/contract-expiry-notifications.md`.
 
 ## 8. Test data and execution safety
 
@@ -140,9 +155,9 @@ When those operations are implemented, add service tests first, then API tests. 
 
 ## 9. Current execution status
 
-CT-LIF-001 through CT-LIF-009 have executable xUnit assertions and passed in the reported 12/12 backend xUnit run on 2026-12-09. CT-LIF-010 through CT-LIF-012 remain PLANNED. The three ManualTimeProvider tests are utility tests and are not lifecycle scenarios. Contract creation, renewal, and history service execution evidence is recorded in `docs/development/contract-service-integration-tests.md`. Update a scenario to PASS only after a recorded successful run.
+CT-LIF-001 through CT-LIF-009 have executable xUnit assertions and were previously recorded PASS in the 12/12 backend xUnit run on 2026-12-09. CT-LIF-010 through CT-LIF-012 remain PLANNED. Six PostgreSQL-backed contract revocation tests have now been added; execution is pending. Five email-provider adapter unit tests have been added; execution is pending. The scheduler/outbox cases above have source implementation but do not yet have a complete DB-backed integration suite. Contract creation, renewal, and history execution evidence is recorded in `docs/development/contract-service-integration-tests.md`. Update any scenario to PASS only after a recorded successful run.
 
-The initial lifecycle calculation component is implemented at `backend/BlueSky.Api/Services/Contracts/ContractLifecycleCalculator.cs`. It uses the injected `TimeProvider`, resolves the building timezone explicitly, derives the local calendar date, treats `ValidTo` as inclusive, and preserves `Revoked` as a terminal status. It does not persist or mutate contract state. Renewal, revocation operations, API endpoints, and reminder scheduling remain outside this implementation slice.
+The lifecycle calculator is implemented at `backend/BlueSky.Api/Services/Contracts/ContractLifecycleCalculator.cs`. It uses `TimeProvider`, resolves the building timezone, derives the local calendar date, treats `ValidTo` as inclusive, and preserves `Revoked` as terminal. Contract renewal and revocation services are implemented, as are HTTP endpoints under the JWT-protected `/api/v1` group. Migration 009 and the durable notification worker are in source but are not yet applied/verified against PostgreSQL. Provider selection, DB scheduler tests, API tests, and runtime verification remain open.
 
 
 ## 10. Runner and result naming
