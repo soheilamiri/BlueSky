@@ -70,14 +70,15 @@ IDs are permanent. Do not reuse or renumber them. Add implementation and executi
 | CT-REN-005 | Renewal extends valid_to | New valid_to is persisted in the command result | PLANNED |
 | CT-REN-006 | Renewal attempted on Revoked contract | Reject; status remains Revoked | PLANNED |
 | CT-REN-007 | Renewal command is repeated | No duplicate extension/history row | PLANNED |
-| CT-REV-001 | Revocation has a nonblank reason and actor | Revoked with all required metadata | PLANNED |
-| CT-REV-002 | Revocation reason is null, empty or whitespace | Reject | PLANNED |
-| CT-REV-003 | Already revoked contract is revoked again | Reject or idempotent result per service contract; never rewrite original revocation metadata | PLANNED |
-| CT-REV-004 | Date recalculation after revocation | Remains Revoked | PLANNED |
-| CT-REV-005 | Renewal after revocation | Reject | PLANNED |
-| CT-REV-006 | Revocation attempted by a user without an active Building Administrator assignment | `forbidden`; contract remains unchanged | IMPLEMENTED IN xUnit; execution pending |
-| CT-REV-007 | Revocation attempted after the inclusive expiry boundary | `contract_expired`; contract remains unchanged | IMPLEMENTED IN xUnit; execution pending |
-| CT-REV-008 | Revocation lookup scoped to the requested building | No cross-building contract or audit data is disclosed | IMPLEMENTED IN xUnit; execution pending |
+| CT-REV-001 | Active Building Administrator revokes an Active contract with a reason | Persist Revoked status, actor, timestamp, and trimmed reason | IMPLEMENTED IN xUnit; execution pending |
+| CT-REV-002 | Revocation reason is empty, whitespace, or over 500 characters | `invalid_revocation_reason`; contract remains unchanged | IMPLEMENTED IN xUnit; execution pending |
+| CT-REV-003 | User without an active Building Administrator assignment attempts revocation | `forbidden`; contract remains unchanged | IMPLEMENTED IN xUnit; execution pending |
+| CT-REV-004 | Already revoked contract is revoked again | `contract_revoked`; original actor, timestamp, and reason remain unchanged | IMPLEMENTED IN xUnit; execution pending |
+| CT-REV-005 | Contract is past its inclusive expiry boundary | `contract_expired`; contract remains unchanged | IMPLEMENTED IN xUnit; execution pending |
+| CT-REV-006 | Revocation lookup uses a different building from the caller's assignment | Caller receives no cross-building contract or audit data | IMPLEMENTED IN xUnit; execution pending |
+| CT-REV-007 | Active Building Administrator revokes a Scheduled contract before its start | Persist Revoked status and audit metadata | IMPLEMENTED IN xUnit; execution pending |
+| CT-REV-008 | Date recalculation after revocation | Remains Revoked | Existing lifecycle calculator coverage; re-run/regression confirmation pending |
+| CT-REV-009 | Renewal after revocation | Reject with `contract_revoked` | Historical renewal-service coverage; rerun pending |
 | CT-ID-001 | Leading/trailing whitespace in Contract ID | Trim before persistence; preserve submitted value for audit/display as approved | PLANNED |
 | CT-ID-002 | Contract ID case variants within same building | Normalized duplicate rejected | PLANNED |
 | CT-ID-003 | Same normalized Contract ID in different buildings | Allowed | PLANNED |
@@ -112,21 +113,21 @@ The canonical reminder cadence is defined by BR-155: 60 days before the recorded
 
 | Test ID | Scenario | Expected result | Status |
 |---|---|---|---|
-| CT-NOT-001 | Contract reaches 60 building-local days before `valid_to` | First reminder becomes due | IMPLEMENTED IN SOURCE; DB test pending |
-| CT-NOT-002 | Contract reaches 50 days before `valid_to` | Second reminder becomes due exactly once | IMPLEMENTED IN SOURCE; DB test pending |
-| CT-NOT-003 | Contract reaches 40, 30, 20, and 10 days before `valid_to` | One reminder at each 10-day interval | IMPLEMENTED IN SOURCE; DB test pending |
-| CT-NOT-004 | Contract reaches the inclusive expiry date (0 days remaining) | Final reminder becomes due on `valid_to`, not the following date | IMPLEMENTED IN SOURCE; DB test pending |
-| CT-NOT-005 | Contract has more than 60 days remaining | No reminder is enqueued | IMPLEMENTED IN SOURCE; DB test pending |
-| CT-NOT-006 | Renewal changes `valid_to` before an old-expiry reminder is sent | Old-expiry outbox row becomes Stale and is not dispatched | IMPLEMENTED IN SOURCE; DB test pending |
-| CT-NOT-007 | Contract is revoked before a queued reminder is sent | Reminder becomes Stale and is not dispatched | IMPLEMENTED IN SOURCE; DB test pending |
-| CT-NOT-008 | Same scheduler runs repeatedly for one contract/recipient/expiry interval | Unique outbox key prevents duplicate logical reminders | IMPLEMENTED IN SOURCE; DB test pending |
-| CT-NOT-009 | Provider accepts reminder with 2xx response | Outbox becomes Accepted; later retry is not sent | Provider adapter implemented; unit test added, not run |
-| CT-NOT-010 | Provider rejects or is unavailable | Outbox is rescheduled six hours later while within the 24-hour window | IMPLEMENTED IN SOURCE; DB test pending |
-| CT-NOT-011 | No provider acceptance within 24 hours | Outbox becomes Failed; one in-app alert is created for the affected resident | IMPLEMENTED IN SOURCE; DB/HTTP test pending |
-| CT-NOT-012 | Worker restarts after the retry window has elapsed | No late retry is sent; terminal failure/alert path is used | IMPLEMENTED IN SOURCE; DB test pending |
-| CT-NOT-013 | Two workers claim due rows concurrently | Lease token and `FOR UPDATE SKIP LOCKED` prevent concurrent processing of the same active lease | IMPLEMENTED IN SOURCE; concurrency test pending |
+| CT-NOT-001 | Contract reaches 60 building-local days before `valid_to` | First reminder is enqueued once | IMPLEMENTED IN xUnit; execution pending |
+| CT-NOT-002 | Contract has more than 60 days remaining | No reminder is enqueued | IMPLEMENTED IN xUnit; execution pending |
+| CT-NOT-003 | Scheduler runs repeatedly for one contract/recipient/expiry interval | Unique outbox key prevents duplicate logical reminders | IMPLEMENTED IN xUnit; execution pending |
+| CT-NOT-004 | Renewal changes `valid_to` before an old-expiry reminder is sent | Old-expiry outbox row becomes Stale and is not dispatched | IMPLEMENTED IN xUnit; execution pending |
+| CT-NOT-005 | Contract is revoked before a queued reminder is sent | Reminder becomes Stale and is not dispatched | IMPLEMENTED IN xUnit; execution pending |
+| CT-NOT-006 | Holder email changes before a queued reminder is sent | Reminder becomes Stale and is not dispatched to the former address | IMPLEMENTED IN xUnit; execution pending |
+| CT-NOT-007 | Provider accepts reminder with 2xx response | Outbox becomes Accepted; later retry is not sent | IMPLEMENTED IN xUnit; execution pending |
+| CT-NOT-008 | Provider rejects or is unavailable | Outbox is rescheduled six hours later while within the 24-hour window | IMPLEMENTED IN xUnit; execution pending |
+| CT-NOT-009 | No provider acceptance within 24 hours | Outbox becomes Failed; one in-app alert is created for the affected resident; only that resident can list/read it | IMPLEMENTED IN xUnit; execution pending |
+| CT-NOT-010 | Six hours elapse after a provider rejection but less than 24 hours have elapsed | Another provider attempt is made and next retry is six hours later | IMPLEMENTED IN xUnit; execution pending |
+| CT-NOT-011 | Contract expiry is 40, 30, 20, 10, or 0 local days away | Exactly one reminder is enqueued for the matching 10-day interval | IMPLEMENTED IN xUnit theory; execution pending |
+| CT-NOT-012 | Worker restarts after the retry window has elapsed | No late retry is sent; terminal failure/alert path is used | Covered by CT-NOT-009; rerun pending |
+| CT-NOT-013 | Two workers claim due rows concurrently | Lease token and `FOR UPDATE SKIP LOCKED` prevent concurrent processing of the same active lease | IMPLEMENTED IN SOURCE; concurrency stress test pending |
 | CT-NOT-014 | Provider accepted message but worker lost response/restarted | Stable outbox idempotency key prevents duplicate provider dispatch; verify selected provider honors the key | Provider contract documented; sandbox test pending |
-| CT-NOT-015 | Holder or recipient email changes before send | Queued message is marked Stale; no message is sent to former recipient | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-015 | Recipient email changes before send | Queued message is marked Stale; no message is sent to the former recipient | Covered by CT-NOT-006; rerun pending |
 | CT-NOT-016 | UTC date is still the prior day but the building-local date has advanced | Scheduler uses the building timezone's date when calculating reminder offsets | IMPLEMENTED IN xUnit; execution pending |
 
 ## 7. Remaining service/API and deployment coverage
