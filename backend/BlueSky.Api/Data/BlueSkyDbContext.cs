@@ -3,6 +3,7 @@ using BlueSky.Api.Domain.Assets;
 using BlueSky.Api.Domain.Buildings;
 using BlueSky.Api.Domain.Contracts;
 using BlueSky.Api.Domain.Identity;
+using BlueSky.Api.Domain.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace BlueSky.Api.Data;
@@ -44,6 +45,10 @@ public sealed class BlueSkyDbContext(DbContextOptions<BlueSkyDbContext> options)
 
     public DbSet<ContractRenewal> ContractRenewalHistory => Set<ContractRenewal>();
 
+    public DbSet<NotificationOutbox> NotificationOutbox => Set<NotificationOutbox>();
+
+    public DbSet<NotificationFailureAlert> NotificationFailureAlerts => Set<NotificationFailureAlert>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new UserConfiguration());
@@ -61,6 +66,8 @@ public sealed class BlueSkyDbContext(DbContextOptions<BlueSkyDbContext> options)
         modelBuilder.ApplyConfiguration(new ContractConfiguration());
         modelBuilder.ApplyConfiguration(new ContractIssuerConfiguration());
         modelBuilder.ApplyConfiguration(new ContractRenewalConfiguration());
+        modelBuilder.ApplyConfiguration(new NotificationOutboxConfiguration());
+        modelBuilder.ApplyConfiguration(new NotificationFailureAlertConfiguration());
 
         base.OnModelCreating(modelBuilder);
     }
