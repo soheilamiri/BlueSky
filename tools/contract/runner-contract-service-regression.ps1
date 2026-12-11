@@ -105,7 +105,7 @@ try {
         }
     }
 
-    $metadataCommand = "docker exec '$ContainerName' sh -lc 'cd ""$RemoteRepoPath"" && printf ""__BRANCH__="" && git -c safe.directory=$RemoteRepoPath branch --show-current && printf ""__COMMIT__="" && git -c safe.directory=$RemoteRepoPath rev-parse HEAD && printf ""__DOTNET__="" && dotnet --version && printf ""__DB_NAME__="" && printenv DB_NAME'"
+    $metadataCommand = 'docker exec {0} sh -lc ''cd {1} && printf "__BRANCH__=" && git -c safe.directory={1} branch --show-current && printf "__COMMIT__=" && git -c safe.directory={1} rev-parse HEAD && printf "__DOTNET__=" && dotnet --version && printf "__DB_NAME__=" && printenv DB_NAME''' -f $ContainerName, $RemoteRepoPath
     $metadataResult = Invoke-Ssh -RemoteCommand $metadataCommand
     if ($metadataResult.ExitCode -ne 0) {
         Stop-Blocked "Unable to read branch, commit, .NET SDK, or database metadata from the backend container."
@@ -138,13 +138,13 @@ try {
         Stop-Blocked "Database confirmation did not match. No tests were executed."
     }
 
-    $environmentCheck = "docker exec '$ContainerName' sh -lc 'printenv DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD >/dev/null'"
+    $environmentCheck = 'docker exec {0} sh -lc ''test -n "$DB_HOST" && test -n "$DB_PORT" && test -n "$DB_NAME" && test -n "$DB_USER" && test -n "$DB_PASSWORD"''' -f $ContainerName
     $environment = Invoke-Ssh -RemoteCommand $environmentCheck
     if ($environment.ExitCode -ne 0) {
         Stop-Blocked "One or more required DB_* variables are missing in the backend container."
     }
 
-    $migrationCommand = "docker exec '$ContainerName' sh -lc 'cd ""$RemoteRepoPath"" && dotnet run --project tools/DatabaseMigrator/DatabaseMigrator.csproj --configuration Release -- --status'"
+    $migrationCommand = 'docker exec {0} sh -lc ''cd {1} && dotnet run --project tools/DatabaseMigrator/DatabaseMigrator.csproj --configuration Release -- --status''' -f $ContainerName, $RemoteRepoPath
     Write-RunLog -Message "Checking migration ledger (read-only; no migration will be applied)."
     $migration = Invoke-Ssh -RemoteCommand $migrationCommand
     if ($migration.ExitCode -ne 0) {
@@ -158,7 +158,7 @@ try {
     $metadata.Migration009 = "APPLIED"
     Write-RunLog -Message "Migration 009 is recorded as applied." -Level "PASS"
 
-    $testCommand = "docker exec '$ContainerName' sh -lc 'cd ""$RemoteRepoPath"" && dotnet test ""$ProjectPath"" --configuration Release --logger ""console;verbosity=normal""'"
+    $testCommand = 'docker exec {0} sh -lc ''cd {1} && dotnet test {2} --configuration Release --logger "console;verbosity=normal"''' -f $ContainerName, $RemoteRepoPath, $ProjectPath
     Write-RunLog -Message "Executing xUnit regression suite."
     Write-RunLog -Message "Command: $testCommand"
     $testRun = Invoke-Ssh -RemoteCommand $testCommand
