@@ -210,6 +210,7 @@ if (app.Environment.IsDevelopment())
 }
 var apiGroup = app.MapGroup("/api/v1");
 if (!isDevelopmentEnvironment) apiGroup.RequireAuthorization("BlueSkyUser");
+apiGroup.MapNotificationFailureAlertEndpoints();
 // Production identity comes from a validated JWT; Development uses the test-only acting-user header.
 apiGroup.MapGet("/buildings/{buildingId:guid}/assets/{assetId:guid}", async (
   Guid buildingId,
