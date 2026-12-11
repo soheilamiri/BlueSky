@@ -23,12 +23,14 @@ public sealed class EmailProviderClient
         _httpClient = httpClient;
         _options = options.Value;
 
-        if (!Uri.TryCreate(_options.Endpoint, UriKind.Absolute, out _endpoint!) ||
-            _endpoint.Scheme != Uri.UriSchemeHttps)
+        if (!Uri.TryCreate(_options.Endpoint, UriKind.Absolute, out var endpoint) ||
+            endpoint.Scheme != Uri.UriSchemeHttps)
         {
             throw new InvalidOperationException(
                 "Notifications:Email:Endpoint must be an absolute HTTPS URL.");
         }
+
+        _endpoint = endpoint;
 
         if (string.IsNullOrWhiteSpace(_options.ApiKey) ||
             string.IsNullOrWhiteSpace(_options.FromAddress))
