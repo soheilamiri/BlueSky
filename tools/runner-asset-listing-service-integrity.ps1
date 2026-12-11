@@ -270,7 +270,7 @@ dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csp
 
     if (-not $complete -or $summaryCount -ne 1 -or $null -eq $summary) {
         $finalStatus = "INVALID"
-        Write-RunLog -Level "FAIL" -Message "Expected six unique scenario rows and exactly one TOTAL summary."
+        Write-RunLog -Level "FAIL" -Message "Expected ten unique scenario rows and exactly one TOTAL summary."
     }
     elseif (
         @($scenarioResults | Where-Object { $_.Status -ne "PASS" }).Count -ne 0 -or
@@ -306,7 +306,7 @@ finally {
 Write-Host ""
 Write-Host "ASSET LISTING SERVICE INTEGRATION TEST SUMMARY" -ForegroundColor Cyan
 Write-Host "Status: $finalStatus"
-Write-Host "Scenarios reported: $($scenarioResults.Count)/6"
+Write-Host "Scenarios reported: $($scenarioResults.Count)/10"
 Write-Host "Log: $logPath"
 
 switch ($finalStatus) {
