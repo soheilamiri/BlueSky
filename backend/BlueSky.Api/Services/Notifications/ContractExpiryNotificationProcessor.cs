@@ -132,8 +132,6 @@ public sealed class ContractExpiryNotificationProcessor(
         await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE public.notification_outbox
             SET status = 'Processing',
-                attempt_count = attempt_count + 1,
-                first_attempt_at = COALESCE(first_attempt_at, {now}),
                 locked_until = {now.Add(LeaseDuration)},
                 lease_token = {leaseToken},
                 updated_at = {now}
@@ -144,8 +142,6 @@ public sealed class ContractExpiryNotificationProcessor(
             await transaction.CommitAsync(cancellationToken);
 
         item.Status = "Processing";
-        item.AttemptCount += 1;
-        item.FirstAttemptAt ??= now;
         item.LockedUntil = now.Add(LeaseDuration);
         item.LeaseToken = leaseToken;
         item.UpdatedAt = now;
@@ -197,6 +193,9 @@ public sealed class ContractExpiryNotificationProcessor(
             return;
         }
 
+        if (!await RegisterDispatchAttemptAsync(item, cancellationToken))
+            return;
+
         EmailProviderResult result;
         try
         {
@@ -227,6 +226,35 @@ public sealed class ContractExpiryNotificationProcessor(
             item,
             result.ErrorCode ?? "provider_rejected",
             cancellationToken);
+    }
+
+    private async Task<bool> RegisterDispatchAttemptAsync(
+        NotificationOutbox item,
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE public.notification_outbox
+            SET attempt_count = attempt_count + 1,
+                first_attempt_at = COALESCE(first_attempt_at, {now}),
+                updated_at = {now}
+            WHERE id = {item.Id}
+              AND status = 'Processing'
+              AND lease_token = {item.LeaseToken};
+            """, cancellationToken);
+
+        if (updated != 1)
+        {
+            logger.LogWarning(
+                "Reminder {NotificationId} could not register a provider attempt because its lease changed.",
+                item.Id);
+            return false;
+        }
+
+        item.AttemptCount++;
+        item.FirstAttemptAt ??= now;
+        item.UpdatedAt = now;
+        return true;
     }
 
     private async Task CompleteAsStaleAsync(
