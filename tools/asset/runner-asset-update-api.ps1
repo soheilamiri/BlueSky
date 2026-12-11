@@ -277,14 +277,14 @@ COMMIT;
     }
     $invalidPayload = $validCurrentPayload.Clone()
     $invalidPayload["Status"] = "NotAStatus"
-    $invalid = Invoke-AssetPut $script:BuildingId $script:AssetId ([string]$script:ActingUserId) $validCurrentPayload
+    $invalid = Invoke-AssetPut $script:BuildingId $script:AssetId ([string]$script:ActingUserId) $invalidPayload
     $invalidCode = Get-JsonErrorCode $invalid.Body
     Add-TestResult "AST-API-UPD-001" "Unsupported lifecycle status is rejected without changing the asset" 400 $invalid.StatusCode $(if ($invalid.StatusCode -eq 400 -and $invalidCode -eq "invalid_asset_status") {"PASS"} else {"FAIL"}) "Expected invalid_asset_status; received '$invalidCode'."
 
-    $missingHeader = Invoke-AssetPut $script:BuildingId $script:AssetId "" $invalidPayload "Missing"
+    $missingHeader = Invoke-AssetPut $script:BuildingId $script:AssetId "" $validCurrentPayload "Missing"
     Add-TestResult "AST-API-UPD-002" "Missing Development acting-user header is rejected" 401 $missingHeader.StatusCode $(if ($missingHeader.StatusCode -eq 401) {"PASS"} else {"FAIL"}) "Missing identity header."
 
-    $malformedHeader = Invoke-AssetPut $script:BuildingId $script:AssetId "" $invalidPayload "Malformed"
+    $malformedHeader = Invoke-AssetPut $script:BuildingId $script:AssetId "" $validCurrentPayload "Malformed"
     Add-TestResult "AST-API-UPD-003" "Malformed Development acting-user header is rejected" 401 $malformedHeader.StatusCode $(if ($malformedHeader.StatusCode -eq 401) {"PASS"} else {"FAIL"}) "Malformed identity header."
 
     $nonAdminId = [Guid]::NewGuid()
@@ -292,7 +292,7 @@ COMMIT;
     $forbiddenCode = Get-JsonErrorCode $forbidden.Body
     Add-TestResult "AST-API-UPD-004" "User without a Building Administrator assignment cannot update the asset" 403 $forbidden.StatusCode $(if ($forbidden.StatusCode -eq 403 -and $forbiddenCode -eq "forbidden") {"PASS"} else {"FAIL"}) "Expected forbidden; received '$forbiddenCode'."
 
-    $missingAsset = Invoke-AssetPut $script:BuildingId ([Guid]::NewGuid()) ([string]$script:ActingUserId) $invalidPayload
+    $missingAsset = Invoke-AssetPut $script:BuildingId ([Guid]::NewGuid()) ([string]$script:ActingUserId) $validCurrentPayload
     $missingCode = Get-JsonErrorCode $missingAsset.Body
     Add-TestResult "AST-API-UPD-005" "Unknown asset ID returns asset_not_found" 404 $missingAsset.StatusCode $(if ($missingAsset.StatusCode -eq 404 -and $missingCode -eq "asset_not_found") {"PASS"} else {"FAIL"}) "Expected asset_not_found; received '$missingCode'."
 
