@@ -458,6 +458,20 @@ public sealed class AssetAssignmentService(
                 "The acting user is not an active administrator of this building.");
         }
 
+        var contractPeriod = await dbContext.Contracts
+            .AsNoTracking()
+            .Where(item => item.Id == contractId && item.BuildingId == buildingId)
+            .Select(item => new { item.ValidFrom, item.ValidTo })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (contractPeriod is null)
+        {
+            await RollbackIfOwnedAsync(ownsTransaction, transaction, cancellationToken);
+            return AssetAssignmentResult.Failure(
+                "contract_not_found",
+                "The contract does not exist in the requested building.");
+        }
+
         if (expectedAssetType == "ParkingSpace")
         {
             var assignment = await dbContext.ContractParkingAssignments
@@ -487,12 +501,13 @@ public sealed class AssetAssignmentService(
                     "The parking assignment has already been closed.");
             }
 
-            if (request.ValidTo < assignment.ValidFrom)
+            if (request.ValidTo < assignment.ValidFrom ||
+                request.ValidTo > contractPeriod.ValidTo)
             {
                 await RollbackIfOwnedAsync(ownsTransaction, transaction, cancellationToken);
                 return AssetAssignmentResult.Failure(
                     "invalid_validity_period",
-                    "ValidTo must be on or after ValidFrom.");
+                    "ValidTo must be on or after assignment ValidFrom and no later than contract ValidTo.");
             }
 
             assignment.ValidTo = request.ValidTo;
@@ -547,12 +562,13 @@ public sealed class AssetAssignmentService(
                 "The storage assignment has already been closed.");
         }
 
-        if (request.ValidTo < storageAssignment.ValidFrom)
+        if (request.ValidTo < storageAssignment.ValidFrom ||
+            request.ValidTo > contractPeriod.ValidTo)
         {
             await RollbackIfOwnedAsync(ownsTransaction, transaction, cancellationToken);
             return AssetAssignmentResult.Failure(
                 "invalid_validity_period",
-                "ValidTo must be on or after ValidFrom.");
+                "ValidTo must be on or after assignment ValidFrom and no later than contract ValidTo.");
         }
 
         storageAssignment.ValidTo = request.ValidTo;
