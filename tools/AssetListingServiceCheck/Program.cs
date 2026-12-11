@@ -2,6 +2,7 @@ using BlueSky.Api.Contracts.Assets;
 using BlueSky.Api.Data;
 using BlueSky.Api.Services.Assets;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 
 var connectionString = new NpgsqlConnectionStringBuilder
@@ -17,6 +18,8 @@ var connectionString = new NpgsqlConnectionStringBuilder
 
 var timeProvider = TimeProvider.System;
 var results = new List<(string Id, string Description, string Status, string Detail)>();
+
+Console.WriteLine("__TESTS_STARTED__=true");
 
 await Run(
     "AST-LIST-001",
