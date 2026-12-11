@@ -236,7 +236,7 @@ Record every result, including passing, failing, unresolved, and deferred tests.
 | 4.4 | Contract creation | Create and validate contracts | Implemented & tested |
 | 4.5 | Contract renewal | Store every renewal as a separate record | Implemented & tested |
 | 4.6 | Contract history | Retrieve historical contract records | Implemented & tested |
-| 4.7 | Asset registry | Register assets; list a building's assets; retrieve one asset by ID within its building | Partial — registration service tests 8/8; listing API 5/5 executed; detail API runner added, execution pending |
+| 4.7 | Asset registry | Register assets; list a building's assets; retrieve one asset by ID within its building | Partial — registration service 8/8; listing API 5/5 executed; detail API 5/5 executed with 1 optional scenario skipped |
 | 4.8 | Asset assignments | Assign assets to contracts | Not implemented |
 | 4.9 | Expiration notifications | 45-day advance notification and approved recurring schedule | Not implemented |
 | 4.10 | API | Contract endpoints; asset register, list, and detail endpoints | Partial — asset endpoints currently map only in Development |
@@ -268,7 +268,7 @@ Contract history, renewals, asset assignments, and expiration notifications work
 
 - Asset registration is implemented and its separate service integration suite reports 8/8 passing. This does not establish completion of all registry management operations or contract-to-asset assignment.
 - `GET /api/v1/buildings/{buildingId}/assets` is implemented and passed 5/5 executed HTTP scenarios on 2026-12-11. Two optional scenarios were skipped because the database did not contain the required cross-building-administrator and empty-building fixtures.
-- `GET /api/v1/buildings/{buildingId}/assets/{assetId}` has been added. Its read-only HTTP runner is `tools/asset/runner-asset-detail-api.ps1`; execution evidence is pending and must not yet be reported as passed.
+- `GET /api/v1/buildings/{buildingId}/assets/{assetId}` has been implemented and passed 5/5 executed HTTP scenarios on 2026-12-11. The optional cross-building asset scenario was skipped because no asset from a second building was available. Evidence: `tools/asset/results/runner-asset-detail-api-20261211-171530.log`.
 - Asset registration, listing, and detail routes are currently mapped only in the Development environment and use `X-Development-Acting-User-Id`. This is a test identity mechanism, not production authentication.
 - Asset update/lifecycle management, registry filtering or pagination, and contract-to-asset assignment remain incomplete. Step 4.8 tracks contract assignments separately.
 - No destructive asset-delete operation has been introduced. The schema provides lifecycle statuses, including `Retired`; any future lifecycle operation must preserve assignment and audit history.
@@ -459,7 +459,7 @@ The following results have been recorded in project test documentation. They are
 | Contract database integrity | 10/10 passing | Service-level test record |
 | Asset service registration | 8/8 passing | Registration service test record; does not establish complete registry management or asset assignment functionality |
 | Asset listing API | 5/5 executed | HTTP integration run on 2026-12-11; two optional fixture-dependent scenarios skipped |
-| Asset detail API | Execution pending | Read-only runner added; no runtime result has been supplied yet |
+| Asset detail API | 5/5 executed | HTTP integration run on 2026-12-11; one optional cross-building asset scenario skipped because no second-building asset fixture was available |
 | Backend xUnit test record | 12/12 passing | Recorded execution count; inventory reconciliation remains necessary |
 
 ### Verification caveats
