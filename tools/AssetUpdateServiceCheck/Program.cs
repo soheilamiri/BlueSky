@@ -84,6 +84,19 @@ async Task UpdateAssetFields()
         Check(persisted.NormalizedAssetCode == "UPDATE-CAM-01",
             "NormalizedAssetCode was not updated to uppercase.");
         Check(persisted.Status == "UnderMaintenance", "Updated status was not persisted.");
+
+        var history = await db.AssetStatusHistory
+            .AsNoTracking()
+            .SingleOrDefaultAsync(item => item.AssetId == fixture.AssetId);
+
+        Check(history is not null, "The status change was not recorded in asset_status_history.");
+        Check(history!.BuildingId == fixture.BuildingId &&
+              history.PreviousStatus == "Active" &&
+              history.NewStatus == "UnderMaintenance" &&
+              history.ChangedByUserId == fixture.AdminId,
+            "The status-history row does not match the actual change and administrator.");
+        Check(history.ChangedAt == response.UpdatedAt,
+            "The history event timestamp does not match the asset update timestamp.");
     });
 }
 
@@ -108,6 +121,23 @@ async Task UpdateEveryApprovedStatus()
 
         var persisted = await db.Assets.AsNoTracking().SingleAsync(x => x.Id == fixture.AssetId);
         Check(persisted.Status == "Retired", "Final lifecycle status was not persisted.");
+
+        var history = await db.AssetStatusHistory
+            .AsNoTracking()
+            .Where(item => item.AssetId == fixture.AssetId)
+            .OrderBy(item => item.ChangedAt)
+            .ThenBy(item => item.Id)
+            .ToListAsync();
+
+        Check(history.Count == 3,
+            $"Expected three actual status-change events (the initial Active no-op must not create one), received {history.Count}.");
+        Check(history[0].PreviousStatus == "Active" &&
+              history[0].NewStatus == "UnderMaintenance" &&
+              history[1].PreviousStatus == "UnderMaintenance" &&
+              history[1].NewStatus == "Inactive" &&
+              history[2].PreviousStatus == "Inactive" &&
+              history[2].NewStatus == "Retired",
+            "Status-history events do not preserve the actual lifecycle sequence.");
     });
 }
 
