@@ -34,8 +34,11 @@ public sealed class NotificationOutboxConfiguration : IEntityTypeConfiguration<N
             .IsUnique().HasDatabaseName("uq_notification_outbox_contract_recipient_expiry_interval");
         builder.HasOne(item => item.Building).WithMany().HasForeignKey(item => item.BuildingId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_notification_outbox_building");
-        builder.HasOne(item => item.Contract).WithMany().HasForeignKey(item => item.ContractId)
-            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_notification_outbox_contract");
+        builder.HasOne(item => item.Contract).WithMany()
+            .HasForeignKey(item => new { item.ContractId, item.BuildingId })
+            .HasPrincipalKey(contract => new { contract.Id, contract.BuildingId })
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_notification_outbox_contract_building");
         builder.HasOne(item => item.RecipientUser).WithMany().HasForeignKey(item => item.RecipientUserId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_notification_outbox_recipient");
     }
