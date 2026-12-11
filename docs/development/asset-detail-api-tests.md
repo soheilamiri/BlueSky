@@ -21,7 +21,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 | Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped in that run; opt-in temporary fixture mode now enables both |
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
 | Asset update/lifecycle service + PostgreSQL | `tools/AssetUpdateServiceCheck/` | 14 | **14/14 PASS** — 2026-12-12 00:45 (+03:30); fourth attempt succeeded after three runner-startup blockers |
-| Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 14 | Runtime evidence not confirmed; run after migration 007 is applied |
+| Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 14 | Migration 007 is applied; runtime evidence still not confirmed |
 
 The scenario counts above are suite-local. They must not be added together as a count of unique test cases because some test IDs are reused by different endpoint runners.
 
