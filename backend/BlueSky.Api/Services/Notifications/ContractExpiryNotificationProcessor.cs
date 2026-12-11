@@ -104,7 +104,7 @@ public sealed class ContractExpiryNotificationProcessor(
         await using var transaction =
             await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        var item = await dbContext.NotificationOutbox
+        var candidates = await dbContext.NotificationOutbox
             .FromSqlInterpolated($"""
                 SELECT *
                 FROM public.notification_outbox
@@ -117,7 +117,8 @@ public sealed class ContractExpiryNotificationProcessor(
                 FOR UPDATE SKIP LOCKED
                 """)
             .AsNoTracking()
-            .SingleOrDefaultAsync(cancellationToken);
+            .ToListAsync(cancellationToken);
+        var item = candidates.FirstOrDefault();
 
         if (item is null)
         {
