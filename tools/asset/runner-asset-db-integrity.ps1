@@ -1,12 +1,12 @@
 [CmdletBinding()]
 param(
-    [string]$SshHost = $env:BLUESKY_SSH_HOST,
-    [string]$SshUser = $env:BLUESKY_SSH_USER,
+    [string]$SshHost = "172.27.98.92",
+    [string]$SshUser = "sysadmin",
     [ValidateRange(1, 65535)][int]$SshPort = 22,
     [ValidatePattern('^[A-Za-z0-9_.-]+$')][string]$ContainerName = 'bluesky_backend',
     [ValidatePattern('^[A-Za-z0-9_./-]+$')][string]$RemoteRepoPath = '/workspace',
     [ValidatePattern('^[A-Za-z0-9_./-]+$')][string]$HarnessProject = 'tools/AssetDatabaseIntegrityCheck/AssetDatabaseIntegrityCheck.csproj',
-    [string]$ExpectedDatabaseName = $env:BLUESKY_TEST_DB_NAME,
+    [string]$ExpectedDatabaseName = "bluesky", # Matches POSTGRES_DB in .env.example
     [ValidatePattern('^[A-Za-z0-9_./-]+$')][string]$ExpectedBranch = 'feature/mvp1-database-foundation'
 )
 
