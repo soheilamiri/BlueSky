@@ -1,27 +1,38 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$AssetEndpoint,
+    [string]$BaseUrl = "http://localhost:8080",
+    [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$BuildingId,
+    [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$ActingUserId,
+    [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$NonAdminUserId,
     [Parameter(Mandatory)][ValidateSet("DEVELOPMENT")][string]$ConfirmDevelopmentTarget,
-    [int]$ExpectedCreateStatus = 201,
-    [int]$ExpectedValidationStatus = 400,
+    [Parameter(Mandatory)][ValidateSet("YES")][string]$ConfirmPersistentWrite,
     [string]$BearerToken,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot "results")
 )
 
 $ErrorActionPreference = "Stop"
-$AssetEndpoint = $AssetEndpoint.Trim()
-$uri = $null
-if (-not [System.Uri]::TryCreate($AssetEndpoint, [System.UriKind]::Absolute, [ref]$uri)) {
-    throw "AssetEndpoint must be an absolute HTTP or HTTPS URL."
+$BaseUrl = $BaseUrl.TrimEnd("/")
+$parsedBuildingId = [Guid]::Empty
+$parsedActingUserId = [Guid]::Empty
+$parsedNonAdminUserId = [Guid]::Empty
+
+if (-not [Guid]::TryParse($BuildingId, [ref]$parsedBuildingId) -or $parsedBuildingId -eq [Guid]::Empty) {
+    throw "BuildingId must be a non-empty GUID."
 }
-if ($uri.Scheme -notin @("http", "https")) {
-    throw "AssetEndpoint must use HTTP or HTTPS."
+if (-not [Guid]::TryParse($ActingUserId, [ref]$parsedActingUserId) -or $parsedActingUserId -eq [Guid]::Empty) {
+    throw "ActingUserId must be a non-empty GUID."
 }
-if ($ExpectedCreateStatus -lt 200 -or $ExpectedCreateStatus -ge 300) {
-    throw "ExpectedCreateStatus must be a successful 2xx status."
+if (-not [Guid]::TryParse($NonAdminUserId, [ref]$parsedNonAdminUserId) -or $parsedNonAdminUserId -eq [Guid]::Empty) {
+    throw "NonAdminUserId must be a non-empty GUID."
 }
-if ($ExpectedValidationStatus -lt 400 -or $ExpectedValidationStatus -ge 500) {
-    throw "ExpectedValidationStatus must be a 4xx status."
+if ($parsedActingUserId -eq $parsedNonAdminUserId) {
+    throw "NonAdminUserId must differ from ActingUserId."
+}
+
+$baseUri = $null
+if (-not [System.Uri]::TryCreate($BaseUrl, [System.UriKind]::Absolute, [ref]$baseUri) -or
+    $baseUri.Scheme -notin @("http", "https")) {
+    throw "BaseUrl must be an absolute HTTP or HTTPS URL."
 }
 
 if (-not (Test-Path -LiteralPath $OutputDirectory)) {
@@ -30,6 +41,7 @@ if (-not (Test-Path -LiteralPath $OutputDirectory)) {
 
 $runId = (Get-Date -Format "yyyyMMddHHmmss") + (Get-Random -Minimum 1000 -Maximum 9999)
 $prefix = "ASTAPI-$runId"
+$endpoint = "$BaseUrl/api/v1/buildings/$parsedBuildingId/assets"
 $reportPath = Join-Path $OutputDirectory "runner-asset-api-user-$runId.txt"
 $results = New-Object System.Collections.Generic.List[object]
 $report = New-Object System.Collections.Generic.List[string]
@@ -40,6 +52,9 @@ function Invoke-AssetApiTest {
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][hashtable]$Body,
         [Parameter(Mandatory)][int]$ExpectedStatus,
+        [string]$RequestActingUserId = $ActingUserId,
+        [switch]$OmitActingUserHeader,
+        [switch]$UseInvalidActingUserHeader,
         [switch]$ValidateSuccessResponse
     )
 
@@ -56,16 +71,24 @@ function Invoke-AssetApiTest {
         $client.Timeout = [TimeSpan]::FromSeconds(30)
         $request = [System.Net.Http.HttpRequestMessage]::new(
             [System.Net.Http.HttpMethod]::Post,
-            $AssetEndpoint
+            $endpoint
         )
         $request.Content = [System.Net.Http.StringContent]::new(
             $json,
             [System.Text.Encoding]::UTF8,
             "application/json"
         )
+
         if (-not [string]::IsNullOrWhiteSpace($BearerToken)) {
             $request.Headers.Authorization =
                 [System.Net.Http.Headers.AuthenticationHeaderValue]::new("Bearer", $BearerToken)
+        }
+
+        if ($UseInvalidActingUserHeader) {
+            $request.Headers.Add("X-Development-Acting-User-Id", "not-a-guid")
+        }
+        elseif (-not $OmitActingUserHeader) {
+            $request.Headers.Add("X-Development-Acting-User-Id", $RequestActingUserId)
         }
 
         $response = $client.SendAsync($request).GetAwaiter().GetResult()
@@ -96,12 +119,16 @@ function Invoke-AssetApiTest {
                 break
             }
         }
-        if ($null -ne $parsed -and $parsed.assetCode -ne $Body.assetCode) {
-            $passed = $false
+
+        if ($null -ne $parsed) {
+            if ($parsed.assetCode -ne $Body.assetCode -or
+                $parsed.buildingId -ne [string]$parsedBuildingId) {
+                $passed = $false
+            }
         }
     }
 
-    $result = [pscustomobject]@{
+    $results.Add([pscustomobject]@{
         TestId = $TestId
         Name = $Name
         ExpectedStatus = $ExpectedStatus
@@ -109,8 +136,7 @@ function Invoke-AssetApiTest {
         Passed = $passed
         TransportError = $transportError
         ResponseBody = $responseBody
-    }
-    $results.Add($result)
+    })
 
     $report.Add("============================================================")
     $report.Add("TEST ID: $TestId")
@@ -157,20 +183,32 @@ $blankNameBody = @{
     status = "Active"
 }
 
+$missingBuildingId = [Guid]::NewGuid()
+$missingBuildingEndpoint = "$BaseUrl/api/v1/buildings/$missingBuildingId/assets"
+
 $report.Add("RUNNER: runner-asset-api-user")
-$report.Add("BlueSky Asset API Validation Suite")
+$report.Add("BlueSky Asset Registration API Validation Suite")
 $report.Add("Run ID: $runId")
 $report.Add("Started: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')")
-$report.Add("Endpoint: POST $AssetEndpoint")
-$report.Add("A valid request creates one asset in the selected development building.")
-$report.Add("Negative requests must be rejected without creating an asset.")
-$report.Add("This runner does not clean up the positive-control asset.")
+$report.Add("Base URL: $BaseUrl")
+$report.Add("Endpoint: POST $endpoint")
+$report.Add("Building ID: $parsedBuildingId")
+$report.Add("Acting admin user ID: $parsedActingUserId")
+$report.Add("Non-admin user ID: $parsedNonAdminUserId")
+$report.Add("A successful registration creates one persistent asset. This runner does not delete it.")
+$report.Add("The duplicate test reuses the same asset code and must not create another row.")
 $report.Add("")
 
-Invoke-AssetApiTest -TestId "AST-API-CRE-001" -Name "Valid asset registration" -Body $validBody -ExpectedStatus $ExpectedCreateStatus -ValidateSuccessResponse
-Invoke-AssetApiTest -TestId "AST-API-VAL-001" -Name "Reject asset code containing invalid characters" -Body $invalidCodeBody -ExpectedStatus $ExpectedValidationStatus
-Invoke-AssetApiTest -TestId "AST-API-VAL-002" -Name "Reject unsupported asset type" -Body $invalidTypeBody -ExpectedStatus $ExpectedValidationStatus
-Invoke-AssetApiTest -TestId "AST-API-VAL-003" -Name "Reject whitespace-only asset name" -Body $blankNameBody -ExpectedStatus $ExpectedValidationStatus
+Invoke-AssetApiTest -TestId "AST-API-AUTH-001" -Name "Reject missing development acting-user header" -Body $validBody -ExpectedStatus 401 -OmitActingUserHeader
+Invoke-AssetApiTest -TestId "AST-API-AUTH-002" -Name "Reject malformed development acting-user header" -Body $validBody -ExpectedStatus 401 -UseInvalidActingUserHeader
+Invoke-AssetApiTest -TestId "AST-API-CRE-001" -Name "Register asset as active building administrator" -Body $validBody -ExpectedStatus 201 -ValidateSuccessResponse
+Invoke-AssetApiTest -TestId "AST-API-CRE-002" -Name "Reject duplicate asset code within the same building" -Body $validBody -ExpectedStatus 409
+Invoke-AssetApiTest -TestId "AST-API-AUTH-003" -Name "Reject user without active building administrator assignment" -Body $validBody -ExpectedStatus 403 -RequestActingUserId ([string]$parsedNonAdminUserId)
+Invoke-AssetApiTest -TestId "AST-API-RES-001" -Name "Return not found for a nonexistent building" -Body $validBody -ExpectedStatus 404 -RequestActingUserId ([string]$parsedActingUserId)
+
+Invoke-AssetApiTest -TestId "AST-API-VAL-001" -Name "Reject asset code containing invalid characters" -Body $invalidCodeBody -ExpectedStatus 400
+Invoke-AssetApiTest -TestId "AST-API-VAL-002" -Name "Reject unsupported asset type" -Body $invalidTypeBody -ExpectedStatus 400
+Invoke-AssetApiTest -TestId "AST-API-VAL-003" -Name "Reject whitespace-only asset name" -Body $blankNameBody -ExpectedStatus 400
 
 $passed = @($results | Where-Object { $_.Passed }).Count
 $failed = $results.Count - $passed
