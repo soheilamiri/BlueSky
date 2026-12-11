@@ -40,25 +40,41 @@ public sealed class ContractExpiryNotificationProcessor(
     {
         var now = timeProvider.GetUtcNow();
         var retentionCutoff = now.AddMonths(-24);
+        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
+        var transaction = dbContext.Database.CurrentTransaction
+            ?? await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await using var ownedTransaction = ownsTransaction ? transaction : null;
 
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
-            WITH expired AS MATERIALIZED (
-                SELECT id
+        var expiredRows = await dbContext.NotificationOutbox
+            .FromSqlInterpolated($"""
+                SELECT *
                 FROM public.notification_outbox
                 WHERE created_at < {retentionCutoff}
                   AND NOT (
                       status = 'Processing'
                       AND locked_until > {now}
                   )
-            ),
-            deleted_alerts AS (
+                FOR UPDATE SKIP LOCKED
+                """)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        var expiredIds = expiredRows.Select(item => item.Id).ToArray();
+        if (expiredIds.Length > 0)
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
                 DELETE FROM public.notification_failure_alerts
-                WHERE notification_outbox_id IN (SELECT id FROM expired)
-                RETURNING id
-            )
-            DELETE FROM public.notification_outbox
-            WHERE id IN (SELECT id FROM expired);
-            """, cancellationToken);
+                WHERE notification_outbox_id = ANY({expiredIds});
+                """, cancellationToken);
+
+            await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM public.notification_outbox
+                WHERE id = ANY({expiredIds});
+                """, cancellationToken);
+        }
+
+        if (ownsTransaction)
+            await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task EnqueueDueRemindersAsync(CancellationToken cancellationToken)
