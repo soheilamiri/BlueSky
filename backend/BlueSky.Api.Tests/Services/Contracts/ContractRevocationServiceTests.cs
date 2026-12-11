@@ -142,6 +142,30 @@ public sealed class ContractRevocationServiceTests
             Assert.Equal("forbidden", result.ErrorCode);
         });
 
+    [Fact(DisplayName = "CT-REV-007: active Building Administrator can revoke a Scheduled contract")]
+    public Task RevokeAsync_ScheduledContract_PersistsTerminalRevocation()
+        => WithFixtureAsync(async (db, connection, transaction, fixture, clock) =>
+        {
+            var contract = await CreateContractAsync(
+                db, fixture, clock,
+                ActiveFrom.AddDays(10),
+                ActiveTo.AddDays(40));
+            Assert.Equal("Scheduled", contract.Status);
+
+            var service = new ContractRevocationService(
+                db, new ContractLifecycleCalculator(clock), clock);
+            var result = await service.RevokeAsync(
+                fixture.BuildingId,
+                contract.Id,
+                fixture.AdminId,
+                new RevokeContractRequest { Reason = "Agreement withdrawn before start" },
+                CancellationToken.None);
+
+            Assert.True(result.Succeeded, result.ErrorMessage);
+            Assert.Equal("Revoked", result.Contract!.Status);
+            Assert.Equal("Agreement withdrawn before start", result.Contract.RevocationReason);
+        });
+
     private static async Task<ContractResponse> CreateContractAsync(
         BlueSkyDbContext db,
         Fixture fixture,
