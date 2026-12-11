@@ -242,10 +242,10 @@ The detailed migration inventory, schema behavior, migrator implementation, oper
 | 4.6 | Contract history | Retrieve historical contract records | Implemented & tested |
 | 4.7 | Asset registry | Register, list, retrieve, update assets, search/filter/paginate, and preserve asset lifecycle/status history | Partial — source implementation is present. Historical service/DB results: update/lifecycle 14/14 PASS and listing 6/6 PASS. The listing suite is now expanded to 10 scenarios (four new filter/search/pagination tests) and is pending rerun; registration HTTP (9), fixture-dependent listing/detail cases, and asset update HTTP coverage still need execution. JWT route protection is implemented but API-level security tests are pending |
 | 4.8 | Asset assignments | Assign parking and storage assets to contracts; retain assignment history | Partial — schema, type/period triggers, service operations, listing/close operations, API routes, and a 14-scenario PostgreSQL harness/runner are implemented; runtime execution is pending. The product decision on whether one physical asset may serve multiple contracts during overlapping periods remains unresolved |
-| 4.9 | Expiration notifications | 60-day reminder, every 10 days through expiry, durable provider dispatch/retry, and in-app failure alert | Partial — migration 009, outbox, 5-minute hosted worker, building-local 60/50/40/30/20/10/0-day scheduler, HTTPS provider adapter/idempotency header, six-hour retries/24-hour terminal failure, and user-scoped alerts are implemented in source. Migration 009 is not applied; provider is not selected/configured; provider unit tests and DB/HTTP worker tests are not yet executed/complete |
+| 4.9 | Expiration notifications | 60-day reminder, every 10 days through expiry, durable provider dispatch/retry, 24-month retention, and in-app failure alert | Partial — migration 009, outbox, 5-minute hosted worker, building-local 60/50/40/30/20/10/0-day scheduler, HTTPS provider adapter/idempotency header, six-hour retries/24-hour terminal failure, BR-107 retention, and user-scoped alerts are implemented in source. Migration 009 is not applied; provider is not selected/configured; 5 provider unit tests and 17 DB-backed worker scenarios are defined but pending execution; provider sandbox and HTTP tests remain open |
 | 4.10 | API | Contract create/read/renew/history/revocation; asset registry and assignment operations; notification failure-alert operations | Partial — endpoints exist under `/api/v1`; production route group requires JWT/local identity policy. HTTP integration tests, API error DTO/OpenAPI consistency, deployment configuration, and end-to-end notification provider verification remain outstanding |
 | 4.11 | Authorization | Restrict contract and asset operations to the authenticated local user and active Building Administrator assignment for that building | Partial — production JWT bearer validation, issuer+subject-to-active-local-user resolution, `BlueSkyUser` policy, protected `/api/v1` group, and service-level BA checks are implemented in source. Entra configuration/token tests and full API security regression remain pending; Platform Administrator role/provisioning remains a separate gap |
-| 4.12 | Testing | Uniqueness, concurrency, renewal, revocation, notification, asset lifecycle/assignment, HTTP API, and security regression | Partial — historic asset update/lifecycle 14/14 and listing 6/6 PASS remain valid for their tested commits. New listing suite (10), assignment suite (14), identity resolver (9), revocation integration (6), and provider client unit tests (5) are defined but not yet run; contract/asset/notification HTTP and notification scheduler DB coverage remain incomplete |
+| 4.12 | Testing | Uniqueness, concurrency, renewal, revocation, notification, asset lifecycle/assignment, HTTP API, and security regression | Partial — historic asset update/lifecycle 14/14 and original listing 6/6 PASS remain valid for their tested commits. New listing suite (10), assignment suite (14), identity resolver (9), revocation integration (7), provider client unit tests (5), and notification DB-backed suite (17) are defined but not yet run; contract/asset/notification HTTP, worker concurrency stress, and provider sandbox tests remain open |
 
 
 
@@ -486,14 +486,11 @@ The following results have been recorded in project test documentation. They are
 
 These items must be resolved explicitly. Do not silently change the implementation status or business rules while working through the guide.
 
-### 7.1 Contract expiration notification schedule
+### 7.1 Contract expiration notification schedule — resolved
 
-There are two different schedules in the project documentation:
+BR-155 is the canonical confirmed rule: notify residents at 60, 50, 40, 30, 20, 10, and 0 building-local calendar days before/at the inclusive expiry date. The earlier 45-day wording in this guide was stale and has been superseded. The source scheduler implements the BR-155 cadence. Migration 009, the 17-case database-backed suite, and provider sandbox verification remain pending; see `docs/development/contract-expiry-notifications.md`.
 
-- The implementation plan in this guide specifies a 45-day advance notification and an approved 10-day recurring interval.
-- Business rule BR-155 specifies reminders at 60, 50, 40, 30, 20, 10, and 0 building-local calendar days before/at expiry. Source implementation is in place; migration 009, DB-backed scheduler/retry tests, and provider sandbox verification remain pending.
-
-**Decision required:** Confirm the canonical rule and update the conflicting documents and tests consistently before implementing expiration notifications.
+BR-107 also requires notification events and delivery attempts to be retained for 24 months from original creation. The outbox processor now includes that retention cleanup, with an associated PostgreSQL test pending execution.
 
 ### 7.2 Contract cardinality
 
