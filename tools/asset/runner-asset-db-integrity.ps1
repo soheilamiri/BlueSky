@@ -118,7 +118,7 @@ try {
 
     # /workspace is a Docker bind mount. Git metadata belongs to the host checkout,
     # so verify its branch and commit on the remote host, not inside the container.
-    $hostGitCommand = "mount_source=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination ""/workspace""}}{{.Source}}{{end}}{{end}}' '$ContainerName'); " +
+    $hostGitCommand = 'mount_source=$(docker inspect --format ''{{range .Mounts}}{{if eq .Destination "/workspace"}}{{.Source}}{{end}}{{end}}'' "' + $ContainerName + '"); ' +
         'if [ -z "$mount_source" ]; then echo "No Docker mount found for /workspace."; exit 23; fi; ' +
         'if ! git -C "$mount_source" rev-parse --is-inside-work-tree >/dev/null 2>&1; then echo "Docker /workspace source is not a Git working tree."; exit 23; fi; ' +
         'branch=$(git -C "$mount_source" branch --show-current); commit=$(git -C "$mount_source" rev-parse HEAD); ' +
