@@ -22,6 +22,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
 | Asset update/lifecycle service + PostgreSQL | `tools/AssetUpdateServiceCheck/` | 14 | **14/14 PASS** — 2026-12-12 00:45 (+03:30); fourth attempt succeeded after three runner-startup blockers |
 | Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 14 | Migration 007 is applied; runtime evidence still not confirmed |
+| Contract asset assignment HTTP API | `tools/asset/runner-asset-assignment-api-user.ps1` | 10 | New runner added; runtime evidence pending; uses confirmed Development fixtures and closes created rows |
 
 The scenario counts above are suite-local. They must not be added together as a count of unique test cases because some test IDs are reused by different endpoint runners.
 
@@ -31,7 +32,7 @@ The scenario counts above are suite-local. They must not be added together as a 
 - Registration service: 8 executed, 8 passed, 0 failed.
 - Listing API historical run: 5 required executed, 5 passed, 0 failed; two optional fixture scenarios were skipped. Five newer required query-contract scenarios have since been added; current run evidence is pending.
 - Asset update/lifecycle service and status-history database integrity: 14 executed, 14 passed, 0 failed on 2026-12-12 at 00:45 (+03:30). Three earlier attempts were blocked before test startup; the fourth succeeded using the refactored SSH/Docker runner.
-- Asset listing service: 6 executed, 6 passed, 0 failed on 2026-12-12 at 01:03 (+03:30). The preceding 00:59 attempt was blocked before scenario execution by a harness compile error and a runner output-handling issue; both were corrected before the successful rerun. See Section 5.3 and `docs/development/test-result-asset.md`. The registration API (nine scenarios) still has no confirmed runtime result. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped in that historical run. The new contract asset assignment suite defines 14 service/database scenarios; no execution record has yet been supplied.
+- Asset listing service: 6 executed, 6 passed, 0 failed on 2026-12-12 at 01:03 (+03:30). The preceding 00:59 attempt was blocked before scenario execution by a harness compile error and a runner output-handling issue; both were corrected before the successful rerun. See Section 5.3 and `docs/development/test-result-asset.md`. The registration API (nine scenarios) still has no confirmed runtime result. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped in that historical run. Contract asset assignment now has both a 14-case service/database harness and a 10-case HTTP runner; neither current suite has confirmed execution evidence.
 
 ---
 
@@ -469,7 +470,7 @@ Run only against the Development API and database:
 The script verifies the Docker source branch and commit, database name, containers, and API liveness before issuing writes. It logs its source commit and run results in `tools/asset/results/`. Review the log and confirm the original fields were restored before considering the update HTTP gate passed.
 
 
-## 10. Contract asset assignment service and database tests
+## 10. Contract asset assignment service, database, and HTTP API tests
 
 **Layer:** Application service + EF Core + PostgreSQL  
 **Harness:** \`tools/AssetAssignmentServiceCheck/\`  
@@ -502,6 +503,13 @@ dotnet run --project tools/AssetAssignmentServiceCheck/AssetAssignmentServiceChe
 \`\`\`
 
 The test suite deliberately does not enforce or test whether one physical parking/storage asset may be assigned to different contracts over overlapping periods; that product decision remains deferred. It does test that the same asset cannot have duplicate open assignments to the same contract.
+
+
+### 10.1 HTTP API runner
+
+The HTTP runner is `tools/asset/runner-asset-assignment-api-user.ps1`. It defines ten Development API scenarios (`AST-ASG-API-001` through `AST-ASG-API-010`) for missing/non-admin identities, parking/storage creation, versioned Location headers, same-contract duplicate rejection, listing, closing, and retained history.
+
+Execution is **PENDING**. The runner requires an explicitly selected test contract, dedicated ParkingSpace and StorageUnit assets, exact fixture confirmations, and a local loopback URL. It writes assignment rows and closes them; it does not delete historical records. See `docs/development/asset-assignment-tests.md` for prerequisites and the run command.
 
 ---
 
