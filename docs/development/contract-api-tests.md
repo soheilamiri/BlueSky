@@ -2,7 +2,7 @@
 
 ## Current API surface
 
-The following operations are mapped in the protected `/api/v1` route group:
+The following operations are mapped in the `/api/v1` route group (JWT-protected in non-Development environments). Shared service-error responses use `ApiErrorResponse` with stable `error` and `message` fields:
 
 | Method | Route | Behavior |
 |---|---|---|
@@ -124,7 +124,7 @@ The runner includes a `finally` cleanup attempt: if it created a contract but di
 
 - Add an integration host/test authentication handler or a controlled test issuer so BLD-SEC authorization behaviour can be exercised without pretending to perform real Entra tests.
 - Test malformed JSON, missing body fields, empty GUIDs, cancellation, and unexpected database failures.
-- Verify API error response structure and OpenAPI output; current errors are still anonymous objects for several handlers rather than a single versioned error DTO.
+- Asset, contract, and assignment service errors now use the shared `BlueSky.Api.Contracts.ApiErrorResponse` payload with `error` and `message` fields. Verify the runtime serialization and add explicit OpenAPI `Produces` metadata for the supported error status codes.
 - Add a list-contracts endpoint only if contract list/retrieval scope is approved for MVP1; this plan currently covers contract detail and history.
 - Verify the created contract Location header points to the fully qualified `/api/v1/buildings/...` route.
 
