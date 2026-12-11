@@ -12,6 +12,9 @@ public sealed class AssetConfiguration : IEntityTypeConfiguration<Asset>
 
         builder.HasKey(asset => asset.Id);
 
+        builder.HasAlternateKey(asset => new { asset.Id, asset.BuildingId })
+            .HasName("uq_assets_id_building");
+
         builder.Property(asset => asset.Id)
             .HasColumnName("id")
             .HasColumnType("uuid")
