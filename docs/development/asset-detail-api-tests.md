@@ -18,7 +18,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 | Registration service + EF Core/PostgreSQL | `tools/AssetRegistrationServiceCheck/` | 8 | **8/8 PASS** — 2026-12-10 |
 | Listing service + EF Core/PostgreSQL | `tools/runner-asset-listing-service-integrity.ps1` | 10 | Historical 6/6 PASS on 2026-12-12; four new filter/search/pagination scenarios added after that commit and are pending rerun |
 | Registration HTTP API | `tools/asset/runner-asset-registration-api.ps1` (wrapper) + `runner-asset-api-user.ps1` | 9 | Auto-discovering SSH wrapper added; runtime evidence still not confirmed |
-| Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped in that run; opt-in temporary fixture mode now enables both |
+| Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 12 (10 required, 2 fixture-dependent) | Historical 5/5 required PASS — 2026-12-11; five new filter/search/pagination HTTP scenarios added after that run and are pending rerun; 2 optional fixture scenarios remain |
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
 | Asset update/lifecycle service + PostgreSQL | `tools/AssetUpdateServiceCheck/` | 14 | **14/14 PASS** — 2026-12-12 00:45 (+03:30); fourth attempt succeeded after three runner-startup blockers |
 | Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 14 | Migration 007 is applied; runtime evidence still not confirmed |
@@ -29,7 +29,7 @@ The scenario counts above are suite-local. They must not be added together as a 
 
 - Database integrity: 8 executed, 8 passed, 0 failed.
 - Registration service: 8 executed, 8 passed, 0 failed.
-- Listing API: 5 executed, 5 passed, 0 failed; two optional scenarios were skipped.
+- Listing API historical run: 5 required executed, 5 passed, 0 failed; two optional fixture scenarios were skipped. Five newer required query-contract scenarios have since been added; current run evidence is pending.
 - Asset update/lifecycle service and status-history database integrity: 14 executed, 14 passed, 0 failed on 2026-12-12 at 00:45 (+03:30). Three earlier attempts were blocked before test startup; the fourth succeeded using the refactored SSH/Docker runner.
 - Asset listing service: 6 executed, 6 passed, 0 failed on 2026-12-12 at 01:03 (+03:30). The preceding 00:59 attempt was blocked before scenario execution by a harness compile error and a runner output-handling issue; both were corrected before the successful rerun. See Section 5.3 and `docs/development/test-result-asset.md`. The registration API (nine scenarios) still has no confirmed runtime result. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped in that historical run. The new contract asset assignment suite defines 14 service/database scenarios; no execution record has yet been supplied.
 
@@ -235,6 +235,32 @@ The harness import and runner logging/start-marker handling were corrected. The 
 | Evidence log | `tools/asset/results/runner-asset-listing-service-integrity-20261212-010352.log` |
 
 This historic result remains valid for the six scenarios and the exact source commit tested. It does not cover the later filtering/search/pagination implementation.
+
+### 5.5 Asset listing query HTTP API scenarios added after the historic run
+
+The listing runner now exercises five additional required cases after the historical 2026-12-11 run. They are defined in source but have not yet been executed.
+
+| Test ID | Expected behavior | Current status |
+|---|---|---|
+| `AST-API-LIST-006` | Case-insensitive asset type/status filters combined with exact asset-code search return the selected asset only and `X-Total-Count: 1`. | PENDING |
+| `AST-API-LIST-007` | `page=1&pageSize=1` returns the first ordered asset with correct `X-Total-Count`, `X-Page`, and `X-Page-Size` headers. | PENDING |
+| `AST-API-LIST-008` | `page=0` returns HTTP 400. | PENDING |
+| `AST-API-LIST-009` | `pageSize=101` returns HTTP 400. | PENDING |
+| `AST-API-LIST-010` | A search term longer than 100 characters returns HTTP 400. | PENDING |
+
+The runner now has ten required scenarios plus the two existing fixture-dependent cases. Its new query tests use an existing active building/listing fixture and do not write persistent asset rows. Run:
+
+~~~powershell
+.\tools\asset\runner-asset-listing-api.ps1
+~~~
+
+For the two optional cross-building/empty-building cases, run the separately confirmed temporary-fixture mode and inspect cleanup in its log:
+
+~~~powershell
+.\tools\asset\runner-asset-listing-api.ps1 -CreateTemporaryFixtures -ConfirmTemporaryFixtureWrites YES
+~~~
+
+The historical five-pass result must remain recorded against its 2026-12-11 run. Do not mark the expanded API suite passed until all ten required cases pass in a new run.
 
 ### 5.4 Current expanded execution status
 
@@ -523,7 +549,7 @@ The following capabilities are not proven by the existing passing results:
 | Asset code uniqueness, case-insensitive within one building | Unique database index exists; service catches its unique-violation constraint; registration API runner defines a duplicate-code test | The separate service test specification says duplicate rejection is not covered by its 8-scenario harness; the API duplicate test has no confirmed execution record |
 | Listing service behavior | Ten scenarios, transactional fixtures, and remote PowerShell runner are implemented | Historical six-scenario suite passed 6/6; four new filter/search/pagination scenarios and expanded 10-case suite await execution |
 | Registration API behavior | Nine HTTP scenarios and an auto-discovering SSH wrapper are implemented | Runtime result not confirmed; successful POST leaves one persistent development test asset |
-| Listing API behavior | Historical run passed 5/5; runner now supports an opt-in temporary building/admin fixture that covers both optional cases | New 7/7 execution evidence pending; cleanup must be confirmed from the new log |
+| Listing API behavior | Historical required run passed 5/5; runner now has ten required cases (five new filter/search/pagination HTTP cases) plus two optional fixture cases | New 10/10 required execution evidence pending; optional fixture cleanup must be confirmed from the new log |
 | Detail API behavior | Five required HTTP scenarios passed on 2026-12-11; one optional cross-building scenario skipped in that historical run | Rerun the read-only runner; the database now has assets across multiple buildings, but no new execution evidence is recorded yet |
 | Asset update and lifecycle status | Development PUT endpoint, authorized update service, 12 service scenarios, and append-only status-history table are implemented | Service/database suite passed 14/14 on 2026-12-12; see [test-result-asset.md](./test-result-asset.md). HTTP PUT route coverage remains separate; no transition graph or Retired terminal policy is approved |
 | Asset status lifecycle management | Four BR-168 statuses accepted by update service; actual changes append an immutable event in the same transaction; history UPDATE/DELETE/TRUNCATE blocked by PostgreSQL | 14/14 service and UPDATE/DELETE database scenarios passed on 2026-12-12; a dedicated TRUNCATE scenario is not part of this harness |
