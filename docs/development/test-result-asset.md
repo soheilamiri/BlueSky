@@ -1,7 +1,7 @@
 # Asset test execution results
 
-**Suite:** Asset update service and status-history database integrity  
-**Result:** **14/14 PASS — 0 failures**  
+**Included suites:** Asset update/lifecycle service + status-history database integrity (14 scenarios); asset listing service (6 scenarios)  
+**Recorded results:** **14/14 PASS** and **6/6 PASS**; zero failures in both suites  
 **Execution date:** 2026-12-12  
 **Canonical test inventory:** [Asset Registry Test Catalogue](./asset-detail-api-tests.md)
 
@@ -154,6 +154,14 @@ Run from the repository root in PowerShell 7 against the configured development 
 .\tools\asset\runner-asset-update-service-integrity.ps1
 ~~~
 
-The relocated runner writes its output under tools/asset/results/. The runner validates the remote branch, backend and PostgreSQL containers, database name, required DB_* environment variables, and .NET availability before launching the harness.
+For the asset listing service suite, run:
+
+~~~powershell
+.\tools\runner-asset-listing-service-integrity.ps1
+~~~
+
+Its evidence logs are also written under `tools/asset/results/`.
+
+The relocated update runner writes its output under tools/asset/results/. The runner validates the remote branch, backend and PostgreSQL containers, database name, required DB_* environment variables, and .NET availability before launching the harness.
 
 **Status interpretation:** this report records the successful execution at source commit 60b4a7f99fdbd24832a623445a7b70307e6b4253. It does not claim that the current working tree or the HTTP endpoint has been rerun after subsequent documentation and runner-maintenance commits.
