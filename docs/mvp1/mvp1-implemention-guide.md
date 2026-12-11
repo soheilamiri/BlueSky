@@ -250,7 +250,7 @@ Record every result, including passing, failing, unresolved, and deferred tests.
 - \`Contract\`
 - \`ContractRenewal\`
 - \`Asset\`
-- \`ContractAssetAssignment\`
+- \`ContractParkingAssignment, ContractStorageAssignment\`
 
 #### Previously approved business rules in the implementation plan
 
