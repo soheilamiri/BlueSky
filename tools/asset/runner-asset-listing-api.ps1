@@ -160,7 +160,24 @@ function Invoke-StatusScenario {
     $response = Invoke-AssetGet -RequestBuildingId $RequestBuildingId -RequestActingUserId $RequestActingUserId -HeaderMode $HeaderMode
     $passed = $response.StatusCode -eq $ExpectedStatus
     $detail = if ($null -ne $response.TransportError) { $response.TransportError } else { "GET $($response.Uri)" }
-    if ($ExpectedStatus -eq 404 -and $response.StatusCode -eq 404) { $detail += "; verify this is building_not_found, not an unmapped route" }
+
+    if ($passed -and $ExpectedStatus -in @(403, 404)) {
+        try {
+            $errorPayload = ConvertFrom-Json -InputObject $response.Body -AsHashtable -NoEnumerate -Depth 10 -ErrorAction Stop
+            $expectedError = if ($ExpectedStatus -eq 403) { "forbidden" } else { "building_not_found" }
+            if ($errorPayload -isnot [System.Collections.IDictionary] -or $errorPayload["error"] -ne $expectedError) {
+                $passed = $false
+                $detail += "; expected JSON error '$expectedError'"
+            }
+            else {
+                $detail += "; API error code '$expectedError' confirmed"
+            }
+        }
+        catch {
+            $passed = $false
+            $detail += "; expected a JSON error response: $($_.Exception.Message)"
+        }
+    }
 
     Add-TestResult -TestId $TestId -Description $Description -ExpectedStatus $ExpectedStatus -ActualStatus $response.StatusCode -Passed $passed -Detail $detail
 }
@@ -171,6 +188,7 @@ try {
     }
 
     $BaseUrl = $BaseUrl.TrimEnd("/")
+    if ($ExpectedAssetCount -eq 0) { Stop-Blocked "ExpectedAssetCount must be -1 (unspecified) or a positive integer; the primary listing fixture must contain at least one asset." }
     $parsedBuildingId = ConvertTo-RequiredGuid -Name "BuildingId" -Value $BuildingId
     $parsedActingUserId = ConvertTo-RequiredGuid -Name "ActingUserId" -Value $ActingUserId
     $parsedNonAdminUserId = ConvertTo-RequiredGuid -Name "NonAdminUserId" -Value $NonAdminUserId
