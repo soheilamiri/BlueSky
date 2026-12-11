@@ -2,7 +2,9 @@
 
 ## Status
 
-The source implementation for contract-expiry reminder scheduling, durable delivery, retries, and recipient-scoped failure alerts is present. It has **not** yet been built, migrated, or run against the development database. The selected provider must be configured and verified before enabling the worker.
+The source implementation for contract-expiry reminder scheduling, durable delivery, retries, and recipient-scoped failure alerts is present. Five provider adapter unit tests and sixteen PostgreSQL-backed scheduler/worker cases (including five reminder-interval theory cases) have been added, but none has been executed in this session. Migration 009 has **not** yet been applied to the development database. The selected provider must be configured and verified before enabling the worker.
+
+This scope covers contract-expiry reminders only. Other BR-154 membership lifecycle and pending membership-request notifications remain part of the membership notification scope and are not implemented by this contract-expiry worker.
 
 Business-rule sources:
 - BR-154: notification events and intended recipients.
@@ -91,13 +93,13 @@ The API derives the recipient from the validated BlueSky identity in production.
 | Test area | Status |
 |---|---|
 | Email provider adapter unit tests (5 cases) | Implemented; not executed |
-| Timezone and 60/50/40/30/20/10/0 scheduling tests | DB-backed tests not yet implemented |
-| Outbox idempotency / duplicate suppression | DB-backed tests not yet implemented |
-| Renewal/expiry change staleness | DB-backed tests not yet implemented |
-| Revocation/holder disablement/address change suppression | DB-backed tests not yet implemented |
-| Retry schedule at 6-hour intervals and 24-hour terminal failure | DB-backed tests not yet implemented |
-| Lease contention / multiple worker instances | DB-backed tests not yet implemented |
-| In-app alert recipient isolation and mark-read | HTTP integration tests not yet implemented |
+| Timezone and 60/50/40/30/20/10/0 scheduling tests | Implemented in `ContractExpiryNotificationProcessorTests`; execution pending |
+| Outbox idempotency / duplicate suppression | Implemented in `ContractExpiryNotificationProcessorTests`; execution pending |
+| Renewal/expiry change staleness | Implemented in `ContractExpiryNotificationProcessorTests`; execution pending |
+| Revocation and recipient-address change suppression | Implemented in `ContractExpiryNotificationProcessorTests`; disabled-user case is implemented in source; execution pending |
+| Retry schedule at 6-hour intervals and 24-hour terminal failure | Implemented in `ContractExpiryNotificationProcessorTests`; execution pending |
+| Lease contention / multiple worker instances | Lease logic implemented; concurrent-worker stress test remains to be added |
+| In-app alert recipient isolation and mark-read | Service-level assertions added to the 24-hour failure test; HTTP endpoint integration tests remain to be added |
 | Selected provider sandbox compatibility and idempotency | Pending provider selection/configuration |
 
 Do not mark Step 4.9 complete until the migration is applied, the worker and provider integration tests pass, the real provider's idempotency behaviour is verified, and failure alerts are exercised end-to-end.
