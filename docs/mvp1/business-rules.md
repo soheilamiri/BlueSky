@@ -253,7 +253,7 @@ Initial categories:
 3. What are the exact data and audit retention periods?
 4. Which email delivery provider will be used?
 
-These decisions do not block the MVP1 maintenance workflow baseline. Do not silently expand scope to resolve them. Until decisions 1 and 2 are approved, Step 4.8 does not enforce an asset-wide exclusivity rule across different contracts; it only prevents duplicate open assignments for the same asset-and-contract pair.
+These decisions do not block the MVP1 maintenance workflow baseline. Do not silently expand scope to resolve them. Until decisions 1 and 2 are approved, Step 4.8 does not enforce an asset-wide exclusivity rule across different contracts; it only prevents duplicate open assignments for the same asset-and-contract pair. Assignment periods must be contained in the contract's inclusive validity period.
 
 ## 11. Implementation requirements
 
