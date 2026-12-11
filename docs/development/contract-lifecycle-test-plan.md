@@ -127,6 +127,7 @@ The canonical reminder cadence is defined by BR-155: 60 days before the recorded
 | CT-NOT-013 | Two workers claim due rows concurrently | Lease token and `FOR UPDATE SKIP LOCKED` prevent concurrent processing of the same active lease | IMPLEMENTED IN SOURCE; concurrency test pending |
 | CT-NOT-014 | Provider accepted message but worker lost response/restarted | Stable outbox idempotency key prevents duplicate provider dispatch; verify selected provider honors the key | Provider contract documented; sandbox test pending |
 | CT-NOT-015 | Holder or recipient email changes before send | Queued message is marked Stale; no message is sent to former recipient | IMPLEMENTED IN SOURCE; DB test pending |
+| CT-NOT-016 | UTC date is still the prior day but the building-local date has advanced | Scheduler uses the building timezone's date when calculating reminder offsets | IMPLEMENTED IN xUnit; execution pending |
 
 ## 7. Remaining service/API and deployment coverage
 
@@ -155,7 +156,7 @@ Current endpoint contract and test cases are documented in `docs/development/con
 
 ## 9. Current execution status
 
-CT-LIF-001 through CT-LIF-009 have executable xUnit assertions and were previously recorded PASS in the 12/12 backend xUnit run on 2026-12-09. CT-LIF-010 through CT-LIF-012 remain PLANNED. Six PostgreSQL-backed contract revocation tests have now been added; execution is pending. Five email-provider adapter unit tests have been added; execution is pending. The scheduler/outbox cases above have source implementation but do not yet have a complete DB-backed integration suite. Contract creation, renewal, and history execution evidence is recorded in `docs/development/contract-service-integration-tests.md`. Update any scenario to PASS only after a recorded successful run.
+CT-LIF-001 through CT-LIF-009 have executable xUnit assertions and were previously recorded PASS in the 12/12 backend xUnit run on 2026-12-09. CT-LIF-010 through CT-LIF-012 remain PLANNED. Seven PostgreSQL-backed contract revocation tests have now been added; execution is pending. Five email-provider adapter unit tests and sixteen PostgreSQL-backed scheduler/worker cases (including five interval theory cases) have been added; execution is pending. The scheduler tests require migration 009 to be applied first. Contract creation, renewal, and history execution evidence is recorded in `docs/development/contract-service-integration-tests.md`. Update any scenario to PASS only after a recorded successful run.
 
 The lifecycle calculator is implemented at `backend/BlueSky.Api/Services/Contracts/ContractLifecycleCalculator.cs`. It uses `TimeProvider`, resolves the building timezone, derives the local calendar date, treats `ValidTo` as inclusive, and preserves `Revoked` as terminal. Contract renewal and revocation services are implemented, as are HTTP endpoints under the JWT-protected `/api/v1` group. Migration 009 and the durable notification worker are in source but are not yet applied/verified against PostgreSQL. Provider selection, DB scheduler tests, API tests, and runtime verification remain open.
 
