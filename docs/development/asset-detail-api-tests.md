@@ -16,10 +16,11 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 |---|---|---:|---|
 | PostgreSQL constraints and referential integrity | `tools/asset/runner-asset-db-integrity.ps1` | 8 | **8/8 PASS** — 2026-12-11 |
 | Registration service + EF Core/PostgreSQL | `tools/AssetRegistrationServiceCheck/` | 8 | **8/8 PASS** — 2026-12-10 |
-| Listing service + EF Core/PostgreSQL | `tools/runner-asset-listing-service-integrity.ps1` | 6 | Execution evidence not confirmed |
-| Registration HTTP API | `tools/asset/runner-asset-api-user.ps1` | 9 | Execution evidence not confirmed |
-| Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped |
+| Listing service + EF Core/PostgreSQL | `tools/runner-asset-listing-service-integrity.ps1` | 6 | Runner and transactional harness ready; runtime evidence still not confirmed |
+| Registration HTTP API | `tools/asset/runner-asset-registration-api.ps1` (wrapper) + `runner-asset-api-user.ps1` | 9 | Auto-discovering SSH wrapper added; runtime evidence still not confirmed |
+| Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped in that run; opt-in temporary fixture mode now enables both |
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
+| Asset update/lifecycle service + PostgreSQL | `tools/AssetUpdateServiceCheck/` | 14 | Runtime evidence not confirmed; run after migrations 007 and 008 are applied |
 | Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 14 | Runtime evidence not confirmed; run after migration 007 is applied |
 
 The scenario counts above are suite-local. They must not be added together as a count of unique test cases because some test IDs are reused by different endpoint runners.
@@ -29,7 +30,7 @@ The scenario counts above are suite-local. They must not be added together as a 
 - Database integrity: 8 executed, 8 passed, 0 failed.
 - Registration service: 8 executed, 8 passed, 0 failed.
 - Listing API: 5 executed, 5 passed, 0 failed; two optional scenarios were skipped.
-- The listing service and registration API suites have no confirmed runtime result in the reviewed project evidence. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped because a second-building asset fixture was unavailable. The new contract asset assignment suite defines ten service/database scenarios; no execution record has yet been supplied.
+- The listing service (six scenarios) and registration API (nine scenarios) still have no confirmed runtime result in the reviewed project evidence. The new asset update/lifecycle suite defines 12 service scenarios and two append-only database scenarios; runtime evidence is pending. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped in that historical run. The new contract asset assignment suite defines 14 service/database scenarios; no execution record has yet been supplied.
 
 ---
 
@@ -201,13 +202,19 @@ dotnet build tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj
 dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj
 ~~~
 
-After execution, capture the six test rows, exact summary, remote commit, database, and log path. Until that evidence is supplied, keep these six cases marked NOT CONFIRMED.
+Run the PowerShell runner from the repository root in PowerShell 7:
+
+~~~powershell
+.\tools\runner-asset-listing-service-integrity.ps1
+~~~
+
+The runner targets the remote `bluesky_backend` container over SSH, verifies the expected branch and required database environment variables, and records the source commit and per-test result. Capture the six rows, exact summary, remote commit, database, and log path. Until a real execution record is supplied, keep all six cases marked NOT CONFIRMED.
 
 ---
 
 ## 6. Asset registration HTTP API tests
 
-**Runner:** `tools/asset/runner-asset-api-user.ps1`  
+**Runner:** `tools/asset/runner-asset-registration-api.ps1` (auto-discovering SSH wrapper) and `tools/asset/runner-asset-api-user.ps1` (HTTP suite)  
 **Endpoint:** `POST /api/v1/buildings/{buildingId}/assets`  
 **Test layer:** HTTP integration  
 **Defined scenarios:** 9  
@@ -238,13 +245,15 @@ Run only after checking the target database, building ID, administrator ID, and 
 
 ### 6.2 Run command
 
-Supply the required fixture IDs and explicit confirmations when running the script:
+Run the auto-discovering wrapper from the repository root in PowerShell 7:
 
 ~~~powershell
-.\tools\asset\runner-asset-api-user.ps1
+.\tools\asset\runner-asset-registration-api.ps1 `
+    -ConfirmDevelopmentTarget DEVELOPMENT `
+    -ConfirmPersistentWrite YES
 ~~~
 
-The command above shows the script location only. The runner requires `BuildingId`, `ActingUserId`, `NonAdminUserId`, `ConfirmDevelopmentTarget`, and `ConfirmPersistentWrite`; it does not auto-discover these values.
+The wrapper verifies the `bluesky` development database and expected branch, discovers an active Building Administrator using a read-only query, opens an SSH tunnel, and invokes the existing nine-scenario HTTP suite. **The positive-control registration leaves one persistent test asset in the development database.** The explicit confirmations are required; do not run against production or staging.
 
 ---
 
@@ -284,13 +293,15 @@ The run opened an SSH tunnel to the remote API, passed `/health/live`, executed 
 
 ### 7.2 Run command
 
-From the repository root in PowerShell:
+From the repository root in PowerShell 7, run with explicit approval for temporary fixture writes:
 
 ~~~powershell
-.\tools\asset\runner-asset-listing-api.ps1
+.\tools\asset\runner-asset-listing-api.ps1 `
+    -CreateTemporaryFixtures `
+    -ConfirmTemporaryFixtureWrites YES
 ~~~
 
-The runner has default SSH/container/database/branch settings and discovers its fixture IDs using a read-only PostgreSQL query.
+The runner first discovers fixtures read-only. When either optional scenario lacks a fixture, this mode creates one temporary empty building and active administrator. That same administrator enables the cross-building-admin 403 test and the empty-building 200/empty-array test. The runner removes the temporary assignment, user, building, and address in `finally`. Review the cleanup result in the log; if cleanup fails, the log prints the IDs for manual removal. The earlier 2026-12-11 execution remains recorded as 5/5 with two skips; do not change that historic result until this new run is completed.
 
 ---
 
@@ -407,7 +418,45 @@ dotnet run --project tools/AssetAssignmentServiceCheck/AssetAssignmentServiceChe
 
 The test suite deliberately does not enforce or test whether one physical parking/storage asset may be assigned to different contracts over overlapping periods; that product decision remains deferred. It does test that the same asset cannot have duplicate open assignments to the same contract.
 
-## 10. Test ID naming and overlap
+---
+
+## 10. Asset update and lifecycle service/database tests
+
+**Service:** \`AssetUpdateService.UpdateAsync\`  
+**Endpoint:** \`PUT /api/v1/buildings/{buildingId}/assets/{assetId}\` (Development only)  
+**Harness:** \`tools/AssetUpdateServiceCheck/AssetUpdateServiceCheck.csproj\`  
+**Remote runner:** \`tools/runner-asset-update-service-integrity.ps1\`  
+**Defined scenarios:** 14  
+**Execution status:** Runtime evidence not confirmed. Apply migrations 007 and 008 before running.
+
+| Test ID | Test name | Main assertions | Recorded status |
+|---|---|---|---|
+| \`AST-UPD-SVC-001\` | Active administrator updates mutable asset fields and normalized asset code | Trimming, field updates, preserved CreatedAt, updated UpdatedAt, status history event and actor | NOT TESTED |
+| \`AST-UPD-SVC-002\` | Lifecycle management accepts each approved asset status | Active, UnderMaintenance, Inactive, Retired accepted; actual transitions recorded; unchanged status produces no event | NOT TESTED |
+| \`AST-UPD-SVC-003\` | Invalid status is rejected without changing the asset | \`invalid_asset_status\`; persisted asset remains unchanged | NOT TESTED |
+| \`AST-UPD-SVC-004\` | Invalid asset code is rejected | \`invalid_asset_code\` | NOT TESTED |
+| \`AST-UPD-SVC-005\` | Blank asset name is rejected | \`invalid_asset_name\` | NOT TESTED |
+| \`AST-UPD-SVC-006\` | Unsupported asset type is rejected | \`invalid_asset_type\` | NOT TESTED |
+| \`AST-UPD-SVC-007\` | Unsupported category is rejected | \`invalid_asset_category\` | NOT TESTED |
+| \`AST-UPD-SVC-008\` | User without an active Building Administrator assignment is forbidden | \`forbidden\`; no asset change | NOT TESTED |
+| \`AST-UPD-SVC-009\` | Cross-building asset ID is not disclosed | \`asset_not_found\` | NOT TESTED |
+| \`AST-UPD-SVC-010\` | Nonexistent building is not found | \`building_not_found\` | NOT TESTED |
+| \`AST-UPD-SVC-011\` | Duplicate normalized asset code is rejected | \`duplicate_asset_code\`; original asset code remains | NOT TESTED |
+| \`AST-UPD-SVC-012\` | Asset type cannot change after assignment history exists | \`asset_type_in_use\`; assignment history preserved | NOT TESTED |
+| \`AST-UPD-DB-001\` | Asset status history rejects updates | PostgreSQL append-only trigger rejects UPDATE with SQLSTATE \`55000\` | NOT TESTED |
+| \`AST-UPD-DB-002\` | Asset status history rejects deletes | PostgreSQL append-only trigger rejects DELETE with SQLSTATE \`55000\` | NOT TESTED |
+
+Each harness scenario creates its fixtures inside a transaction and rolls them back. It does not leave permanent test buildings, users, assets, assignments, or status-history rows.
+
+Run from the repository root in PowerShell 7:
+
+~~~powershell
+.\tools\runner-asset-update-service-integrity.ps1
+~~~
+
+The update endpoint accepts only the four BR-168 status values. No additional transition matrix or terminal rule for \`Retired\` is approved in the current business rules. Each actual status change appends one immutable row to \`asset_status_history\` in the same transaction as the asset update. Re-submitting the current status does not create a duplicate event.
+
+## 11. Test ID naming and overlap
 
 The existing test IDs were kept intact to preserve traceability with their current harnesses and logs.
 
@@ -431,25 +480,27 @@ Recommended future convention:
 | `AST-API-DETAIL-*` | Asset detail HTTP API |
 | `AST-ASG-SVC-*` | Contract parking/storage assignment service integration |
 | `AST-ASG-DB-*` | Contract parking/storage assignment database integrity |
+| `AST-UPD-SVC-*` | Asset update and lifecycle service integration |
+| `AST-UPD-DB-*` | Asset status-history database integrity |
 | `AST-API-AUTH-<operation>-*` | Endpoint-specific HTTP authentication/authorization cases |
 
 Do not silently rewrite historical test IDs. A future renaming must update the harness, PowerShell runner, documentation, and evidence references together.
 
 ---
 
-## 11. Consolidated coverage gaps
+## 12. Consolidated coverage gaps
 
 The following capabilities are not proven by the existing passing results:
 
 | Capability / behavior | Current evidence | Gap |
 |---|---|---|
 | Asset code uniqueness, case-insensitive within one building | Unique database index exists; service catches its unique-violation constraint; registration API runner defines a duplicate-code test | The separate service test specification says duplicate rejection is not covered by its 8-scenario harness; the API duplicate test has no confirmed execution record |
-| Listing service behavior | Six integration scenarios are implemented | Runtime result not confirmed |
-| Registration API behavior | Nine HTTP scenarios are defined | Runtime result not confirmed; runner performs a persistent write |
-| Listing API behavior | Five HTTP scenarios passed | Cross-building admin and empty-building cases were skipped due missing fixtures |
-| Detail API behavior | Five required HTTP scenarios passed on 2026-12-11; one optional cross-building scenario skipped | Optional cross-building fixture scenario remains untested |
-| Asset update | No update endpoint/service or asset update suite is present | Not implemented / no tests |
-| Asset status lifecycle management | Status values are constrained and accepted at registration | No dedicated update/status-transition service or tests |
+| Listing service behavior | Six integration scenarios, transactional fixtures, and remote PowerShell runner are implemented | Runtime result not confirmed; run `tools/runner-asset-listing-service-integrity.ps1` |
+| Registration API behavior | Nine HTTP scenarios and an auto-discovering SSH wrapper are implemented | Runtime result not confirmed; successful POST leaves one persistent development test asset |
+| Listing API behavior | Historical run passed 5/5; runner now supports an opt-in temporary building/admin fixture that covers both optional cases | New 7/7 execution evidence pending; cleanup must be confirmed from the new log |
+| Detail API behavior | Five required HTTP scenarios passed on 2026-12-11; one optional cross-building scenario skipped in that historical run | Rerun the read-only runner; the database now has assets across multiple buildings, but no new execution evidence is recorded yet |
+| Asset update and lifecycle status | Development PUT endpoint, authorized update service, 12 service scenarios, and append-only status-history table are implemented | Runtime execution of 12 service and two database scenarios pending; transition graph and Retired terminal policy are not approved |
+| Asset status lifecycle management | Four BR-168 statuses accepted by update service; actual changes append an immutable event in the same transaction; history UPDATE/DELETE blocked by PostgreSQL | Runtime evidence for the new update service/database suite pending |
 | Asset deletion | Building deletion is restricted while assets exist | No asset deletion operation or lifecycle/history tests |
 | Contract-to-asset assignment | Migration, EF entities/configuration, service, Development routes, and a 11-scenario DB-backed harness are now present | Runtime harness execution remains pending; one-asset-to-multiple-contract policy is explicitly deferred |
 | Concurrency | No asset registration concurrency scenario appears in the current suites | Concurrency behavior remains unverified |
@@ -458,7 +509,7 @@ Important distinction: a status value being accepted at registration does not es
 
 ---
 
-## 12. Execution evidence maintenance
+## 13. Execution evidence maintenance
 
 For every new run, record:
 
@@ -486,17 +537,22 @@ A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5
 
 ---
 
-## 13. Related implementation and test files
+## 14. Related implementation and test files
 
 ### Implementations
 
 - `database/migrations/006_asset_registry.sql`
 - `database/migrations/007_contract_asset_assignments.sql`
+- `database/migrations/008_asset_status_history.sql`
 - `backend/BlueSky.Api/Domain/Assets/Asset.cs`
 - `backend/BlueSky.Api/Data/Configurations/AssetConfiguration.cs`
 - `backend/BlueSky.Api/Services/Assets/AssetRegistrationService.cs`
 - `backend/BlueSky.Api/Services/Assets/AssetListingService.cs`
 - `backend/BlueSky.Api/Services/Assets/AssetDetailsService.cs`
+- `backend/BlueSky.Api/Services/Assets/AssetUpdateService.cs
+- `backend/BlueSky.Api/Domain/Assets/AssetStatusHistory.cs`
+- `backend/BlueSky.Api/Data/Configurations/AssetStatusHistoryConfiguration.cs`
+- `backend/BlueSky.Api/Contracts/Assets/UpdateAssetRequest.cs`
 - `backend/BlueSky.Api/Services/Assets/AssetAssignmentService.cs`
 - `backend/BlueSky.Api/Domain/Contracts/ContractParkingAssignment.cs`
 - `backend/BlueSky.Api/Domain/Contracts/ContractStorageAssignment.cs`
@@ -511,11 +567,14 @@ A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5
 - `tools/AssetDatabaseIntegrityCheck/`
 - `tools/AssetRegistrationServiceCheck/`
 - `tools/AssetAssignmentServiceCheck/`
+- `tools/AssetUpdateServiceCheck/`
 - `tools/AssetListingServiceCheck/`
 - `tools/asset/runner-asset-db-integrity.ps1`
 - `tools/asset/runner-asset-api-user.ps1`
+- `tools/asset/runner-asset-registration-api.ps1
 - `tools/asset/runner-asset-listing-api.ps1`
 - `tools/asset/runner-asset-detail-api.ps1`
+- `tools/runner-asset-update-service-integrity.ps1
 - `tools/runner-asset-listing-service-integrity.ps1`
 
 ### Supporting test documentation
