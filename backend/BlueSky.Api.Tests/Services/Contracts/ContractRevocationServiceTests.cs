@@ -125,8 +125,8 @@ public sealed class ContractRevocationServiceTests
             Assert.Equal("contract_expired", result.ErrorCode);
         });
 
-    [Fact(DisplayName = "CT-REV-006: contract lookup is scoped to the requested building")]
-    public Task RevokeAsync_WrongBuilding_ReturnsNotFound()
+    [Fact(DisplayName = "CT-REV-006: a caller without an assignment in another building is denied before contract lookup")]
+    public Task RevokeAsync_WrongBuildingWithoutAssignment_ReturnsForbidden()
         => WithFixtureAsync(async (db, connection, transaction, fixture, clock) =>
         {
             var contract = await CreateContractAsync(db, fixture, clock, ActiveFrom, ActiveTo);
