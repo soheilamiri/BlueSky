@@ -329,7 +329,7 @@ apiGroup.MapPost("/buildings/{buildingId:guid}/assets", async (
   if (result.Succeeded)
   {
       return Results.Created(
-          $"/buildings/{buildingId}/assets/{result.Asset!.Id}",
+          $"/api/v1/buildings/{buildingId}/assets/{result.Asset!.Id}",
           result.Asset);
   }
   return result.ErrorCode switch
@@ -383,7 +383,7 @@ apiGroup.MapPost("/buildings/{buildingId:guid}/contracts/{contractId:guid}/parki
   if (result.Succeeded)
   {
       return Results.Created(
-          $"/buildings/{buildingId}/contracts/{contractId}/asset-assignments",
+          $"/api/v1/buildings/{buildingId}/contracts/{contractId}/asset-assignments",
           result.Assignment);
   }
   return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
@@ -407,7 +407,7 @@ apiGroup.MapPost("/buildings/{buildingId:guid}/contracts/{contractId:guid}/stora
   if (result.Succeeded)
   {
       return Results.Created(
-          $"/buildings/{buildingId}/contracts/{contractId}/asset-assignments",
+          $"/api/v1/buildings/{buildingId}/contracts/{contractId}/asset-assignments",
           result.Assignment);
   }
   return MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
