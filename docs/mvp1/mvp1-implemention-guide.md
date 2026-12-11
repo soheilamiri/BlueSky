@@ -240,12 +240,12 @@ The detailed migration inventory, schema behavior, migrator implementation, oper
 | 4.4 | Contract creation | Create and validate contracts | Implemented & tested |
 | 4.5 | Contract renewal | Store every renewal as a separate record | Implemented & tested |
 | 4.6 | Contract history | Retrieve historical contract records | Implemented & tested |
-| 4.7 | Asset registry | Register, list, retrieve, update assets, and manage the four approved lifecycle statuses | Partial — asset update/lifecycle service and status-history integrity tests now pass 14/14 on 2026-12-12; six listing-service and nine registration-API scenarios still need runtime evidence; optional listing/detail API scenarios require reruns; production authentication and registry filtering/pagination remain incomplete |
+| 4.7 | Asset registry | Register, list, retrieve, update assets, and manage the four approved lifecycle statuses | Partial — asset update/lifecycle service and status-history integrity tests pass 14/14 on 2026-12-12; the latest six-scenario listing-service run was blocked before test execution by a harness compile error (CS1061), now fixed; listing-service and nine registration-API runtime evidence remain pending; optional listing/detail API scenarios require reruns; production authentication and registry filtering/pagination remain incomplete |
 | 4.8 | Asset assignments | Assign parking and storage assets to contracts; retain assignment history | Partial — schema, service, Development API, and 14 service/database scenarios added; runtime verification pending; asset-to-multiple-contract policy remains deferred |
 | 4.9 | Expiration notifications | 45-day advance notification and approved recurring schedule | Not implemented |
 | 4.10 | API | Contract endpoints; asset register, list, detail, update, and parking/storage assignment endpoints | Partial — asset and assignment endpoints currently map only in Development |
 | 4.11 | Authorization | Restrict contract and asset access by building | Partial — asset and assignment services check the effective Building Administrator assignment; routes use a Development-only identity header; production authentication integration remains pending |
-| 4.12 | Testing | Uniqueness, concurrency, renewal, notification, asset lifecycle, and asset API regression tests | Partial — asset update/lifecycle service and status-history suite passed 14/14; 14 Step 4.8 assignment scenarios remain unverified; six listing-service and nine registration-API scenarios still need runtime evidence; optional listing/detail API fixture scenarios need reruns; broader uniqueness, concurrency, renewal, and notification regression remains outstanding |
+| 4.12 | Testing | Uniqueness, concurrency, renewal, notification, asset lifecycle, and asset API regression tests | Partial — asset update/lifecycle service and status-history suite passed 14/14; 14 Step 4.8 assignment scenarios remain unverified; the latest asset listing-service run was blocked at compile time before any of its six scenarios executed (the missing EF Core Storage namespace and runner output handling have since been fixed); listing-service and nine registration-API runtime evidence remain pending; optional listing/detail API fixture scenarios need reruns; broader uniqueness, concurrency, renewal, and notification regression remains outstanding |
 
 
 
@@ -467,7 +467,7 @@ The following results have been recorded in project test documentation. They are
 | Asset listing API | 5/5 executed | HTTP integration run on 2026-12-11; two optional fixture-dependent scenarios skipped |
 | Asset detail API | 5/5 executed | HTTP integration run on 2026-12-11; one optional cross-building asset scenario skipped in that historical run; a new rerun is pending |
 | Asset update/lifecycle service and database | 14 scenarios defined | **14/14 executed PASS** on 2026-12-12; tested source commit `60b4a7f99fdbd24832a623445a7b70307e6b4253`; detailed record in `docs/development/test-result-asset.md` |
-| Asset listing service | 6 scenarios defined | Existing remote runner is available; runtime execution pending |
+| Asset listing service | 6 scenarios defined | Latest attempt 2026-12-12 00:59 (+03:30) BLOCKED before scenarios because `GetDbTransaction()` extension namespace was missing; corrected in source and runner; rerun pending |
 | Asset registration API | 9 scenarios defined | Auto-discovering SSH wrapper added; runtime execution pending; positive POST leaves one development test asset |
 | Asset assignment service/database | 10 scenarios defined | New Step 4.8 integration harness; runtime execution not yet confirmed |
 | Backend xUnit test record | 12/12 passing | Recorded execution count; inventory reconciliation remains necessary |
