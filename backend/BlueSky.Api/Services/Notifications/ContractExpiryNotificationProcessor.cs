@@ -1,0 +1,293 @@
+using BlueSky.Api.Data;
+using BlueSky.Api.Domain.Notifications;
+using Microsoft.EntityFrameworkCore;
+
+namespace BlueSky.Api.Services.Notifications;
+
+/// <summary>
+/// Enqueues 60/50/40/30/20/10/0-day expiry reminders and processes the
+/// durable outbox. Database uniqueness makes scheduling idempotent.
+/// </summary>
+public sealed class ContractExpiryNotificationProcessor(
+    BlueSkyDbContext dbContext,
+    EmailProviderClient emailProvider,
+    TimeProvider timeProvider,
+    ILogger<ContractExpiryNotificationProcessor> logger)
+{
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromHours(6);
+    private static readonly TimeSpan RetryWindow = TimeSpan.FromHours(24);
+    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(5);
+
+    public async Task ProcessBatchAsync(
+        int maximumMessages,
+        CancellationToken cancellationToken)
+    {
+        await EnqueueDueRemindersAsync(cancellationToken);
+
+        for (var index = 0; index < maximumMessages; index++)
+        {
+            var item = await ClaimNextAsync(cancellationToken);
+            if (item is null)
+                break;
+
+            await ProcessClaimedAsync(item, cancellationToken);
+        }
+    }
+
+    private async Task EnqueueDueRemindersAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var contracts = await dbContext.Contracts
+            .AsNoTracking()
+            .Include(contract => contract.Building)
+            .Include(contract => contract.HolderUser)
+            .Where(contract =>
+                contract.Status != "Revoked" &&
+                contract.HolderUserId != null &&
+                contract.HolderUser != null &&
+                contract.HolderUser.Status == "active")
+            .ToListAsync(cancellationToken);
+
+        foreach (var contract in contracts)
+        {
+            if (string.IsNullOrWhiteSpace(contract.HolderUser!.Email))
+                continue;
+
+            DateOnly localDate;
+            try
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(contract.Building.Timezone);
+                localDate = DateOnly.FromDateTime(
+                    TimeZoneInfo.ConvertTime(now, zone).DateTime);
+            }
+            catch (TimeZoneNotFoundException)
+            {
+                logger.LogError(
+                    "Skipping expiry reminder scheduling for contract {ContractId}: unknown building time zone.",
+                    contract.Id);
+                continue;
+            }
+            catch (InvalidTimeZoneException)
+            {
+                logger.LogError(
+                    "Skipping expiry reminder scheduling for contract {ContractId}: invalid building time zone.",
+                    contract.Id);
+                continue;
+            }
+
+            var daysBeforeExpiry = contract.ValidTo.DayNumber - localDate.DayNumber;
+            if (daysBeforeExpiry is < 0 or > 60 || daysBeforeExpiry % 10 != 0)
+                continue;
+
+            await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO public.notification_outbox
+                    (notification_type, building_id, contract_id, recipient_user_id,
+                     recipient_email, contract_expiry_date, days_before_expiry,
+                     status, attempt_count, next_attempt_at)
+                VALUES
+                    ('ContractExpiryReminder', {contract.BuildingId}, {contract.Id},
+                     {contract.HolderUserId!.Value}, {contract.HolderUser.Email.Trim()},
+                     {contract.ValidTo}, {daysBeforeExpiry}, 'Pending', 0, {now})
+                ON CONFLICT
+                    (contract_id, recipient_user_id, contract_expiry_date, days_before_expiry)
+                DO NOTHING;
+                """, cancellationToken);
+        }
+    }
+
+    private async Task<NotificationOutbox?> ClaimNextAsync(
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var leaseToken = Guid.NewGuid();
+
+        await using var transaction =
+            await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var item = await dbContext.NotificationOutbox
+            .FromSqlInterpolated($"""
+                SELECT *
+                FROM public.notification_outbox
+                WHERE
+                    (status = 'Pending' AND next_attempt_at <= {now})
+                    OR
+                    (status = 'Processing' AND locked_until <= {now})
+                ORDER BY next_attempt_at, created_at, id
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+                """)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (item is null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return null;
+        }
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE public.notification_outbox
+            SET status = 'Processing',
+                attempt_count = attempt_count + 1,
+                first_attempt_at = COALESCE(first_attempt_at, {now}),
+                locked_until = {now.Add(LeaseDuration)},
+                lease_token = {leaseToken},
+                updated_at = {now}
+            WHERE id = {item.Id};
+            """, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        item.Status = "Processing";
+        item.AttemptCount += 1;
+        item.FirstAttemptAt ??= now;
+        item.LockedUntil = now.Add(LeaseDuration);
+        item.LeaseToken = leaseToken;
+        item.UpdatedAt = now;
+        return item;
+    }
+
+    private async Task ProcessClaimedAsync(
+        NotificationOutbox item,
+        CancellationToken cancellationToken)
+    {
+        var current = await dbContext.Contracts
+            .AsNoTracking()
+            .Where(contract => contract.Id == item.ContractId)
+            .Select(contract => new
+            {
+                contract.Status,
+                contract.ValidTo,
+                contract.HolderUserId,
+                RecipientEmail = contract.HolderUser == null
+                    ? null
+                    : contract.HolderUser.Email,
+                RecipientStatus = contract.HolderUser == null
+                    ? null
+                    : contract.HolderUser.Status
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (current is null ||
+            current.Status == "Revoked" ||
+            current.ValidTo != item.ContractExpiryDate ||
+            current.HolderUserId != item.RecipientUserId ||
+            current.RecipientStatus != "active" ||
+            !string.Equals(
+                current.RecipientEmail?.Trim(),
+                item.RecipientEmail,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            await CompleteAsStaleAsync(item, cancellationToken);
+            return;
+        }
+
+        EmailProviderResult result;
+        try
+        {
+            result = await emailProvider.SendContractExpiryReminderAsync(
+                item,
+                cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                "Expiry reminder {NotificationId} could not be dispatched ({ExceptionType}).",
+                item.Id,
+                exception.GetType().Name);
+            result = EmailProviderResult.Rejected("provider_unexpected_error");
+        }
+
+        if (result.Accepted)
+        {
+            await CompleteAsAcceptedAsync(item, cancellationToken);
+            return;
+        }
+
+        await RetryOrFailAsync(
+            item,
+            result.ErrorCode ?? "provider_rejected",
+            cancellationToken);
+    }
+
+    private async Task CompleteAsStaleAsync(
+        NotificationOutbox item,
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE public.notification_outbox
+            SET status = 'Stale', locked_until = NULL, lease_token = NULL,
+                last_error = 'contract_or_recipient_changed', updated_at = {now}
+            WHERE id = {item.Id} AND lease_token = {item.LeaseToken};
+            """, cancellationToken);
+    }
+
+    private async Task CompleteAsAcceptedAsync(
+        NotificationOutbox item,
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE public.notification_outbox
+            SET status = 'Accepted', provider_accepted_at = {now},
+                locked_until = NULL, lease_token = NULL, last_error = NULL,
+                updated_at = {now}
+            WHERE id = {item.Id} AND lease_token = {item.LeaseToken};
+            """, cancellationToken);
+
+        logger.LogInformation(
+            "Expiry reminder {NotificationId} was accepted by the configured email provider.",
+            item.Id);
+    }
+
+    private async Task RetryOrFailAsync(
+        NotificationOutbox item,
+        string errorCode,
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var firstAttemptAt = item.FirstAttemptAt ?? now;
+
+        if (now - firstAttemptAt < RetryWindow)
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE public.notification_outbox
+                SET status = 'Pending', next_attempt_at = {now.Add(RetryInterval)},
+                    locked_until = NULL, lease_token = NULL, last_error = {errorCode},
+                    updated_at = {now}
+                WHERE id = {item.Id} AND lease_token = {item.LeaseToken};
+                """, cancellationToken);
+            return;
+        }
+
+        await using var transaction =
+            await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE public.notification_outbox
+            SET status = 'Failed', locked_until = NULL, lease_token = NULL,
+                last_error = {errorCode}, updated_at = {now}
+            WHERE id = {item.Id} AND lease_token = {item.LeaseToken};
+            """, cancellationToken);
+
+        dbContext.NotificationFailureAlerts.Add(new NotificationFailureAlert
+        {
+            NotificationOutboxId = item.Id,
+            RecipientUserId = item.RecipientUserId,
+            Title = "A contract expiry reminder could not be sent",
+            Message = "BlueSky could not obtain acceptance from the email provider for your contract expiry reminder. Please contact your Building Administrator.",
+            CreatedAt = now
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        logger.LogError(
+            "Expiry reminder {NotificationId} failed after the 24-hour provider retry window.",
+            item.Id);
+    }
+}
