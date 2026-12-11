@@ -1,11 +1,11 @@
-# Asset update and lifecycle test result
+# Asset test execution results
 
 **Suite:** Asset update service and status-history database integrity  
 **Result:** **14/14 PASS — 0 failures**  
 **Execution date:** 2026-12-12  
 **Canonical test inventory:** [Asset Registry Test Catalogue](./asset-detail-api-tests.md)
 
-This report is the detailed execution record for the asset update/lifecycle test suite. It records the successful run and the three earlier runner-startup blockers. The catalogue above remains the index for asset test definitions and coverage status.
+This report consolidates detailed execution records for selected asset service suites. It includes the asset update/lifecycle suite and the asset listing service suite. The [Asset Registry Test Catalogue](./asset-detail-api-tests.md) remains the index for all asset test definitions and coverage status.
 
 ---
 
@@ -96,7 +96,57 @@ The database harness executes two append-only checks: UPDATE and DELETE are reje
 
 The accepted asset lifecycle values remain Active, UnderMaintenance, Inactive, and Retired. This test result does not approve an additional transition graph or a terminal-state policy for Retired.
 
-## 5. Re-run
+## 5. Asset listing service integration test result
+
+**Suite:** `AssetListingService.ListAsync` + EF Core + PostgreSQL  
+**Result:** **6/6 PASS — 0 failures**  
+**Execution date:** 2026-12-12
+
+### 5.1 Execution metadata
+
+| Field | Recorded value |
+|---|---|
+| Runner start | 2026-12-12 01:03:52 (+03:30) |
+| Runner completion | 2026-12-12 01:03:59 (+03:30) |
+| Result | **PASS — 6/6 scenarios passed; 0 failed** |
+| Remote exit code | **0** |
+| Git branch | `feature/mvp1-database-foundation` |
+| Tested source commit | `c94a211a08e089b2d2283c97b669f9e6a7a75086` |
+| Database | `bluesky` |
+| .NET SDK | `10.0.404` |
+| Backend container | `bluesky_backend` |
+| PostgreSQL container | `bluesky_postgres` |
+| Runner | `tools/runner-asset-listing-service-integrity.ps1` |
+| Harness | `tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj` |
+| Evidence log | `tools/asset/results/runner-asset-listing-service-integrity-20261212-010352.log` |
+| Original Windows evidence path | `C:\Users\Soheil\BlueSky\tools\asset\results\runner-asset-listing-service-integrity-20261212-010352.log` |
+
+Both containers were reported running. The runner verified the expected branch and commit from the Docker `/workspace` bind-mount source, confirmed the database and .NET SDK, and received the harness test-start marker. All six expected scenario rows were present exactly once and passed. The reported summary was:
+
+~~~text
+TOTAL: 6/6 PASS; 0/6 FAIL
+~~~
+
+The evidence log was written to the user's Windows working copy; it was not uploaded to the repository. This report captures the supplied execution output and metadata.
+
+### 5.2 Scenario results
+
+| Test ID | Scenario | Verified behavior | Result |
+|---|---|---|---|
+| `AST-LIST-001` | Active building administrator receives only the requested building's assets in asset-code order | The result contains only target-building assets and is ordered by asset code | PASS |
+| `AST-LIST-002` | Building administrator receives an empty collection when the building has no assets | An authorized asset-free building returns an empty collection | PASS |
+| `AST-LIST-003` | User without an active building administrator assignment is forbidden | The user without an active assignment is denied | PASS |
+| `AST-LIST-004` | Administrator of another building cannot list the target building's assets | Cross-building administrator access is denied | PASS |
+| `AST-LIST-005` | Listing assets for a nonexistent building returns building_not_found | The service returns `building_not_found` | PASS |
+| `AST-LIST-006` | Empty building or acting-user identifiers are rejected | Empty GUID input returns `invalid_request` | PASS |
+
+### 5.3 Previous blocked attempt
+
+The immediately preceding attempt started at 2026-12-12 00:59:09 (+03:30) and was blocked before executing any scenario. It exposed compiler error CS1061 because the harness did not import `Microsoft.EntityFrameworkCore.Storage`; the runner also mishandled an empty output line. The fixes were committed before the successful run recorded above. The earlier attempt remains troubleshooting history and is not included in the 6/6 result.
+
+---
+
+## 6. Re-run
 
 Run from the repository root in PowerShell 7 against the configured development environment:
 
