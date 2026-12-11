@@ -299,16 +299,16 @@ The runner has default SSH/container/database/branch settings and discovers its 
 **Endpoint:** `GET /api/v1/buildings/{buildingId}/assets/{assetId}`  
 **Test layer:** HTTP integration with read-only PostgreSQL fixture discovery  
 **Defined scenarios:** 5 required and 1 optional  
-**Execution status:** Runner and specification are committed; runtime execution pending.
+**Latest execution:** **5 executed; 5 passed; 0 failed; 1 optional scenario skipped** — 2026-12-11.
 
-| Test ID | Test name | Expected result | Current status |
+| Test ID | Test name | Expected result | 2026-12-11 status |
 |---|---|---|---|
-| `AST-API-DETAIL-001` | Active building administrator retrieves the exact asset in the requested building | HTTP 200; all response fields and timestamps match the PostgreSQL fixture | NOT TESTED |
-| `AST-API-AUTH-DETAIL-001` | Missing acting-user header is rejected | HTTP 401 | NOT TESTED |
-| `AST-API-AUTH-DETAIL-002` | Malformed acting-user header is rejected | HTTP 401 | NOT TESTED |
-| `AST-API-DETAIL-002` | User without an active building administrator assignment is forbidden | HTTP 403, `forbidden` | NOT TESTED |
-| `AST-API-DETAIL-003` | Unknown asset ID returns asset_not_found | HTTP 404, `asset_not_found` | NOT TESTED |
-| `AST-API-DETAIL-004` | Asset belonging to another building is not disclosed | HTTP 404, `asset_not_found` | OPTIONAL — requires an asset in a second building |
+| `AST-API-DETAIL-001` | Active building administrator retrieves the exact asset in the requested building | HTTP 200; all response fields and timestamps match the PostgreSQL fixture | PASS |
+| `AST-API-AUTH-DETAIL-001` | Missing acting-user header is rejected | HTTP 401 | PASS |
+| `AST-API-AUTH-DETAIL-002` | Malformed acting-user header is rejected | HTTP 401 | PASS |
+| `AST-API-DETAIL-002` | User without an active building administrator assignment is forbidden | HTTP 403, `forbidden` | PASS |
+| `AST-API-DETAIL-003` | Unknown asset ID returns asset_not_found | HTTP 404, `asset_not_found` | PASS |
+| `AST-API-DETAIL-004` | Asset belonging to another building is not disclosed | HTTP 404, `asset_not_found` | SKIPPED — no asset from a second building was available |
 
 ### 8.1 Response validation
 
@@ -343,7 +343,30 @@ After pulling the latest branch and rebuilding/restarting the API in Development
 
 The runner checks the remote branch, containers, and database; discovers IDs with a read-only SQL transaction; opens an SSH tunnel; tests the liveness endpoint; performs GET requests only; writes a timestamped log under `tools/asset/results/`; and closes the tunnel.
 
-No runtime result should be entered until the user supplies the actual summary and log path.
+### 8.4 Execution evidence — 2026-12-11
+
+| Field | Recorded value |
+|---|---|
+| Result | **5 executed; 5 passed; 0 failed; 1 optional scenario skipped** |
+| Completion time | 2026-12-11 17:15:35 (+03:30) |
+| Database | `bluesky` |
+| Branch | `feature/mvp1-database-foundation` |
+| Remote source commit reported by runner | `14eb0d58b3817bea4792fc07df293d9c9ccb8f95` |
+| Building fixture | `c17734f1-3378-49b8-8701-6d37c32a80e0` |
+| Active Building Administrator | `5de47faf-4008-45d0-8d1d-284ca870ab95` |
+| Asset fixture | `53976922-3da2-462d-abba-4f2c9776fc8d` |
+| Asset code | `ASTAPI-202612110928012875-01` |
+| Evidence log | `tools/asset/results/runner-asset-detail-api-20261211-171530.log` |
+
+The runner confirmed the target database, established an SSH tunnel, passed
+`/health/live`, and completed all five executed HTTP scenarios. The tunnel
+was closed after the run. The optional cross-building asset scenario was
+skipped because the database contained no asset belonging to a second building.
+This is a skip, not a pass or failure.
+
+The successful detail response matched all ten PostgreSQL fixture properties,
+including both timestamps. The authorization and not-found cases returned
+their expected HTTP status and error codes.
 
 ---
 
