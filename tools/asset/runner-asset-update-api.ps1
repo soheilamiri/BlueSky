@@ -22,6 +22,7 @@ $script:RemoteCommit = "unknown"
 $script:FinalStatus = "BLOCKED"
 $script:RestoreRequired = $false
 $script:RestoreSucceeded = $true
+$script:HadUnhandledFailure = $false
 $script:OriginalAsset = $null
 $script:BuildingId = [Guid]::Empty
 $script:ActingUserId = [Guid]::Empty
@@ -30,12 +31,12 @@ $startedAt = Get-Date
 $runId = Get-Date -Format "yyyyMMdd-HHmmss"
 
 function Write-RunLog {
-    param([string]$Message,[ValidateSet("INFO","PASS","WARN","FAIL")][string]$Level="INFO")
+    param([string]$Message,[ValidateSet("INFO","PASS","WARN","FAIL","SKIP")][string]$Level="INFO")
     $line = "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')] [$Level] $Message"
     if ($null -ne $script:RunLogPath) {
         Add-Content -LiteralPath $script:RunLogPath -Value $line -Encoding utf8
     }
-    $color = switch ($Level) { "PASS" {"Green"} "WARN" {"Yellow"} "FAIL" {"Red"} default {"Gray"} }
+    $color = switch ($Level) { "PASS" {"Green"} "WARN" {"Yellow"} "FAIL" {"Red"} "SKIP" {"DarkYellow"} default {"Gray"} }
     Write-Host $line -ForegroundColor $color
 }
 
@@ -170,7 +171,7 @@ try {
     Write-RunLog "Starting guarded asset PUT API verification."
     Write-RunLog "A single existing asset will be temporarily modified and restored; lifecycle status and asset type will not be changed."
     Write-RunLog "Explicit write confirmation: $ConfirmTemporaryAssetWrite."
-    Write-RunLog "Target SSH: $SshUser@$SshHost:$SshPort; expected branch: $ExpectedBranch; database: $ExpectedDatabaseName."
+    Write-RunLog "Target SSH: ${SshUser}@${SshHost}:$SshPort; expected branch: $ExpectedBranch; database: $ExpectedDatabaseName."
 
     if (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
         Stop-Blocked "OpenSSH client was not found. Install or enable Windows OpenSSH Client."
@@ -266,15 +267,17 @@ COMMIT;
     Write-RunLog "API liveness check passed." "PASS"
     Write-RunLog "Selected building $($script:BuildingId), administrator $($script:ActingUserId), asset $($script:AssetId)."
 
-    $invalidPayload = @{
+    $validCurrentPayload = @{
         AssetCode=[string]$script:OriginalAsset["assetCode"]
         Name=[string]$script:OriginalAsset["name"]
         AssetType=[string]$script:OriginalAsset["assetType"]
         Category=[string]$script:OriginalAsset["category"]
         Description=$script:OriginalAsset["description"]
-        Status="NotAStatus"
+        Status=[string]$script:OriginalAsset["status"]
     }
-    $invalid = Invoke-AssetPut $script:BuildingId $script:AssetId ([string]$script:ActingUserId) $invalidPayload
+    $invalidPayload = $validCurrentPayload.Clone()
+    $invalidPayload["Status"] = "NotAStatus"
+    $invalid = Invoke-AssetPut $script:BuildingId $script:AssetId ([string]$script:ActingUserId) $validCurrentPayload
     $invalidCode = Get-JsonErrorCode $invalid.Body
     Add-TestResult "AST-API-UPD-001" "Unsupported lifecycle status is rejected without changing the asset" 400 $invalid.StatusCode $(if ($invalid.StatusCode -eq 400 -and $invalidCode -eq "invalid_asset_status") {"PASS"} else {"FAIL"}) "Expected invalid_asset_status; received '$invalidCode'."
 
@@ -285,7 +288,7 @@ COMMIT;
     Add-TestResult "AST-API-UPD-003" "Malformed Development acting-user header is rejected" 401 $malformedHeader.StatusCode $(if ($malformedHeader.StatusCode -eq 401) {"PASS"} else {"FAIL"}) "Malformed identity header."
 
     $nonAdminId = [Guid]::NewGuid()
-    $forbidden = Invoke-AssetPut $script:BuildingId $script:AssetId ([string]$nonAdminId) $invalidPayload
+    $forbidden = Invoke-AssetPut $script:BuildingId $script:AssetId ([string]$nonAdminId) $validCurrentPayload
     $forbiddenCode = Get-JsonErrorCode $forbidden.Body
     Add-TestResult "AST-API-UPD-004" "User without a Building Administrator assignment cannot update the asset" 403 $forbidden.StatusCode $(if ($forbidden.StatusCode -eq 403 -and $forbiddenCode -eq "forbidden") {"PASS"} else {"FAIL"}) "Expected forbidden; received '$forbiddenCode'."
 
@@ -357,6 +360,7 @@ catch {
     }
     else {
         $script:FinalStatus = "FAIL"
+        $script:HadUnhandledFailure = $true
     }
     Write-RunLog $message $(if ($script:FinalStatus -eq "BLOCKED") {"WARN"} else {"FAIL"})
 }
@@ -396,7 +400,7 @@ finally {
     if ($null -ne $script:RunLogPath -and (Test-Path -LiteralPath $script:RunLogPath)) {
         $failed = @($script:Results | Where-Object { $_.Status -eq "FAIL" }).Count
         if ($script:FinalStatus -ne "BLOCKED") {
-            $script:FinalStatus = if ($failed -eq 0 -and $script:RestoreSucceeded) {"PASS"} else {"FAIL"}
+            $script:FinalStatus = if (-not $script:HadUnhandledFailure -and $failed -eq 0 -and $script:RestoreSucceeded) {"PASS"} else {"FAIL"}
         }
         $passed = @($script:Results | Where-Object { $_.Status -eq "PASS" }).Count
         $skipped = @($script:Results | Where-Object { $_.Status -eq "SKIP" }).Count
