@@ -30,6 +30,12 @@ public sealed class BlueSkyDbContext(DbContextOptions<BlueSkyDbContext> options)
 
     public DbSet<Asset> Assets => Set<Asset>();
 
+    public DbSet<ContractParkingAssignment> ContractParkingAssignments
+        => Set<ContractParkingAssignment>();
+
+    public DbSet<ContractStorageAssignment> ContractStorageAssignments
+        => Set<ContractStorageAssignment>();
+
     public DbSet<Contract> Contracts => Set<Contract>();
 
     public DbSet<ContractIssuer> ContractIssuers => Set<ContractIssuer>();
@@ -47,6 +53,8 @@ public sealed class BlueSkyDbContext(DbContextOptions<BlueSkyDbContext> options)
         modelBuilder.ApplyConfiguration(new FloorConfiguration());
         modelBuilder.ApplyConfiguration(new ApartmentConfiguration());
         modelBuilder.ApplyConfiguration(new AssetConfiguration());
+        modelBuilder.ApplyConfiguration(new ContractParkingAssignmentConfiguration());
+        modelBuilder.ApplyConfiguration(new ContractStorageAssignmentConfiguration());
         modelBuilder.ApplyConfiguration(new ContractConfiguration());
         modelBuilder.ApplyConfiguration(new ContractIssuerConfiguration());
         modelBuilder.ApplyConfiguration(new ContractRenewalConfiguration());
