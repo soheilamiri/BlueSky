@@ -288,16 +288,23 @@ function Invoke-AssetGet {
     param(
         [Parameter(Mandatory)][Guid]$RequestBuildingId,
         [string]$RequestActingUserId,
-        [ValidateSet("Valid", "Missing", "Malformed")][string]$HeaderMode = "Valid"
+        [ValidateSet("Valid", "Missing", "Malformed")][string]$HeaderMode = "Valid",
+        [string]$QueryString = ""
     )
 
     $uri = "$script:BaseUrl/api/v1/buildings/$RequestBuildingId/assets"
+    if (-not [string]::IsNullOrWhiteSpace($QueryString)) {
+        $uri += "?$QueryString"
+    }
     $client = $null
     $request = $null
     $response = $null
     $statusCode = 0
     $responseBody = ""
     $transportError = $null
+    $totalCountHeader = $null
+    $pageHeader = $null
+    $pageSizeHeader = $null
 
     try {
         $client = [System.Net.Http.HttpClient]::new()
@@ -321,6 +328,9 @@ function Invoke-AssetGet {
         $response = $client.SendAsync($request).GetAwaiter().GetResult()
         $statusCode = [int]$response.StatusCode
         $responseBody = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        try { $totalCountHeader = [string](($response.Headers.GetValues("X-Total-Count") | Select-Object -First 1)) } catch {}
+        try { $pageHeader = [string](($response.Headers.GetValues("X-Page") | Select-Object -First 1)) } catch {}
+        try { $pageSizeHeader = [string](($response.Headers.GetValues("X-Page-Size") | Select-Object -First 1)) } catch {}
     }
     catch {
         $transportError = $_.Exception.GetBaseException().Message
@@ -335,6 +345,9 @@ function Invoke-AssetGet {
         Uri = $uri
         StatusCode = $statusCode
         Body = $responseBody
+        TotalCount = $totalCountHeader
+        Page = $pageHeader
+        PageSize = $pageSizeHeader
         TransportError = $transportError
     }
 }
@@ -736,6 +749,90 @@ COMMIT;
     }
 
     Add-TestResult -TestId "AST-API-LIST-001" -Description "Active building administrator lists all and only the requested building's assets in database order" -ExpectedStatus 200 -ActualStatus $listResponse.StatusCode -Passed $listPassed -Detail $listDetail
+
+    # Filter/search contract: an exact asset-code search combined with the
+    # returned asset's type/status must match exactly one record, regardless
+    # of the casing supplied by the caller.
+    if ($listPassed -and $assets.Count -gt 0) {
+        $sampleAsset = $assets[0]
+        $filterQuery = "assetType=$([uri]::EscapeDataString(([string]$sampleAsset['assetType']).ToLowerInvariant()))" +
+            "&status=$([uri]::EscapeDataString(([string]$sampleAsset['status']).ToLowerInvariant()))" +
+            "&search=$([uri]::EscapeDataString(([string]$sampleAsset['assetCode']).ToLowerInvariant())"
+        $filteredResponse = Invoke-AssetGet -RequestBuildingId $buildingId -RequestActingUserId ([string]$actingUserId) -QueryString $filterQuery
+        $filteredPassed = $filteredResponse.StatusCode -eq 200
+        $filteredDetail = "GET $($filteredResponse.Uri)"
+        if ($null -ne $filteredResponse.TransportError) {
+            $filteredPassed = $false
+            $filteredDetail = $filteredResponse.TransportError
+        }
+        elseif ($filteredResponse.StatusCode -eq 200) {
+            try {
+                $filteredAssets = ConvertFrom-Json -InputObject $filteredResponse.Body -AsHashtable -NoEnumerate -Depth 20 -ErrorAction Stop
+                if ($filteredAssets -isnot [System.Array] -or $filteredAssets.Count -ne 1 -or
+                    [string]$filteredAssets[0]['id'] -cne [string]$sampleAsset['id'] -or
+                    [string]$filteredResponse.TotalCount -cne "1") {
+                    $filteredPassed = $false
+                    $filteredDetail = "Combined filters/search did not return exactly the selected asset with X-Total-Count=1."
+                }
+                else {
+                    $filteredDetail += "; case-insensitive type/status/code filters returned the selected asset."
+                }
+            }
+            catch {
+                $filteredPassed = $false
+                $filteredDetail = "Invalid filtered response: $($_.Exception.Message)"
+            }
+        }
+        Add-TestResult -TestId "AST-API-LIST-006" -Description "Apply case-insensitive type/status filters and asset-code search together" -ExpectedStatus 200 -ActualStatus $filteredResponse.StatusCode -Passed $filteredPassed -Detail $filteredDetail
+    }
+    else {
+        Add-TestResult -TestId "AST-API-LIST-006" -Description "Apply case-insensitive type/status filters and asset-code search together" -ExpectedStatus 200 -ActualStatus 0 -Passed $false -Detail "The primary listing fixture did not produce a usable sample asset."
+    }
+
+    $pageOne = Invoke-AssetGet -RequestBuildingId $buildingId -RequestActingUserId ([string]$actingUserId) -QueryString "page=1&pageSize=1"
+    $pageOnePassed = $pageOne.StatusCode -eq 200 -and
+        [string]$pageOne.TotalCount -ceq [string]$expectedAssetCount -and
+        [string]$pageOne.Page -ceq "1" -and
+        [string]$pageOne.PageSize -ceq "1"
+    $pageOneDetail = "GET $($pageOne.Uri)"
+    if ($null -ne $pageOne.TransportError) {
+        $pageOnePassed = $false
+        $pageOneDetail = $pageOne.TransportError
+    }
+    elseif ($pageOnePassed) {
+        try {
+            $pagePayload = ConvertFrom-Json -InputObject $pageOne.Body -AsHashtable -NoEnumerate -Depth 20 -ErrorAction Stop
+            $pageOnePassed = $pagePayload -is [System.Array] -and $pagePayload.Count -eq 1 -and
+                [string]$pagePayload[0]['id'] -ceq $expectedAssetIds[0]
+            if (-not $pageOnePassed) { $pageOneDetail += "; page 1 item or total-count metadata was incorrect." }
+        }
+        catch {
+            $pageOnePassed = $false
+            $pageOneDetail += "; response JSON invalid: $($_.Exception.Message)"
+        }
+    }
+    else {
+        $pageOnePassed = $false
+        $pageOneDetail += "; expected HTTP 200 and correct X-Total-Count/X-Page/X-Page-Size headers."
+    }
+
+    Add-TestResult -TestId "AST-API-LIST-007" -Description "Return the first page with stable order and total-count headers" -ExpectedStatus 200 -ActualStatus $pageOne.StatusCode -Passed $pageOnePassed -Detail $pageOneDetail
+
+    $invalidQueries = @(
+        @{ Id = "AST-API-LIST-008"; Query = "page=0"; Description = "Reject page numbers below one" },
+        @{ Id = "AST-API-LIST-009"; Query = "pageSize=101"; Description = "Reject page sizes above 100" },
+        @{ Id = "AST-API-LIST-010"; Query = "search=$([uri]::EscapeDataString(('x' * 101)))"; Description = "Reject search strings longer than 100 characters" }
+    )
+    foreach ($invalidQuery in $invalidQueries) {
+        $invalidResponse = Invoke-AssetGet -RequestBuildingId $buildingId -RequestActingUserId ([string]$actingUserId) -QueryString $invalidQuery.Query
+        $invalidPassed = $invalidResponse.StatusCode -eq 400
+        $invalidDetail = "GET $($invalidResponse.Uri)"
+        if ($null -ne $invalidResponse.TransportError) {
+            $invalidPassed = $false
+            $invalidDetail = $invalidResponse.TransportError
+        }
+        Add-TestResult -TestId $invalidQuery.Id -Description $invalidQuery.Description -ExpectedStatus 400 -ActualStatus $invalidResponse.StatusCode -Passed $invalidPassed -Detail $invalidDetail
+    }
 
     Invoke-StatusScenario -TestId "AST-API-AUTH-001" -Description "Reject GET request with missing acting-user header" -RequestBuildingId $buildingId -ExpectedStatus 401 -HeaderMode "Missing"
     Invoke-StatusScenario -TestId "AST-API-AUTH-002" -Description "Reject GET request with malformed acting-user header" -RequestBuildingId $buildingId -ExpectedStatus 401 -HeaderMode "Malformed"
