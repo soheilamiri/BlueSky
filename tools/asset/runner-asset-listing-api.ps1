@@ -1,14 +1,13 @@
 [CmdletBinding()]
 param(
-    [string]$BaseUrl = "http://localhost:8080",
-    [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$BuildingId,
-    [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$ActingUserId,
-    [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$NonAdminUserId,
-    [string]$OtherBuildingAdminUserId,
-    [string]$EmptyBuildingId,
-    [string]$EmptyBuildingAdminUserId,
-    [ValidateRange(-1, 2147483647)][int]$ExpectedAssetCount = -1,
-    [Parameter(Mandatory)][ValidateSet("DEVELOPMENT")][string]$ConfirmDevelopmentTarget,
+    [string]$SshHost = "172.27.98.92",
+    [string]$SshUser = "sysadmin",
+    [ValidateRange(1, 65535)][int]$SshPort = 22,
+    [ValidatePattern('^[A-Za-z0-9_.-]+$')][string]$ApiContainerName = "bluesky_backend",
+    [ValidatePattern('^[A-Za-z0-9_.-]+$')][string]$DatabaseContainerName = "bluesky_postgres",
+    [string]$ExpectedDatabaseName = "bluesky",
+    [ValidatePattern('^[A-Za-z0-9_./-]+$')][string]$ExpectedBranch = "feature/mvp1-database-foundation",
+    [ValidateRange(0, 65535)][int]$LocalPort = 0,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot "results")
 )
 
@@ -19,31 +18,21 @@ $runnerId = "runner-asset-listing-api"
 $startedAt = Get-Date
 $runId = Get-Date -Format "yyyyMMdd-HHmmss"
 $logPath = Join-Path $OutputDirectory "$runnerId-$runId.log"
-$results = [System.Collections.Generic.List[object]]::new()
+$sshStdoutPath = Join-Path $OutputDirectory "$runnerId-$runId-ssh.out"
+$sshStderrPath = Join-Path $OutputDirectory "$runnerId-$runId-ssh.err"
+$BaseUrl = $null
+$script:SshCommand = $null
+$script:TunnelProcess = $null
+$script:results = [System.Collections.Generic.List[object]]::new()
 $executionStarted = $false
 $finalStatus = "BLOCKED"
-$baseUri = $null
-
-function ConvertTo-RequiredGuid {
-    param(
-        [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][string]$Value
-    )
-
-    $parsed = [Guid]::Empty
-    if (-not [Guid]::TryParse($Value, [ref]$parsed) -or $parsed -eq [Guid]::Empty) {
-        throw "$Name must be a valid, non-empty GUID."
-    }
-
-    return $parsed
-}
+$remoteCommit = "unknown"
 
 function Write-RunLog {
     param(
         [Parameter(Mandatory)][string]$Message,
         [ValidateSet("INFO", "PASS", "FAIL", "WARN", "BLOCKED")][string]$Level = "INFO"
     )
-
     $line = "{0} [{1}] {2}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Level, $Message
     $color = switch ($Level) {
         "PASS" { "Green" }
@@ -52,16 +41,110 @@ function Write-RunLog {
         "BLOCKED" { "DarkYellow" }
         default { "Gray" }
     }
-
     Write-Host $line -ForegroundColor $color
     Add-Content -LiteralPath $script:logPath -Value $line -Encoding UTF8
 }
 
 function Stop-Blocked {
     param([Parameter(Mandatory)][string]$Message)
-
     Write-RunLog -Level "BLOCKED" -Message $Message
     throw [System.InvalidOperationException]::new($Message)
+}
+
+function ConvertTo-RemoteBase64 {
+    param([Parameter(Mandatory)][string]$Text)
+    $cr = [string][char]13
+    $lf = [string][char]10
+    $linuxText = $Text.Replace($cr + $lf, $lf).Replace($cr, $lf)
+    return [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($linuxText))
+}
+
+function Invoke-RemoteCommand {
+    param(
+        [Parameter(Mandatory)][string]$Command,
+        [Parameter(Mandatory)][string]$Description
+    )
+    Write-RunLog "Remote operation: $Description"
+    $output = @(& $script:SshCommand.Source -o BatchMode=yes -o ConnectTimeout=10 -p "$SshPort" "$SshUser@$SshHost" $Command 2>&1)
+    $exitCode = $LASTEXITCODE
+    foreach ($item in $output) {
+        Add-Content -LiteralPath $script:logPath -Value $item.ToString() -Encoding UTF8
+    }
+    return [pscustomobject]@{
+        Output = @($output | ForEach-Object { $_.ToString() })
+        ExitCode = $exitCode
+    }
+}
+
+function ConvertTo-RequiredGuid {
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][object]$Value)
+    $parsed = [Guid]::Empty
+    if (-not [Guid]::TryParse([string]$Value, [ref]$parsed) -or $parsed -eq [Guid]::Empty) {
+        Stop-Blocked "Database discovery returned an invalid $Name."
+    }
+    return $parsed
+}
+
+function Start-ApiTunnel {
+    if ($script:LocalPort -eq 0) {
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        $script:LocalPort = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
+        $listener.Stop()
+    }
+
+    $forward = "{0}:127.0.0.1:8080" -f $script:LocalPort
+    $tunnelArguments = @(
+        "-N", "-L", $forward, "-p", "$SshPort",
+        "-o", "BatchMode=yes",
+        "-o", "ExitOnForwardFailure=yes",
+        "-o", "ConnectTimeout=10",
+        "-o", "ServerAliveInterval=30",
+        "$SshUser@$SshHost"
+    )
+
+    Write-RunLog ("Starting SSH port forward: 127.0.0.1:{0} -> remote 127.0.0.1:8080" -f $script:LocalPort)
+    $startParameters = @{
+        FilePath = $script:SshCommand.Source
+        ArgumentList = $tunnelArguments
+        PassThru = $true
+        WindowStyle = "Hidden"
+        RedirectStandardOutput = $script:sshStdoutPath
+        RedirectStandardError = $script:sshStderrPath
+    }
+    $script:TunnelProcess = Start-Process @startParameters
+
+    $ready = $false
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        if ($script:TunnelProcess.HasExited) {
+            $sshError = if (Test-Path -LiteralPath $script:sshStderrPath) {
+                (Get-Content -LiteralPath $script:sshStderrPath -Raw).Trim()
+            } else {
+                "SSH tunnel process exited."
+            }
+            Stop-Blocked "SSH tunnel could not be established. $sshError"
+        }
+
+        $tcpClient = [System.Net.Sockets.TcpClient]::new()
+        try {
+            $connectTask = $tcpClient.ConnectAsync("127.0.0.1", $script:LocalPort)
+            if ($connectTask.Wait(500) -and $tcpClient.Connected) {
+                $ready = $true
+                break
+            }
+        }
+        catch {
+            # The tunnel may still be starting.
+        }
+        finally {
+            $tcpClient.Dispose()
+        }
+        Start-Sleep -Milliseconds 500
+    }
+
+    if (-not $ready) { Stop-Blocked "SSH tunnel did not listen on local port $script:LocalPort." }
+    $script:BaseUrl = "http://127.0.0.1:$script:LocalPort"
+    Write-RunLog "API tunnel is listening. Base URL: $script:BaseUrl"
 }
 
 function Invoke-AssetGet {
@@ -71,7 +154,7 @@ function Invoke-AssetGet {
         [ValidateSet("Valid", "Missing", "Malformed")][string]$HeaderMode = "Valid"
     )
 
-    $uri = "{0}/api/v1/buildings/{1}/assets" -f $BaseUrl, $RequestBuildingId
+    $uri = "$script:BaseUrl/api/v1/buildings/$RequestBuildingId/assets"
     $client = $null
     $request = $null
     $response = $null
@@ -87,9 +170,7 @@ function Invoke-AssetGet {
 
         switch ($HeaderMode) {
             "Valid" {
-                if ([string]::IsNullOrWhiteSpace($RequestActingUserId)) {
-                    throw "A valid acting-user ID is required for this request."
-                }
+                if ([string]::IsNullOrWhiteSpace($RequestActingUserId)) { throw "A valid acting-user ID is required." }
                 [void]$request.Headers.TryAddWithoutValidation("X-Development-Acting-User-Id", $RequestActingUserId)
             }
             "Malformed" {
@@ -131,19 +212,18 @@ function Add-TestResult {
         [string]$Detail = ""
     )
 
-    $result = [pscustomobject]@{
+    [void]$script:results.Add([pscustomobject]@{
         TestId = $TestId
         Description = $Description
         ExpectedStatus = $ExpectedStatus
         ActualStatus = $ActualStatus
         Passed = $Passed
         Detail = $Detail
-    }
+    })
 
-    [void]$script:results.Add($result)
     $statusText = if ($Passed) { "PASS" } else { "FAIL" }
     $message = "$TestId  $statusText  $Description (expected HTTP $ExpectedStatus, received HTTP $ActualStatus)"
-    if (-not [string]::IsNullOrWhiteSpace($Detail)) { $message += " — $Detail" }
+    if (-not [string]::IsNullOrWhiteSpace($Detail)) { $message += " - $Detail" }
     Write-RunLog -Level $statusText -Message $message
 }
 
@@ -183,62 +263,219 @@ function Invoke-StatusScenario {
 }
 
 try {
-    if (-not [System.Uri]::TryCreate($BaseUrl, [System.UriKind]::Absolute, [ref]$baseUri) -or $baseUri.Scheme -notin @("http", "https")) {
-        Stop-Blocked "BaseUrl must be an absolute HTTP or HTTPS URL."
-    }
-
-    $BaseUrl = $BaseUrl.TrimEnd("/")
-    if ($ExpectedAssetCount -eq 0) { Stop-Blocked "ExpectedAssetCount must be -1 (unspecified) or a positive integer; the primary listing fixture must contain at least one asset." }
-    $parsedBuildingId = ConvertTo-RequiredGuid -Name "BuildingId" -Value $BuildingId
-    $parsedActingUserId = ConvertTo-RequiredGuid -Name "ActingUserId" -Value $ActingUserId
-    $parsedNonAdminUserId = ConvertTo-RequiredGuid -Name "NonAdminUserId" -Value $NonAdminUserId
-    if ($parsedActingUserId -eq $parsedNonAdminUserId) { Stop-Blocked "NonAdminUserId must differ from ActingUserId." }
-
-    $parsedOtherBuildingAdminUserId = $null
-    if (-not [string]::IsNullOrWhiteSpace($OtherBuildingAdminUserId)) {
-        $parsedOtherBuildingAdminUserId = ConvertTo-RequiredGuid -Name "OtherBuildingAdminUserId" -Value $OtherBuildingAdminUserId
-        if ($parsedOtherBuildingAdminUserId -eq $parsedActingUserId) { Stop-Blocked "OtherBuildingAdminUserId must differ from ActingUserId." }
-    }
-
-    $hasEmptyBuildingId = -not [string]::IsNullOrWhiteSpace($EmptyBuildingId)
-    $hasEmptyBuildingAdminId = -not [string]::IsNullOrWhiteSpace($EmptyBuildingAdminUserId)
-    if ($hasEmptyBuildingId -ne $hasEmptyBuildingAdminId) { Stop-Blocked "Provide both EmptyBuildingId and EmptyBuildingAdminUserId, or neither." }
-
-    $parsedEmptyBuildingId = $null
-    $parsedEmptyBuildingAdminUserId = $null
-    if ($hasEmptyBuildingId) {
-        $parsedEmptyBuildingId = ConvertTo-RequiredGuid -Name "EmptyBuildingId" -Value $EmptyBuildingId
-        $parsedEmptyBuildingAdminUserId = ConvertTo-RequiredGuid -Name "EmptyBuildingAdminUserId" -Value $EmptyBuildingAdminUserId
-        if ($parsedEmptyBuildingId -eq $parsedBuildingId) { Stop-Blocked "EmptyBuildingId must differ from BuildingId." }
-    }
-
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
     New-Item -ItemType File -Path $logPath -Force | Out-Null
 
     Write-RunLog "Runner: $runnerId"
     Write-RunLog "Started: $($startedAt.ToString('yyyy-MM-dd HH:mm:ss zzz'))"
-    Write-RunLog "Base URL: $BaseUrl"
-    Write-RunLog "Target building: $parsedBuildingId"
-    Write-RunLog "Acting administrator: $parsedActingUserId"
-    Write-RunLog "Non-administrator test user: $parsedNonAdminUserId"
-    Write-RunLog "Expected asset count: $(if ($ExpectedAssetCount -ge 0) { $ExpectedAssetCount } else { 'not specified' })"
-    Write-RunLog "Development target explicitly confirmed: $ConfirmDevelopmentTarget"
-    Write-RunLog "Evidence log: $logPath"
-    Write-RunLog "Mode: GET-only; no database records are created, updated, or deleted."
+    Write-RunLog ("SSH target: {0}@{1}:{2}" -f $SshUser, $SshHost, $SshPort)
+    Write-RunLog "API container: $ApiContainerName"
+    Write-RunLog "PostgreSQL container: $DatabaseContainerName"
+    Write-RunLog "Expected branch: $ExpectedBranch"
+    Write-RunLog "Expected database: $ExpectedDatabaseName"
+    Write-RunLog "Mode: read-only discovery and HTTP GET requests; no database rows are changed."
+
+    $script:SshCommand = Get-Command "ssh.exe" -ErrorAction SilentlyContinue
+    if (-not $script:SshCommand) { $script:SshCommand = Get-Command "ssh" -ErrorAction SilentlyContinue }
+    if (-not $script:SshCommand) { Stop-Blocked "OpenSSH client was not found on this Windows workstation." }
+
+    $apiState = Invoke-RemoteCommand -Command "docker inspect --format '{{.State.Running}}' '$ApiContainerName'" -Description "Check API container"
+    if ($apiState.ExitCode -ne 0 -or ($apiState.Output -join "").Trim() -ne "true") {
+        Stop-Blocked "API container '$ApiContainerName' is not running."
+    }
+
+    $databaseState = Invoke-RemoteCommand -Command "docker inspect --format '{{.State.Running}}' '$DatabaseContainerName'" -Description "Check PostgreSQL container"
+    if ($databaseState.ExitCode -ne 0 -or ($databaseState.Output -join "").Trim() -ne "true") {
+        Stop-Blocked "PostgreSQL container '$DatabaseContainerName' is not running."
+    }
+
+    $hostGitCommand = 'mount_source=$(docker inspect --format ''{{range .Mounts}}{{if eq .Destination "/workspace"}}{{.Source}}{{end}}{{end}}'' "' + $ApiContainerName + '"); ' +
+        'if [ -z "$mount_source" ]; then echo "No Docker /workspace mount found."; exit 23; fi; ' +
+        'if ! git -C "$mount_source" rev-parse --is-inside-work-tree >/dev/null 2>&1; then echo "Docker /workspace source is not a Git working tree."; exit 23; fi; ' +
+        'branch=$(git -C "$mount_source" branch --show-current); commit=$(git -C "$mount_source" rev-parse HEAD); ' +
+        'echo "__BRANCH__=$branch"; echo "__COMMIT__=$commit"; ' +
+        '[ "$branch" = "' + $ExpectedBranch + '" ] || { echo "Unexpected branch."; exit 21; }'
+
+    $gitResult = Invoke-RemoteCommand -Command $hostGitCommand -Description "Verify remote branch and commit"
+    if ($gitResult.ExitCode -eq 21) { Stop-Blocked "Remote checkout is not on '$ExpectedBranch'." }
+    if ($gitResult.ExitCode -ne 0) { Stop-Blocked "Could not verify the remote Git checkout (exit code $($gitResult.ExitCode))." }
+    foreach ($line in $gitResult.Output) {
+        if ($line -match '^__COMMIT__=(.*)$') { $remoteCommit = $Matches[1].Trim() }
+    }
+    Write-RunLog "Remote commit: $remoteCommit"
+
+    # All fixture discovery is read-only and uses the PostgreSQL container's own credentials.
+    $discoverySql = @'
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+
+WITH active_assignments AS MATERIALIZED (
+    SELECT assignment.building_id, assignment.user_id
+    FROM public.building_admin_assignments AS assignment
+    INNER JOIN public.users AS app_user ON app_user.id = assignment.user_id
+    WHERE lower(app_user.status) = 'active'
+      AND assignment.effective_from <= transaction_timestamp()
+      AND (assignment.effective_to IS NULL OR assignment.effective_to > transaction_timestamp())
+),
+listing_fixture AS MATERIALIZED (
+    SELECT
+        building.id AS building_id,
+        active_assignment.user_id AS admin_user_id,
+        count(asset.id)::integer AS asset_count,
+        array_agg(asset.id::text ORDER BY asset.asset_code, asset.id) AS asset_ids
+    FROM public.buildings AS building
+    INNER JOIN active_assignments AS active_assignment ON active_assignment.building_id = building.id
+    INNER JOIN public.assets AS asset ON asset.building_id = building.id
+    GROUP BY building.id, building.created_at, active_assignment.user_id
+    ORDER BY count(asset.id) DESC, building.created_at, building.id
+    LIMIT 1
+),
+non_admin_fixture AS MATERIALIZED (
+    SELECT app_user.id AS user_id
+    FROM public.users AS app_user
+    CROSS JOIN listing_fixture AS fixture
+    WHERE lower(app_user.status) = 'active'
+      AND NOT EXISTS (
+          SELECT 1
+          FROM public.building_admin_assignments AS assignment
+          WHERE assignment.building_id = fixture.building_id
+            AND assignment.user_id = app_user.id
+            AND assignment.effective_from <= transaction_timestamp()
+            AND (assignment.effective_to IS NULL OR assignment.effective_to > transaction_timestamp())
+      )
+    ORDER BY app_user.created_at, app_user.id
+    LIMIT 1
+),
+other_building_admin_fixture AS MATERIALIZED (
+    SELECT active_assignment.user_id
+    FROM active_assignments AS active_assignment
+    CROSS JOIN listing_fixture AS fixture
+    WHERE active_assignment.building_id <> fixture.building_id
+      AND NOT EXISTS (
+          SELECT 1
+          FROM active_assignments AS target_assignment
+          WHERE target_assignment.building_id = fixture.building_id
+            AND target_assignment.user_id = active_assignment.user_id
+      )
+    ORDER BY active_assignment.building_id, active_assignment.user_id
+    LIMIT 1
+),
+empty_building_fixture AS MATERIALIZED (
+    SELECT building.id AS building_id, active_assignment.user_id AS admin_user_id
+    FROM public.buildings AS building
+    INNER JOIN active_assignments AS active_assignment ON active_assignment.building_id = building.id
+    LEFT JOIN public.assets AS asset ON asset.building_id = building.id
+    WHERE asset.id IS NULL
+      AND building.id <> (SELECT building_id FROM listing_fixture)
+    ORDER BY building.created_at, building.id
+    LIMIT 1
+)
+SELECT json_build_object(
+    'databaseName', current_database(),
+    'listingFixture', (
+        SELECT json_build_object(
+            'buildingId', building_id,
+            'actingUserId', admin_user_id,
+            'assetCount', asset_count,
+            'assetIds', asset_ids
+        )
+        FROM listing_fixture
+    ),
+    'nonAdminUserId', (SELECT user_id FROM non_admin_fixture),
+    'otherBuildingAdminUserId', (SELECT user_id FROM other_building_admin_fixture),
+    'emptyBuildingFixture', (
+        SELECT json_build_object('buildingId', building_id, 'actingUserId', admin_user_id)
+        FROM empty_building_fixture
+    )
+)::text;
+
+COMMIT;
+'@
+
+    $sqlEncoded = ConvertTo-RemoteBase64 -Text $discoverySql
+    $psqlCommand = 'docker exec -i ' + $DatabaseContainerName + ' sh -lc ''exec psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'''
+    $sqlCommand = "printf '%s' '$sqlEncoded' | base64 -d | $psqlCommand"
+    $sqlResult = Invoke-RemoteCommand -Command $sqlCommand -Description "Discover listing fixtures with read-only PostgreSQL query"
+
+    if ($sqlResult.ExitCode -ne 0) {
+        Stop-Blocked "Read-only PostgreSQL fixture discovery failed (exit code $($sqlResult.ExitCode)). Check the PostgreSQL container and database schema."
+    }
+
+    $jsonLine = $sqlResult.Output | Where-Object { $_.TrimStart().StartsWith("{") } | Select-Object -Last 1
+    if ([string]::IsNullOrWhiteSpace($jsonLine)) {
+        Stop-Blocked "PostgreSQL did not return the expected JSON fixture-discovery record."
+    }
+
+    try {
+        $discovery = ConvertFrom-Json -InputObject $jsonLine -AsHashtable -NoEnumerate -Depth 20 -ErrorAction Stop
+    }
+    catch {
+        Stop-Blocked "Could not parse PostgreSQL fixture-discovery JSON: $($_.Exception.Message)"
+    }
+
+    if ($discovery["databaseName"] -cne $ExpectedDatabaseName) {
+        Stop-Blocked "Database safety check failed. Expected '$ExpectedDatabaseName', connected to '$($discovery["databaseName"])'."
+    }
+
+    $listingFixture = $discovery["listingFixture"]
+    if ($listingFixture -isnot [System.Collections.IDictionary]) {
+        Stop-Blocked "No building with at least one asset and a currently active Building Administrator was found."
+    }
+
+    $buildingId = ConvertTo-RequiredGuid -Name "listing building ID" -Value $listingFixture["buildingId"]
+    $actingUserId = ConvertTo-RequiredGuid -Name "listing administrator ID" -Value $listingFixture["actingUserId"]
+    $expectedAssetCount = [int]$listingFixture["assetCount"]
+    $expectedAssetIds = @($listingFixture["assetIds"] | ForEach-Object { ([Guid]::Parse([string]$_)).ToString("D") })
+
+    if ($expectedAssetCount -lt 1 -or $expectedAssetIds.Count -ne $expectedAssetCount) {
+        Stop-Blocked "The selected listing fixture returned an inconsistent asset count."
+    }
+
+    $nonAdminUserId = $null
+    if ($null -ne $discovery["nonAdminUserId"]) {
+        $nonAdminUserId = ConvertTo-RequiredGuid -Name "non-administrator user ID" -Value $discovery["nonAdminUserId"]
+    }
+    else {
+        $nonAdminUserId = [Guid]::NewGuid()
+        Write-RunLog -Level "WARN" -Message "No active unassigned user was found; using a generated, non-persisted identity for the forbidden-access test."
+    }
+
+    $otherBuildingAdminUserId = $null
+    if ($null -ne $discovery["otherBuildingAdminUserId"]) {
+        $otherBuildingAdminUserId = ConvertTo-RequiredGuid -Name "other-building administrator ID" -Value $discovery["otherBuildingAdminUserId"]
+    }
+
+    $emptyBuildingId = $null
+    $emptyBuildingAdminUserId = $null
+    $emptyFixture = $discovery["emptyBuildingFixture"]
+    if ($emptyFixture -is [System.Collections.IDictionary]) {
+        $emptyBuildingId = ConvertTo-RequiredGuid -Name "empty building ID" -Value $emptyFixture["buildingId"]
+        $emptyBuildingAdminUserId = ConvertTo-RequiredGuid -Name "empty building administrator ID" -Value $emptyFixture["actingUserId"]
+    }
+
+    Write-RunLog -Level "PASS" -Message "Database safety check passed: $ExpectedDatabaseName."
+    Write-RunLog "Discovered building with assets: $buildingId"
+    Write-RunLog "Discovered active building administrator: $actingUserId"
+    Write-RunLog "Discovered assets: $expectedAssetCount"
+    Write-RunLog "Discovered unassigned user: $nonAdminUserId"
+    if ($null -ne $otherBuildingAdminUserId) { Write-RunLog "Discovered administrator of another building: $otherBuildingAdminUserId" }
+    else { Write-RunLog -Level "WARN" -Message "No cross-building administrator fixture found; that optional scenario will be skipped." }
+    if ($null -ne $emptyBuildingId) { Write-RunLog "Discovered asset-free building: $emptyBuildingId" }
+    else { Write-RunLog -Level "WARN" -Message "No asset-free building with an active administrator found; that optional scenario will be skipped." }
+
+    Start-ApiTunnel
 
     $healthUri = "$BaseUrl/health/live"
     try {
         Invoke-RestMethod -Uri $healthUri -Method Get -TimeoutSec 15 -ErrorAction Stop | Out-Null
     }
     catch {
-        Stop-Blocked "API health check failed at '$healthUri': $($_.Exception.GetBaseException().Message)"
+        Stop-Blocked "API liveness check failed at '$healthUri': $($_.Exception.GetBaseException().Message)"
     }
 
-    Write-RunLog "API liveness endpoint responded successfully: $healthUri"
+    Write-RunLog -Level "PASS" -Message "API liveness endpoint responded successfully."
     $executionStarted = $true
 
-    # Successful listing, response contract, building isolation, and ordering.
-    $listResponse = Invoke-AssetGet -RequestBuildingId $parsedBuildingId -RequestActingUserId ([string]$parsedActingUserId) -HeaderMode "Valid"
+    $listResponse = Invoke-AssetGet -RequestBuildingId $buildingId -RequestActingUserId ([string]$actingUserId) -HeaderMode "Valid"
     $listPassed = $listResponse.StatusCode -eq 200
     $listDetail = "GET $($listResponse.Uri)"
 
@@ -249,10 +486,10 @@ try {
     elseif ($listResponse.StatusCode -ne 200) {
         $listPassed = $false
         if ($listResponse.StatusCode -eq 404) {
-            $listDetail += "; confirm ASPNETCORE_ENVIRONMENT=Development and that BuildingId exists"
+            $listDetail += "; route may not be mapped because ASPNETCORE_ENVIRONMENT is not Development"
         }
         elseif ($listResponse.StatusCode -eq 401 -or $listResponse.StatusCode -eq 403) {
-            $listDetail += "; verify ActingUserId has an active administrator assignment for this building"
+            $listDetail += "; verify the discovered administrator assignment is still active"
         }
     }
     else {
@@ -269,12 +506,13 @@ try {
             $listPassed = $false
             $listDetail = "HTTP 200 response must be a JSON array."
         }
-        elseif ($listPassed -and $assets.Count -eq 0) {
+        elseif ($listPassed -and $assets.Count -ne $expectedAssetCount) {
             $listPassed = $false
-            $listDetail = "Expected at least one asset; use a building that contains assets."
+            $listDetail = "Database discovery expected $expectedAssetCount assets, API returned $($assets.Count)."
         }
         elseif ($listPassed) {
             $requiredProperties = @("id", "buildingId", "assetCode", "name", "assetType", "category", "description", "status", "createdAt", "updatedAt")
+            $actualAssetIds = [System.Collections.Generic.List[string]]::new()
 
             for ($index = 0; $index -lt $assets.Count; $index++) {
                 $asset = $assets[$index]
@@ -300,8 +538,7 @@ try {
                     $listDetail = "Asset at index $index has an invalid id."
                     break
                 }
-
-                if (-not [Guid]::TryParse([string]$asset["buildingId"], [ref]$assetBuildingId) -or $assetBuildingId -ne $parsedBuildingId) {
+                if (-not [Guid]::TryParse([string]$asset["buildingId"], [ref]$assetBuildingId) -or $assetBuildingId -ne $buildingId) {
                     $listPassed = $false
                     $listDetail = "Asset at index $index does not belong to the requested building."
                     break
@@ -325,54 +562,34 @@ try {
                     break
                 }
 
-                if ($index -gt 0) {
-                    $previous = $assets[$index - 1]
-                    $codeComparison = [StringComparer]::Ordinal.Compare([string]$previous["assetCode"], [string]$asset["assetCode"])
-                    if ($codeComparison -gt 0) {
-                        $listPassed = $false
-                        $listDetail = "Assets are not ordered by assetCode."
-                        break
-                    }
-
-                    if ($codeComparison -eq 0) {
-                        $idComparison = [StringComparer]::Ordinal.Compare([string]$previous["id"], [string]$asset["id"])
-                        if ($idComparison -gt 0) {
-                            $listPassed = $false
-                            $listDetail = "Assets with equal assetCode values are not ordered by id."
-                            break
-                        }
-                    }
-                }
+                [void]$actualAssetIds.Add($assetId.ToString("D"))
             }
 
-            if ($listPassed -and $ExpectedAssetCount -ge 0 -and $assets.Count -ne $ExpectedAssetCount) {
+            if ($listPassed -and (($actualAssetIds -join ",") -cne ($expectedAssetIds -join ","))) {
                 $listPassed = $false
-                $listDetail = "Expected $ExpectedAssetCount assets, received $($assets.Count)."
+                $listDetail = "Returned asset IDs or ordering differ from PostgreSQL ORDER BY asset_code, id."
             }
             elseif ($listPassed) {
-                $listDetail = "Received $($assets.Count) assets; response shape, building scope, required fields, timestamps, and ordering are valid."
+                $listDetail = "Returned $($assets.Count) assets; response fields, building scope, timestamps, exact database membership, and database ordering are valid."
             }
         }
     }
 
-    Add-TestResult -TestId "AST-API-LIST-001" -Description "Active building administrator lists assets for the requested building" -ExpectedStatus 200 -ActualStatus $listResponse.StatusCode -Passed $listPassed -Detail $listDetail
+    Add-TestResult -TestId "AST-API-LIST-001" -Description "Active building administrator lists all and only the requested building's assets in database order" -ExpectedStatus 200 -ActualStatus $listResponse.StatusCode -Passed $listPassed -Detail $listDetail
 
-    Invoke-StatusScenario -TestId "AST-API-AUTH-001" -Description "Reject GET request with missing acting-user header" -RequestBuildingId $parsedBuildingId -ExpectedStatus 401 -HeaderMode "Missing"
-    Invoke-StatusScenario -TestId "AST-API-AUTH-002" -Description "Reject GET request with malformed acting-user header" -RequestBuildingId $parsedBuildingId -ExpectedStatus 401 -HeaderMode "Malformed"
-    Invoke-StatusScenario -TestId "AST-API-LIST-002" -Description "Reject user without an active administrator assignment for this building" -RequestBuildingId $parsedBuildingId -RequestActingUserId ([string]$parsedNonAdminUserId) -ExpectedStatus 403
+    Invoke-StatusScenario -TestId "AST-API-AUTH-001" -Description "Reject GET request with missing acting-user header" -RequestBuildingId $buildingId -ExpectedStatus 401 -HeaderMode "Missing"
+    Invoke-StatusScenario -TestId "AST-API-AUTH-002" -Description "Reject GET request with malformed acting-user header" -RequestBuildingId $buildingId -ExpectedStatus 401 -HeaderMode "Malformed"
+    Invoke-StatusScenario -TestId "AST-API-LIST-002" -Description "Reject a user without an active administrator assignment for this building" -RequestBuildingId $buildingId -RequestActingUserId ([string]$nonAdminUserId) -ExpectedStatus 403
 
-    if ($null -ne $parsedOtherBuildingAdminUserId) {
-        Invoke-StatusScenario -TestId "AST-API-LIST-003" -Description "Reject administrator assigned to another building" -RequestBuildingId $parsedBuildingId -RequestActingUserId ([string]$parsedOtherBuildingAdminUserId) -ExpectedStatus 403
-    }
-    else {
-        Write-RunLog -Level "WARN" -Message "AST-API-LIST-003 not run: supply -OtherBuildingAdminUserId for cross-building administrator isolation."
+    if ($null -ne $otherBuildingAdminUserId) {
+        Invoke-StatusScenario -TestId "AST-API-LIST-003" -Description "Reject administrator assigned only to another building" -RequestBuildingId $buildingId -RequestActingUserId ([string]$otherBuildingAdminUserId) -ExpectedStatus 403
     }
 
     $nonexistentBuildingId = [Guid]::NewGuid()
-    Invoke-StatusScenario -TestId "AST-API-LIST-004" -Description "Return not found when listing assets for a nonexistent building" -RequestBuildingId $nonexistentBuildingId -RequestActingUserId ([string]$parsedActingUserId) -ExpectedStatus 404
+    Invoke-StatusScenario -TestId "AST-API-LIST-004" -Description "Return building_not_found for a nonexistent building" -RequestBuildingId $nonexistentBuildingId -RequestActingUserId ([string]$actingUserId) -ExpectedStatus 404
 
-    if ($null -ne $parsedEmptyBuildingId) {
-        $emptyResponse = Invoke-AssetGet -RequestBuildingId $parsedEmptyBuildingId -RequestActingUserId ([string]$parsedEmptyBuildingAdminUserId) -HeaderMode "Valid"
+    if ($null -ne $emptyBuildingId) {
+        $emptyResponse = Invoke-AssetGet -RequestBuildingId $emptyBuildingId -RequestActingUserId ([string]$emptyBuildingAdminUserId) -HeaderMode "Valid"
         $emptyPassed = $emptyResponse.StatusCode -eq 200
         $emptyDetail = "GET $($emptyResponse.Uri)"
 
@@ -399,26 +616,16 @@ try {
 
         Add-TestResult -TestId "AST-API-LIST-005" -Description "Return an empty array for a building with no assets" -ExpectedStatus 200 -ActualStatus $emptyResponse.StatusCode -Passed $emptyPassed -Detail $emptyDetail
     }
-    else {
-        Write-RunLog -Level "WARN" -Message "AST-API-LIST-005 not run: supply both -EmptyBuildingId and -EmptyBuildingAdminUserId."
-    }
 
-    $failedCount = @($results | Where-Object { -not $_.Passed }).Count
-    $passedCount = $results.Count - $failedCount
+    $failedCount = @($script:results | Where-Object { -not $_.Passed }).Count
+    $passedCount = $script:results.Count - $failedCount
+    $finalStatus = if ($failedCount -eq 0) { "PASS" } else { "FAIL" }
 
-    if ($results.Count -eq 0) {
-        $finalStatus = "INVALID"
-    }
-    elseif ($failedCount -gt 0) {
-        $finalStatus = "FAIL"
-    }
-    else {
-        $finalStatus = "PASS"
-    }
-
-    Write-RunLog "Executed scenarios: $($results.Count)"
-    Write-RunLog "Passed: $passedCount"
-    Write-RunLog "Failed: $failedCount"
+    Write-RunLog "Scenarios executed: $($script:results.Count)"
+    Write-RunLog "Scenarios passed: $passedCount"
+    Write-RunLog "Scenarios failed: $failedCount"
+    Write-RunLog "Optional cross-building-admin scenario: $(if ($null -ne $otherBuildingAdminUserId) { 'executed' } else { 'not available in database; skipped' })"
+    Write-RunLog "Optional empty-building scenario: $(if ($null -ne $emptyBuildingId) { 'executed' } else { 'not available in database; skipped' })"
 }
 catch {
     if ($executionStarted -and $finalStatus -eq "BLOCKED") { $finalStatus = "FAIL" }
@@ -430,12 +637,18 @@ catch {
     }
 }
 finally {
+    if ($null -ne $script:TunnelProcess -and -not $script:TunnelProcess.HasExited) {
+        Stop-Process -Id $script:TunnelProcess.Id -Force -ErrorAction SilentlyContinue
+        Write-Host "SSH tunnel closed."
+    }
+
     if (Test-Path -LiteralPath $logPath) {
         $completedAt = Get-Date
         $duration = $completedAt - $startedAt
         Write-RunLog "Completed: $($completedAt.ToString('yyyy-MM-dd HH:mm:ss zzz'))"
         Write-RunLog ("Duration: {0:hh\:mm\:ss}" -f $duration)
         Write-RunLog "Final status: $finalStatus"
+        Write-RunLog "Remote commit: $remoteCommit"
         Write-RunLog "Evidence log: $logPath"
 
         Write-Host ""
@@ -443,9 +656,9 @@ finally {
         $statusColor = if ($finalStatus -eq "PASS") { "Green" } elseif ($finalStatus -eq "FAIL" -or $finalStatus -eq "INVALID") { "Red" } else { "Yellow" }
         Write-Host "Runner: $runnerId"
         Write-Host "Status: $finalStatus" -ForegroundColor $statusColor
-        Write-Host "Scenarios executed: $($results.Count)"
-        Write-Host "Scenarios passed: $(@($results | Where-Object { $_.Passed }).Count)"
-        Write-Host "Scenarios failed: $(@($results | Where-Object { -not $_.Passed }).Count)"
+        Write-Host "Scenarios executed: $($script:results.Count)"
+        Write-Host "Scenarios passed: $(@($script:results | Where-Object { $_.Passed }).Count)"
+        Write-Host "Scenarios failed: $(@($script:results | Where-Object { -not $_.Passed }).Count)"
         Write-Host "Log: $logPath"
     }
 }
