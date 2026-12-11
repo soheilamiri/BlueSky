@@ -209,7 +209,7 @@ Run the PowerShell runner from the repository root in PowerShell 7:
 .\tools\runner-asset-listing-service-integrity.ps1
 ~~~
 
-The runner connects over SSH and independently verifies that `bluesky_backend` and `bluesky_postgres` are running. It reads the branch and commit from the host-side source of the backend container's `/workspace` bind mount, then sends a Base64-encoded preflight/test script to `docker exec -i` on the backend container; this avoids the nested multiline SSH/shell quoting used by the earlier version. Preflight requires non-empty `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values, the expected database name, and the .NET CLI. The result is accepted only when the runner receives exactly one row for each of the six expected IDs, all six rows are PASS, one TOTAL summary reports 6/6 PASS and 0/6 FAIL, and the remote exit code is zero. Logs are written to `tools/asset/results/`. Keep all six cases marked NOT CONFIRMED until a complete successful execution record is available.
+The runner connects over SSH and independently verifies that `bluesky_backend` and `bluesky_postgres` are running. It reads the branch and commit from the host-side source of the backend container's `/workspace` bind mount, then sends a Base64-encoded preflight/test script to `docker exec -i` on the backend container; this avoids the nested multiline SSH/shell quoting used by the earlier version. Preflight requires non-empty `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values, the expected database name, and the .NET CLI. The result is accepted only when the runner receives exactly one row for each of the six expected IDs, all six rows are PASS, one TOTAL summary reports 6/6 PASS and 0/6 FAIL, and the remote exit code is zero. Logs are written to `tools/asset/results/`. The latest successful execution is recorded in Section 5.3 and in `docs/development/test-result-asset.md`.
 
 ### 5.2 Earlier execution attempt — BLOCKED on 2026-12-12
 
@@ -226,14 +226,14 @@ The runner connects over SSH and independently verifies that `bluesky_backend` a
 | Runner log | `tools/asset/results/runner-asset-listing-service-integrity-20261212-005909.log` |
 | Remote exit code | Not captured by this attempt; runner output processing stopped on an empty output line |
 
-Both containers were reported running, the expected branch and commit were verified, the configured database matched, and the .NET SDK was available. The C# compiler error stopped the harness before its six scenarios ran. Therefore all six scenario statuses above remain NOT CONFIRMED; this attempt is not a test failure.
+Both containers were reported running, the expected branch and commit were verified, the configured database matched, and the .NET SDK was available. The C# compiler error stopped the harness before its six scenarios ran. At the time of this historical attempt, no scenario had executed; this attempt is not a test failure and was superseded by the successful rerun in Section 5.3.
 
 Two corrective changes were committed after this attempt:
 
 - `tools/AssetListingServiceCheck/Program.cs` now imports `Microsoft.EntityFrameworkCore.Storage`, which provides the `GetDbTransaction()` extension.
 - `tools/runner-asset-listing-service-integrity.ps1` now permits blank output lines in the remote logger, so a blank line cannot interrupt SSH output processing and discard the remote exit code. The runner's `__TESTS_STARTED__` marker now comes from the compiled C# process rather than the shell wrapper, distinguishing a successful application start from a mere `dotnet run` launch.
 
-A rerun is required to establish the actual six-scenario result.
+The successful rerun in Section 5.3 establishes the current six-scenario result.
 
 
 ### 5.3 Successful execution — 2026-12-12
