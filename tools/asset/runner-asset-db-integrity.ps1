@@ -156,7 +156,12 @@ echo "__PREFLIGHT_OK__=true"
     $preflightResult = Invoke-RemoteCommand -Command $preflightCommand -Description 'Validate container SDK, database environment, and harness'
 
     foreach ($line in $preflightResult.Output) {
-        if ($line -match '^__DOTNET__=(.*)    if ($preflightResult.ExitCode -eq 22) { Stop-Blocked "Harness project '$HarnessProject' was not found." }
+        if ($line -match '^__DOTNET__=(.*)$') { $metadata.DotNet = $Matches[1].Trim() }
+        elseif ($line -match '^__DATABASE__=(.*)$') { $metadata.Database = $Matches[1].Trim() }
+    }
+
+    if ($preflightResult.ExitCode -eq 20) { Stop-Blocked 'One or more DB_* environment variables are missing in the backend container.' }
+    if ($preflightResult.ExitCode -eq 22) { Stop-Blocked "Harness project '$HarnessProject' was not found." }
     if ($preflightResult.ExitCode -ne 0 -or $preflightResult.Output -notcontains '__PREFLIGHT_OK__=true') {
         Stop-Blocked "Remote preflight failed (exit code $($preflightResult.ExitCode))."
     }
