@@ -62,6 +62,7 @@ function Invoke-AssetApiTest {
     $json = $Body | ConvertTo-Json -Depth 10
     $actualStatus = 0
     $responseBody = ""
+    $responseLocation = $null
     $transportError = $null
     $client = $null
     $request = $null
@@ -95,6 +96,7 @@ function Invoke-AssetApiTest {
         $response = $client.SendAsync($request).GetAwaiter().GetResult()
         $actualStatus = [int]$response.StatusCode
         $responseBody = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        $responseLocation = if ($null -ne $response.Headers.Location) { $response.Headers.Location.OriginalString } else { $null }
     }
     catch {
         $transportError = $_.Exception.GetBaseException().Message
@@ -126,6 +128,15 @@ function Invoke-AssetApiTest {
                 $parsed.buildingId -ne [string]$parsedBuildingId) {
                 $passed = $false
             }
+
+            $expectedLocation = "/api/v1/buildings/$parsedBuildingId/assets/$($parsed.id)"
+            $actualLocationPath = $responseLocation
+            if ($responseLocation -match "^https?://") {
+                $actualLocationPath = ([System.Uri]$responseLocation).AbsolutePath
+            }
+            if ([string]$actualLocationPath -cne $expectedLocation) {
+                $passed = $false
+            }
         }
     }
 
@@ -137,6 +148,7 @@ function Invoke-AssetApiTest {
         Passed = $passed
         TransportError = $transportError
         ResponseBody = $responseBody
+        Location = $responseLocation
     })
 
     $report.Add("============================================================")
@@ -147,6 +159,7 @@ function Invoke-AssetApiTest {
     $report.Add("Result: $(if ($passed) { 'PASS' } else { 'FAIL' })")
     $report.Add("Request JSON: $json")
     $report.Add("Response body: $(if ([string]::IsNullOrWhiteSpace($responseBody)) { '<empty>' } else { $responseBody })")
+    $report.Add("Location header: $(if ([string]::IsNullOrWhiteSpace($responseLocation)) { '<missing>' } else { $responseLocation })")
     if ($null -ne $transportError) { $report.Add("Transport error: $transportError") }
     $report.Add("")
 }
