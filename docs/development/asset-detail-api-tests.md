@@ -16,7 +16,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 |---|---|---:|---|
 | PostgreSQL constraints and referential integrity | `tools/asset/runner-asset-db-integrity.ps1` | 8 | **8/8 PASS** — 2026-12-11 |
 | Registration service + EF Core/PostgreSQL | `tools/AssetRegistrationServiceCheck/` | 8 | **8/8 PASS** — 2026-12-10 |
-| Listing service + EF Core/PostgreSQL | `tools/runner-asset-listing-service-integrity.ps1` | 6 | **6/6 PASS** — 2026-12-12 01:03 (+03:30); successful rerun after one compile-blocked attempt |
+| Listing service + EF Core/PostgreSQL | `tools/runner-asset-listing-service-integrity.ps1` | 10 | Historical 6/6 PASS on 2026-12-12; four new filter/search/pagination scenarios added after that commit and are pending rerun |
 | Registration HTTP API | `tools/asset/runner-asset-registration-api.ps1` (wrapper) + `runner-asset-api-user.ps1` | 9 | Auto-discovering SSH wrapper added; runtime evidence still not confirmed |
 | Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped in that run; opt-in temporary fixture mode now enables both |
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
@@ -176,86 +176,69 @@ Use a dedicated development/test database, never production.
 **Runner:** `tools/runner-asset-listing-service-integrity.ps1`  
 **Service:** `AssetListingService.ListAsync`  
 **Test layer:** Application service + EF Core + PostgreSQL  
-**Defined scenarios:** 6  
-**Execution status:** **6/6 PASS** — 2026-12-12 01:03 (+03:30); see Section 5.3 for the successful run and Section 5.2 for the preceding blocked attempt.
+**Current scenarios:** 10  
+**Historical execution:** Original scenarios AST-LIST-001 through AST-LIST-006 passed 6/6 on 2026-12-12 01:03 (+03:30) at source commit `c94a211a08e089b2d2283c97b669f9e6a7a75086`. Four additional cases were added after that run. **The expanded 10-scenario suite has not been executed.**
 
-| Test ID | Test name | Main assertions | Recorded status |
+| Test ID | Test name | Main assertions | Current status |
 |---|---|---|---|
-| `AST-LIST-001` | Active building administrator receives only the requested building's assets in asset-code order | Result contains only assets whose `BuildingId` matches the requested building, in the defined order | PASS |
-| `AST-LIST-002` | Building administrator receives an empty collection when the building has no assets | Existing authorized building with no assets returns an empty collection | PASS |
-| `AST-LIST-003` | User without an active building administrator assignment is forbidden | Service returns `forbidden` for a user without a current assignment | PASS |
-| `AST-LIST-004` | Administrator of another building cannot list the target building's assets | An administrator assigned to a different building is denied | PASS |
-| `AST-LIST-005` | Listing assets for a nonexistent building returns building_not_found | Service returns `building_not_found` | PASS |
-| `AST-LIST-006` | Empty building or acting-user identifiers are rejected | Empty GUID input returns `invalid_request` | PASS |
+| `AST-LIST-001` | Active building administrator receives only the requested building's assets in asset-code order | Result contains only assets whose `BuildingId` matches the requested building, in the defined order | Historical PASS |
+| `AST-LIST-002` | Building administrator receives an empty collection when the building has no assets | Existing authorized building with no assets returns an empty collection | Historical PASS |
+| `AST-LIST-003` | User without an active building administrator assignment is forbidden | Service returns `forbidden` for a user without a current assignment | Historical PASS |
+| `AST-LIST-004` | Administrator of another building cannot list the target building's assets | An administrator assigned to a different building is denied | Historical PASS |
+| `AST-LIST-005` | Listing assets for a nonexistent building returns building_not_found | Service returns `building_not_found` | Historical PASS |
+| `AST-LIST-006` | Empty building or acting-user identifiers are rejected | Empty GUID input returns `invalid_request` | Historical PASS |
+| `AST-LIST-007` | Asset type and lifecycle status filters are applied together | Filter combination returns only matching assets and filtered total count | PENDING — added after historical run |
+| `AST-LIST-008` | Search matches asset code and name without case sensitivity | Code and name substring matches are case-insensitive | PENDING — added after historical run |
+| `AST-LIST-009` | Pagination returns a stable page and the filtered total count | Page selection uses AssetCode/ID order; metadata reports filtered total | PENDING — added after historical run |
+| `AST-LIST-010` | Invalid page, page size, and search length are rejected | Page below 1, page size above 100, or search over 100 characters returns `invalid_request` | PENDING — added after historical run |
 
 ### 5.1 Run command
 
-The PowerShell runner executes the six scenarios in the backend container over SSH:
+Run from the repository root in PowerShell 7:
 
 ~~~powershell
 .\tools\runner-asset-listing-service-integrity.ps1
 ~~~
 
-The harness can also be executed from the repository root inside the backend container:
+The harness can also be executed inside the backend container:
 
 ~~~bash
 dotnet build tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj
 dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj
 ~~~
 
-Run the PowerShell runner from the repository root in PowerShell 7:
+The runner now requires exactly one row for each of the ten expected IDs, exactly one TOTAL summary reporting 10/10 PASS and 0/10 FAIL, and remote exit code zero. It validates both Docker containers, branch/commit from the host-side source of the backend `/workspace` bind mount, database name, DB environment variables, and .NET CLI. Logs are written to `tools/asset/results/`.
 
-~~~powershell
-.\tools\runner-asset-listing-service-integrity.ps1
-~~~
+### 5.2 Historical blocked attempt — 2026-12-12 00:59 (+03:30)
 
-The runner connects over SSH and independently verifies that `bluesky_backend` and `bluesky_postgres` are running. It reads the branch and commit from the host-side source of the backend container's `/workspace` bind mount, then sends a Base64-encoded preflight/test script to `docker exec -i` on the backend container; this avoids the nested multiline SSH/shell quoting used by the earlier version. Preflight requires non-empty `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values, the expected database name, and the .NET CLI. The result is accepted only when the runner receives exactly one row for each of the six expected IDs, all six rows are PASS, one TOTAL summary reports 6/6 PASS and 0/6 FAIL, and the remote exit code is zero. Logs are written to `tools/asset/results/`. The latest successful execution is recorded in Section 5.3 and in `docs/development/test-result-asset.md`.
-
-### 5.2 Earlier execution attempt — BLOCKED on 2026-12-12
+The earlier run emitted no scenario rows and was blocked before test execution by a C# compile error (`GetDbTransaction` extension namespace missing); the PowerShell logger also interrupted on an empty output line. It is not a test failure.
 
 | Field | Recorded value |
 |---|---|
-| Start time | 2026-12-12 00:59:09 (+03:30) |
-| Result | **BLOCKED before test execution** |
-| Scenario results | 0/6; no scenario rows were emitted |
-| Remote branch | `feature/mvp1-database-foundation` |
-| Remote source commit | `0e8614d17201bfbf4f2ba96e3a8683f21660c472` |
-| Database | `bluesky` |
-| .NET SDK | `10.0.404` |
-| Remote compile error | `Program.cs(185,56): CS1061` — `IDbContextTransaction` did not expose `GetDbTransaction` because `Microsoft.EntityFrameworkCore.Storage` was not imported |
-| Runner log | `tools/asset/results/runner-asset-listing-service-integrity-20261212-005909.log` |
-| Remote exit code | Not captured by this attempt; runner output processing stopped on an empty output line |
+| Result | BLOCKED before test execution; 0/6 scenarios executed |
+| Source commit | `0e8614d17201bfbf4f2ba96e3a8683f21660c472` |
+| Database / SDK | `bluesky` / `10.0.404` |
+| Compile error | `Program.cs(185,56): CS1061` — `IDbContextTransaction.GetDbTransaction` extension unavailable without `Microsoft.EntityFrameworkCore.Storage` |
+| Log | `tools/asset/results/runner-asset-listing-service-integrity-20261212-005909.log` |
 
-Both containers were reported running, the expected branch and commit were verified, the configured database matched, and the .NET SDK was available. The C# compiler error stopped the harness before its six scenarios ran. At the time of this historical attempt, no scenario had executed; this attempt is not a test failure and was superseded by the successful rerun in Section 5.3.
+The harness import and runner logging/start-marker handling were corrected. The following successful run executed the original six scenarios.
 
-Two corrective changes were committed after this attempt:
-
-- `tools/AssetListingServiceCheck/Program.cs` now imports `Microsoft.EntityFrameworkCore.Storage`, which provides the `GetDbTransaction()` extension.
-- `tools/runner-asset-listing-service-integrity.ps1` now permits blank output lines in the remote logger, so a blank line cannot interrupt SSH output processing and discard the remote exit code. The runner's `__TESTS_STARTED__` marker now comes from the compiled C# process rather than the shell wrapper, distinguishing a successful application start from a mere `dotnet run` launch.
-
-The successful rerun in Section 5.3 establishes the current six-scenario result.
-
-
-### 5.3 Successful execution — 2026-12-12
+### 5.3 Historical successful execution — 2026-12-12 01:03 (+03:30)
 
 | Field | Recorded value |
 |---|---|
-| Runner start | 2026-12-12 01:03:52 (+03:30) |
-| Runner completion | 2026-12-12 01:03:59 (+03:30) |
-| Result | **6/6 PASS; 0/6 FAIL** |
+| Result | **6/6 PASS; 0/6 FAIL** for AST-LIST-001 through AST-LIST-006 |
 | Remote exit code | `0` |
-| Git branch | `feature/mvp1-database-foundation` |
-| Tested source commit | `c94a211a08e089b2d2283c97b669f9e6a7a75086` |
-| Database | `bluesky` |
-| .NET SDK | `10.0.404` |
-| Backend container | `bluesky_backend` |
-| PostgreSQL container | `bluesky_postgres` |
+| Source branch / commit | `feature/mvp1-database-foundation` / `c94a211a08e089b2d2283c97b669f9e6a7a75086` |
+| Database / SDK | `bluesky` / `10.0.404` |
+| Containers | `bluesky_backend`, `bluesky_postgres` |
 | Evidence log | `tools/asset/results/runner-asset-listing-service-integrity-20261212-010352.log` |
 
-All six scenario rows were emitted exactly once and reported PASS. The runner confirmed both containers, the expected source branch/commit, the configured database, and the .NET SDK. The detailed scenario table above and this execution metadata are also recorded in [docs/development/test-result-asset.md](./test-result-asset.md).
+This historic result remains valid for the six scenarios and the exact source commit tested. It does not cover the later filtering/search/pagination implementation.
 
-The preceding attempt at 00:59 was blocked before scenario execution by CS1061 and the runner's empty-line handling defect. The namespace import and runner fixes were included in the tested commit above. The successful run supersedes that blocked attempt as the latest execution result; the blocked attempt remains in Section 5.2 for troubleshooting history.
+### 5.4 Current expanded execution status
 
+The four additional service cases and the runner changes are source-only until the user reruns the current branch. Do not copy the historical 6/6 result into the current 10-case result. The test report in `docs/development/test-result-asset.md` should be extended with the actual new runner output after execution.
 
 ---
 
@@ -538,14 +521,14 @@ The following capabilities are not proven by the existing passing results:
 | Capability / behavior | Current evidence | Gap |
 |---|---|---|
 | Asset code uniqueness, case-insensitive within one building | Unique database index exists; service catches its unique-violation constraint; registration API runner defines a duplicate-code test | The separate service test specification says duplicate rejection is not covered by its 8-scenario harness; the API duplicate test has no confirmed execution record |
-| Listing service behavior | Six integration scenarios, transactional fixtures, and remote PowerShell runner are implemented | Runtime result not confirmed; run `tools/runner-asset-listing-service-integrity.ps1` |
+| Listing service behavior | Ten scenarios, transactional fixtures, and remote PowerShell runner are implemented | Historical six-scenario suite passed 6/6; four new filter/search/pagination scenarios and expanded 10-case suite await execution |
 | Registration API behavior | Nine HTTP scenarios and an auto-discovering SSH wrapper are implemented | Runtime result not confirmed; successful POST leaves one persistent development test asset |
 | Listing API behavior | Historical run passed 5/5; runner now supports an opt-in temporary building/admin fixture that covers both optional cases | New 7/7 execution evidence pending; cleanup must be confirmed from the new log |
 | Detail API behavior | Five required HTTP scenarios passed on 2026-12-11; one optional cross-building scenario skipped in that historical run | Rerun the read-only runner; the database now has assets across multiple buildings, but no new execution evidence is recorded yet |
 | Asset update and lifecycle status | Development PUT endpoint, authorized update service, 12 service scenarios, and append-only status-history table are implemented | Service/database suite passed 14/14 on 2026-12-12; see [test-result-asset.md](./test-result-asset.md). HTTP PUT route coverage remains separate; no transition graph or Retired terminal policy is approved |
 | Asset status lifecycle management | Four BR-168 statuses accepted by update service; actual changes append an immutable event in the same transaction; history UPDATE/DELETE/TRUNCATE blocked by PostgreSQL | 14/14 service and UPDATE/DELETE database scenarios passed on 2026-12-12; a dedicated TRUNCATE scenario is not part of this harness |
 | Asset deletion | Building deletion is restricted while assets exist | No asset deletion operation or lifecycle/history tests |
-| Contract-to-asset assignment | Migration, EF entities/configuration, service, Development routes, and a 14-scenario DB-backed harness are now present | Runtime harness execution remains pending; one-asset-to-multiple-contract policy is explicitly deferred |
+| Contract-to-asset assignment | Migration, EF entities/configuration, service, protected API routes, and a 14-scenario DB-backed harness/runner are present | Runtime harness execution remains pending; one-asset-to-multiple-contract overlap policy requires product approval |
 | Concurrency | No asset registration concurrency scenario appears in the current suites | Concurrency behavior remains unverified |
 
 Important distinction: a status value being accepted at registration does not establish a status-transition workflow. Likewise, a database index existing does not establish that its behavior has been exercised by a test.
@@ -619,6 +602,7 @@ A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5
 - `tools/asset/runner-asset-detail-api.ps1`
 - `tools/asset/runner-asset-update-service-integrity.ps1`
 - `tools/runner-asset-listing-service-integrity.ps1`
+- `tools/asset/runner-asset-assignment-service-integrity.ps1`
 
 ### Supporting test documentation
 
