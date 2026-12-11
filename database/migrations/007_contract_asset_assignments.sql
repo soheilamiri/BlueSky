@@ -185,6 +185,104 @@ ON public.contract_storage_assignments
 FOR EACH ROW
 EXECUTE FUNCTION public.validate_contract_storage_assignment_asset_type();
 
+-- Assignment validity must be contained in the contract's inclusive
+-- validity period. Locking the contract row serializes this check with renewal.
+CREATE FUNCTION public.validate_contract_parking_assignment_period()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $
+DECLARE
+    contract_valid_from DATE;
+    contract_valid_to DATE;
+BEGIN
+    SELECT valid_from, valid_to
+    INTO contract_valid_from, contract_valid_to
+    FROM public.contracts
+    WHERE id = NEW.contract_id
+      AND building_id = NEW.building_id
+    FOR SHARE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION
+            'Contract % does not belong to building %',
+            NEW.contract_id,
+            NEW.building_id
+            USING ERRCODE = '23503';
+    END IF;
+
+    IF NEW.valid_from < contract_valid_from
+       OR NEW.valid_from > contract_valid_to
+       OR (
+           NEW.valid_to IS NOT NULL
+           AND (
+               NEW.valid_to < NEW.valid_from
+               OR NEW.valid_to > contract_valid_to
+           )
+       )
+    THEN
+        RAISE EXCEPTION
+            'Parking assignment period must be contained in the contract validity period'
+            USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER trg_contract_parking_assignments_contract_period
+BEFORE INSERT OR UPDATE OF building_id, contract_id, valid_from, valid_to
+ON public.contract_parking_assignments
+FOR EACH ROW
+EXECUTE FUNCTION public.validate_contract_parking_assignment_period();
+
+CREATE FUNCTION public.validate_contract_storage_assignment_period()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $
+DECLARE
+    contract_valid_from DATE;
+    contract_valid_to DATE;
+BEGIN
+    SELECT valid_from, valid_to
+    INTO contract_valid_from, contract_valid_to
+    FROM public.contracts
+    WHERE id = NEW.contract_id
+      AND building_id = NEW.building_id
+    FOR SHARE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION
+            'Contract % does not belong to building %',
+            NEW.contract_id,
+            NEW.building_id
+            USING ERRCODE = '23503';
+    END IF;
+
+    IF NEW.valid_from < contract_valid_from
+       OR NEW.valid_from > contract_valid_to
+       OR (
+           NEW.valid_to IS NOT NULL
+           AND (
+               NEW.valid_to < NEW.valid_from
+               OR NEW.valid_to > contract_valid_to
+           )
+       )
+    THEN
+        RAISE EXCEPTION
+            'Storage assignment period must be contained in the contract validity period'
+            USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER trg_contract_storage_assignments_contract_period
+BEFORE INSERT OR UPDATE OF building_id, contract_id, valid_from, valid_to
+ON public.contract_storage_assignments
+FOR EACH ROW
+EXECUTE FUNCTION public.validate_contract_storage_assignment_period();
+
 -- An asset type must not be changed after it has appeared in assignment history.
 CREATE FUNCTION public.prevent_assigned_asset_type_change()
 RETURNS TRIGGER
