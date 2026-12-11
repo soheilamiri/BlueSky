@@ -392,6 +392,7 @@ their expected HTTP status and error codes.
 | \`AST-ASG-SVC-008\` | Contract assignment listing returns both asset types | Both parking and storage rows are returned with asset details and periods | NOT TESTED |
 | \`AST-ASG-DB-001\` | Database rejects a StorageUnit in the parking assignment table | Asset-type trigger rejects the insert with SQLSTATE \`23514\` | NOT TESTED |
 | \`AST-ASG-DB-002\` | Database rejects an asset reference from another building | Composite building relationship / trigger rejects the insert | NOT TESTED |
+| `AST-ASG-DB-003` | Database rejects an assignment period outside contract validity | Contract-period trigger rejects an out-of-range start date with SQLSTATE `23514` | NOT TESTED |
 
 The harness creates all fixtures inside a transaction and rolls the transaction back after each scenario. It does not leave permanent test buildings, contracts, users, assets, or assignments.
 
