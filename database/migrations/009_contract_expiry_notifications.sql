@@ -27,8 +27,9 @@ CREATE TABLE public.notification_outbox (
 
     CONSTRAINT fk_notification_outbox_building
         FOREIGN KEY (building_id) REFERENCES public.buildings(id) ON DELETE RESTRICT,
-    CONSTRAINT fk_notification_outbox_contract
-        FOREIGN KEY (contract_id) REFERENCES public.contracts(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_notification_outbox_contract_building
+        FOREIGN KEY (contract_id, building_id)
+        REFERENCES public.contracts(id, building_id) ON DELETE RESTRICT,
     CONSTRAINT fk_notification_outbox_recipient
         FOREIGN KEY (recipient_user_id) REFERENCES public.users(id) ON DELETE RESTRICT,
     CONSTRAINT ck_notification_outbox_type
