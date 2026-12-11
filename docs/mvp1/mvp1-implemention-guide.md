@@ -475,7 +475,7 @@ The following results have been recorded in project test documentation. They are
 ### Verification caveats
 
 - Test results in this guide are based on recorded runner output and project evidence supplied on 2026-12-12; this documentation update did not independently rerun the suites.
-- Some older contract/asset test documents may still contain inconsistent scope or test-status statements. Use `docs/development/asset-detail-api-tests.md` as the canonical asset test inventory, and `docs/development/test-result-asset.md` as the detailed asset update/lifecycle execution report.
+- Some older contract/asset test documents may still contain inconsistent scope or test-status statements. Use `docs/development/asset-detail-api-tests.md` as the canonical asset test inventory, and `docs/development/test-result-asset.md` as the detailed asset service execution report for update/lifecycle and listing-service runs.
 - The xUnit test inventory and recorded execution count need reconciliation.
 - Identity resolver test cases exist in source, but their execution is not confirmed by the reviewed evidence.
 - Full cross-module regression and unified test orchestration remain incomplete.
@@ -506,7 +506,7 @@ The project documentation contains different statements:
 
 ### 7.3 Asset testing coverage
 
-Use `docs/development/asset-detail-api-tests.md` as the canonical asset test inventory, and `docs/development/test-result-asset.md` as the detailed asset update/lifecycle execution report. The latest recorded evidence distinguishes the test layers:
+Use `docs/development/asset-detail-api-tests.md` as the canonical asset test inventory, and `docs/development/test-result-asset.md` as the detailed asset service execution report for update/lifecycle and listing-service runs. The latest recorded evidence distinguishes the test layers:
 
 - Asset registration service: 8/8 PASS.
 - Asset update/lifecycle service and status-history database checks: 14/14 PASS on 2026-12-12. The tested source commit was `60b4a7f99fdbd24832a623445a7b70307e6b4253`.
