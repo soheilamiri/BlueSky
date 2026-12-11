@@ -472,9 +472,21 @@ Each harness scenario creates its fixtures inside a transaction and rolls them b
 | Remote exit code | `30` |
 | Scenario count | `0/14` |
 | Remote diagnostic | `__DOCKER_INSPECT_ERROR__=true` |
-| Interpretation | The SSH host's Docker-inspection preflight returned a non-zero status even though its captured output was the string `true`. No container command or test harness was started. The recorded output does not contain the Docker command's exit code, context, server version, or matching container listing, so the underlying Docker/remote-shell cause remains undetermined. |
+| Interpretation | The SSH host's Docker-inspection preflight returned a non-zero status even though its captured output was the string `true`. No container command or test harness was started. The recorded output did not contain the Docker command's exit code, context, server version, or matching container listing, so the underlying Docker/remote-shell cause remained undetermined. |
 
-The runner was updated in commit `7bc0170` to transport the remote script through base64 over stdin and emit remote output. A further diagnostic update in commit `276155e` records the Docker executable, CLI version, active context, inspect exit code and output, matching `docker ps` entry, and Docker server version when inspection fails. A rerun is required to capture those diagnostics. Neither attempt constitutes a test pass or test failure; no scenario has executed yet.
+**Attempt 3**
+
+| Field | Recorded result |
+|---|---|
+| Runner | `tools/runner-asset-update-service-integrity.ps1` |
+| Start time | 2026-12-12 00:31:25 (+03:30) |
+| Result | **BLOCKED** |
+| Remote exit code | `2` |
+| Scenario count | `0/14` |
+| Remote diagnostic | `bash: -c: line 44: syntax error: unexpected end of file from `if` command on line 37` |
+| Interpretation | The SSH host started parsing the remote preflight command, but nested shell quoting corrupted the submitted script. The error points to the final Docker-exec `if` block; the test container and harness were not started. |
+
+The runner fixes were applied in sequence: commit `7bc0170` added base64 transport for the container-side script and remote output logging; commit `276155e` added Docker context/exit diagnostics; commit `b5c0f0f` base64-encodes the complete SSH-side preflight script as well, so the remote login shell only parses a simple `printf | base64 -d | bash` command. The corrected SSH-side script passed a local `bash -n` syntax check with the expected container name substituted. A remote rerun is still required. None of the three blocked attempts constitutes a test pass or test failure; no scenario has executed yet.
 
 Run from the repository root in PowerShell 7:
 
