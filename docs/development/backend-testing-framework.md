@@ -167,7 +167,8 @@ Record execution date/time, commit, command, environment, total passed/failed/sk
 - [x] Email provider adapter unit tests (5 cases).
 - [ ] Execute and record the current 50-case suite on the intended development test database.
 - [ ] Select and provision a dedicated disposable PostgreSQL test database; the current remote runner still targets the confirmed `bluesky` development database.
-- [ ] Add an ASP.NET Core API integration host and automated HTTP/JWT authorization tests.
+- [x] Add remote HTTP runners for asset registration/update/assignment, contract lifecycle, and non-Development JWT authorization (execution remains pending).
+- [ ] Add an in-process ASP.NET Core API integration host (`WebApplicationFactory` or equivalent); current HTTP runners exercise the deployed API over loopback/SSH tunnels.
 
 Implementation of several contract, identity and notification test suites has progressed beyond the original scaffold. Do not mark the suite PASS until the remote regression runner records a successful execution.
 
@@ -208,6 +209,34 @@ The runner does not apply migrations. The log includes start/completion time, SS
 - **FAIL:** The test process returned a non-zero exit code, one or more tests failed, a case was skipped, or fewer than 50 cases were discovered.
 - **BLOCKED:** SSH, Docker, the database, the expected branch/database, or migration prerequisites could not be verified.
 - **INVALID:** The process exited without a single supported, verifiable VSTest summary.
+
+
+### 10.1 HTTP/API runner inventory
+
+These runners exercise the actual API process rather than only invoking application services:
+
+| Area | Runner | Scope | Current status |
+|---|---|---|---|
+| Asset registration | `tools/asset/runner-asset-registration-api.ps1` | 9 Development HTTP cases; positive registration is a persistent write | Implemented; runtime evidence pending |
+| Asset update | `tools/asset/runner-asset-update-api.ps1` | 7 required + 1 fixture-dependent HTTP cases; restores original mutable fields and selects only `ASTAPI-`/`TEST-` assets | Implemented; runtime evidence pending |
+| Asset assignment | `tools/asset/runner-asset-assignment-api-user.ps1` | 10 Development HTTP cases; created assignment rows are closed and retained | Implemented; runtime evidence pending |
+| Contract lifecycle | `tools/contract/runner-contract-api-user.ps1` | 21 Development HTTP cases; creates, renews and revokes a dedicated test contract | Implemented; runtime evidence pending |
+| Production authorization | `tools/identity/runner-production-api-authorization.ps1` | 6 read-only non-Development JWT cases; tokens entered as secure prompts | Implemented; valid tokens/deployment required |
+
+Write-capable runners are restricted to loopback BaseUrls, require explicit environment/write confirmations, and document their retained test data. Review the individual runner documentation before execution. They are not run by `runner-contract-service-regression.ps1` and their results must be recorded separately.
+
+Typical SSH tunnel for the Development API:
+
+```powershell
+ssh -N -L 8080:127.0.0.1:8080 sysadmin@172.27.98.92
+```
+
+Typical commands after preparing the named test fixtures are documented in:
+
+- `docs/development/asset-detail-api-tests.md`
+- `docs/development/asset-assignment-tests.md`
+- `docs/development/contract-api-tests.md`
+- `docs/development/authorization-tests.md`
 
 A PASS result covers only the discovered xUnit cases. It does not replace asset API, assignment API, contract HTTP, JWT middleware, provider sandbox, or broader end-to-end testing.
 
