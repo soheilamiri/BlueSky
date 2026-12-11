@@ -148,7 +148,7 @@ public sealed class ContractRevocationServiceTests
         {
             var contract = await CreateContractAsync(
                 db, fixture, clock,
-                ActiveFrom.AddDays(10),
+                ActiveFrom.AddDays(20),
                 ActiveTo.AddDays(40));
             Assert.Equal("Scheduled", contract.Status);
 
@@ -183,6 +183,7 @@ public sealed class ContractRevocationServiceTests
                 IssuerId = fixture.IssuerId,
                 ContractId = $"Revoke{Guid.NewGuid():N}",
                 ApartmentId = fixture.ApartmentId,
+                HolderUserId = fixture.NonAdminId,
                 ValidFrom = validFrom,
                 ValidTo = validTo
             },
