@@ -257,6 +257,53 @@ public sealed class ContractExpiryNotificationProcessorTests
             Assert.Equal(2, handler.CallCount);
         });
 
+    [Fact(DisplayName = "CT-NOT-017: notification events and failure alerts are removed after 24-month retention")]
+    public Task ProcessBatchAsync_EventOlderThanRetention_RemovesOutboxAndAlert()
+        => WithFixtureAsync(async (db, fixture, clock) =>
+        {
+            await SetExpiryAsync(db, fixture.ContractId, LocalToday.AddDays(90));
+            var eventId = Guid.NewGuid();
+            var expiredAt = FixedNow.AddMonths(-24).AddSeconds(-1);
+
+            db.NotificationOutbox.Add(new NotificationOutbox
+            {
+                Id = eventId,
+                NotificationType = "ContractExpiryReminder",
+                BuildingId = fixture.BuildingId,
+                ContractId = fixture.ContractId,
+                RecipientUserId = fixture.HolderId,
+                RecipientEmail = "notification-holder@example.invalid",
+                ContractExpiryDate = LocalToday.AddDays(60),
+                DaysBeforeExpiry = 60,
+                Status = "Failed",
+                AttemptCount = 4,
+                FirstAttemptAt = expiredAt,
+                NextAttemptAt = expiredAt,
+                LastError = "provider_unavailable",
+                CreatedAt = expiredAt,
+                UpdatedAt = expiredAt
+            });
+            await db.SaveChangesAsync();
+
+            db.NotificationFailureAlerts.Add(new NotificationFailureAlert
+            {
+                NotificationOutboxId = eventId,
+                RecipientUserId = fixture.HolderId,
+                Title = "Old reminder failure",
+                Message = "This failure alert is past the retention period.",
+                CreatedAt = expiredAt
+            });
+            await db.SaveChangesAsync();
+
+            var processor = CreateProcessor(
+                db, clock, new QueueHandler(HttpStatusCode.Accepted));
+            await processor.ProcessBatchAsync(0, CancellationToken.None);
+
+            Assert.False(await db.NotificationOutbox.AnyAsync(item => item.Id == eventId));
+            Assert.False(await db.NotificationFailureAlerts.AnyAsync(
+                alert => alert.NotificationOutboxId == eventId));
+        });
+
     private static ContractExpiryNotificationProcessor CreateProcessor(
         BlueSkyDbContext db,
         TimeProvider clock,
