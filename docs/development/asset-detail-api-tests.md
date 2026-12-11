@@ -170,6 +170,33 @@ Use a dedicated development/test database, never production.
 
 ---
 
+## 4. Asset update HTTP API scenarios
+
+**Endpoint:** `PUT /api/v1/buildings/{buildingId}/assets/{assetId}`  
+**Runner:** `tools/asset/runner-asset-update-api.ps1`  
+**Current status:** Runner and scenarios are implemented; execution evidence is pending.
+
+The runner requires an explicit Development write confirmation because it temporarily updates a real existing asset. It keeps the asset's status and type unchanged, so the run does not create an asset lifecycle status-history event. Its `finally` block restores the original AssetCode, Name, AssetType, Category, Description, and Status. The `UpdatedAt` timestamp will still be advanced by the update operation; this effect is logged. If restoration fails, the runner exits with failure and reports the affected asset ID.
+
+| Test ID | Expected behavior | Status |
+|---|---|---|
+| `AST-API-UPD-001` | Unsupported lifecycle status returns 400 with `invalid_asset_status`. | PENDING |
+| `AST-API-UPD-002` | Missing Development actor header returns 401. | PENDING |
+| `AST-API-UPD-003` | Malformed Development actor header returns 401. | PENDING |
+| `AST-API-UPD-004` | User without an active Building Administrator assignment receives 403 `forbidden`. | PENDING |
+| `AST-API-UPD-005` | Unknown asset ID returns 404 `asset_not_found`. | PENDING |
+| `AST-API-UPD-006` | Duplicate asset code in the same building returns 409 `duplicate_asset_code`; skipped if no second asset is available in the selected building. | PENDING |
+| `AST-API-UPD-007` | Active Building Administrator updates mutable fields and receives the updated asset representation. | PENDING |
+| `AST-API-UPD-008` | Original mutable fields are restored successfully in `finally`. | PENDING |
+
+Run only against the Development API and database:
+
+~~~powershell
+.\tools\asset\runner-asset-update-api.ps1 -ConfirmTemporaryAssetWrite YES
+~~~
+
+The script verifies the Docker source branch and commit, database name, containers, and API liveness before issuing writes. It logs its source commit and run results in `tools/asset/results/`. Review the log and confirm the original fields were restored before considering the update HTTP gate passed.
+
 ## 5. Asset listing service integration tests
 
 **Harness:** `tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj`  
