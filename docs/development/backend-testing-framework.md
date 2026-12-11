@@ -169,55 +169,55 @@ Implementation of several contract, identity and notification test suites has pr
 
 ## 10. Standard remote execution from Windows PowerShell
 
-**Requirement:** All automated backend test suites must be runnable from the remote Windows workstation using a PowerShell command. Developers should not need to enter the backend container manually to execute the standard unit-test suite.
+The current contract/identity/notification xUnit regression runner is:
 
-The standard xUnit runner is:
+`tools/contract/runner-contract-service-regression.ps1`
 
-`tools/ContractTests/test-contract-backend.ps1`
-
-Run it from the repository root in Windows PowerShell:
+Run it from the repository root in PowerShell 7:
 
 ```powershell
-.\tools\ContractTests\test-contract-backend.ps1
+.\tools\contract\runner-contract-service-regression.ps1
 ```
 
 Optional SSH/container overrides:
 
 ```powershell
-.\tools\ContractTests\test-contract-backend.ps1 -SshHost "172.27.98.92" -SshUser "sysadmin" -SshPort 22 -ContainerName "bluesky_backend"
+.\tools\contract\runner-contract-service-regression.ps1 -SshHost 172.27.98.92 -SshUser sysadmin -SshPort 22 -ContainerName bluesky_backend -DatabaseContainerName bluesky_postgres
 ```
 
 The runner:
 1. Uses Windows OpenSSH to connect to the Ubuntu Docker host.
-2. Verifies Docker Engine and backend-container availability.
-3. Records the remote branch, commit and .NET SDK version.
-4. Runs `dotnet test` inside the backend container.
-5. Captures complete test output and validates that a VSTest summary exists.
-6. Prints Passed, Failed, Skipped and Total counts.
-7. Returns a non-zero PowerShell error when execution fails, the summary is missing, or any test fails.
-8. Saves a timestamped log on the Windows workstation under `tools/ContractTests/results/`.
+2. Verifies Docker Engine and both backend/PostgreSQL containers.
+3. Verifies the bind-mounted branch, records the source commit and .NET SDK, and requires the expected `bluesky` database name.
+4. Requires an explicit typed confirmation of the development database.
+5. Checks that all required `DB_*` values are present.
+6. Runs the database migrator in read-only `--status` mode and blocks unless migration 009 is recorded as applied.
+7. Runs `dotnet test` inside the backend container and validates a VSTest summary.
+8. Requires at least 50 discovered test cases, zero failures and zero skipped cases.
+9. Saves timestamped output under `tools/contract/results/`.
 
-The log includes the start/completion time, SSH target, container, project, branch/commit metadata, test output, exit code and final summary. Logs are retained locally and are not automatically deleted.
+The runner does not apply migrations. The log includes start/completion time, SSH target, container, project, branch/commit, .NET SDK, database, migration 009 status, test output, exit code and final summary. Logs are retained locally and are not automatically deleted.
 
 ### Result interpretation
 
-- **PASS:** At least one test was discovered, the test process exited successfully, and zero tests failed. Skipped tests are shown separately.
-- **FAIL:** The test process returned a non-zero exit code or one or more tests failed.
-- **BLOCKED:** SSH, Docker, the container or required metadata could not be reached.
-- **INVALID:** The process exited successfully but did not produce a verifiable Passed/Failed/Skipped summary.
+- **PASS:** At least 50 test cases were discovered, every case passed, none were skipped, and the remote process returned exit code 0.
+- **FAIL:** The test process returned a non-zero exit code, one or more tests failed, a case was skipped, or fewer than 50 cases were discovered.
+- **BLOCKED:** SSH, Docker, the database, the expected branch/database, or migration prerequisites could not be verified.
+- **INVALID:** The process exited without a single supported, verifiable VSTest summary.
 
-A PASS result means all discovered tests passed; it does not mean every planned scenario has been implemented. Scenario-level coverage is tracked separately in the relevant test catalogue.
+A PASS result covers only the discovered xUnit cases. It does not replace asset API, assignment API, contract HTTP, JWT middleware, provider sandbox, or broader end-to-end testing.
 
 ### Remote runner prerequisites
 
 - Windows OpenSSH Client is installed and available as `ssh.exe`.
-- Windows can SSH to the Ubuntu host without an interactive command that blocks automation.
+- Windows can SSH to the Ubuntu host without interactive prompts.
 - The SSH account can execute Docker commands.
-- The backend container is running and the repository is mounted at `/workspace`.
-- The remote branch has been pulled to the intended commit.
+- Both `bluesky_backend` and `bluesky_postgres` are running and the repository is mounted at `/workspace`.
+- The backend container has `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` configured.
+- Migration 009 is applied to the confirmed development database.
+- The remote source is on `feature/mvp1-database-foundation`.
 
-Do not place database passwords or other secrets in PowerShell arguments or logs.
-
+Do not place database passwords or other secrets in PowerShell arguments or logs. The current runner's default database is the persistent development database `bluesky`; the typed confirmation is a safety gate, not a substitute for provisioning a dedicated test database. Use the runner only while its database-backed tests remain transactionally isolated.
 
 ## 11. Test identity and naming convention
 
