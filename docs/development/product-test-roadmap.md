@@ -207,6 +207,7 @@ This inventory reflects the known repository state when this roadmap was written
 | Suite | Current state | Next action |
 |---|---|---|
 | Asset registration service harness | Implemented; AST-SVC-001 through AST-SVC-008 reported PASS (8/8) | Add it to the remote PowerShell execution workflow and preserve its scenario output |
+| Asset listing service harness | Implemented at `tools/AssetListingServiceCheck/`; AST-LIST-001 through AST-LIST-006 defined; execution not yet verified | Run the harness against the approved development/test database, review all six results, then integrate it into the remote PowerShell execution workflow |
 | Contract backend PowerShell runner | Existing runner: `tools/ContractTests/test-contract-backend.ps1` | Inspect and integrate as a delegated suite; preserve its current behavior and logs |
 | Backend xUnit project | Scaffold and test support documented in `backend-testing-framework.md` | Verify restore and execution through the remote workflow; expand product tests |
 | Asset SQL/database integrity tests | Not yet established as a complete executable suite | Define scenarios and a dedicated harness; do not include unimplemented tests as PASS |
@@ -225,6 +226,36 @@ The user reported the following successful execution in the backend container:
 The scenarios cover valid general asset registration, administrator authorization boundaries, invalid request fields, and successful ParkingSpace and StorageUnit registration.
 
 This baseline is service-level evidence only. It does not prove SQL direct-write constraints, HTTP/API behavior, duplicate-code handling, or contract assignment behavior. See `asset-service-layer-backend-test-creating.md` for the detailed scenario record.
+
+### Asset listing service test harness
+
+The dedicated .NET 10 console harness is located at:
+
+- `tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj`
+- `tools/AssetListingServiceCheck/Program.cs`
+
+It references the backend API project and invokes `AssetListingService.ListAsync` directly against PostgreSQL. It is a service-level integration harness, not an HTTP/API test and not yet a PowerShell runner.
+
+The harness defines these scenarios:
+
+| Scenario ID | Behavior under test | Expected result |
+|---|---|---|
+| AST-LIST-001 | An active Building Administrator lists assets in the assigned building; another building also contains an asset | Only assets from the requested building are returned, ordered by asset code |
+| AST-LIST-002 | An active Building Administrator lists a building with no assets | Successful empty collection |
+| AST-LIST-003 | A user without an active Building Administrator assignment lists assets | `forbidden` |
+| AST-LIST-004 | An administrator assigned to a different building lists the target building's assets | `forbidden` |
+| AST-LIST-005 | The requested building does not exist | `building_not_found` |
+| AST-LIST-006 | The building ID or acting-user ID is empty | `invalid_request` |
+
+Each database-backed scenario creates its own fixtures inside a database transaction and rolls the transaction back in a `finally` block. The invalid-identifier scenario does not create database fixtures. The harness requires `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` environment variables.
+
+**Execution status: NOT YET VERIFIED.** The harness files have been committed, but no test execution result has been reported. A successful project build alone does not establish that any AST-LIST scenario passed. The next verification is to run:
+
+```bash
+dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj
+```
+
+The expected summary format is `TOTAL: 6/6 PASS; 0/6 FAIL`; record the actual output rather than assuming this result. This harness does not currently verify HTTP routing, headers, or HTTP status-code mapping.
 
 ## 6. PowerShell orchestrator requirements
 
@@ -341,3 +372,4 @@ The unified test workflow is complete when:
 | 2026-12-10 | Created roadmap documenting the agreed single-entry-point PowerShell orchestration model, independent suite structure, reporting requirements, safety controls, and incremental implementation plan |
 | 2026-12-10 | Refined runner identity, defined approved dimensions, and selected `tools/runner-all.ps1` as the product orchestrator |
 | 2026-12-10 | Approved optional submodule segment for distinct workflows and recorded canonical runner inventory |
+| 2026-12-11 | Documented the asset listing service integration harness, its six AST-LIST scenarios, transaction-rollback fixture strategy, execution command, and pending verification status |
