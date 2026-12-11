@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$SshHost = $env:BLUESKY_SSH_HOST,
-    [string]$SshUser = $env:BLUESKY_SSH_USER,
+    [string]$SshHost = if ($env:BLUESKY_SSH_HOST) { $env:BLUESKY_SSH_HOST } else { '172.27.98.92' },
+    [string]$SshUser = if ($env:BLUESKY_SSH_USER) { $env:BLUESKY_SSH_USER } else { 'sysadmin' },
     [ValidateRange(1, 65535)][int]$SshPort = 22,
     [ValidatePattern('^[A-Za-z0-9_.-]+$')][string]$ContainerName = 'bluesky_backend',
     [ValidatePattern('^[A-Za-z0-9_./-]+$')][string]$RemoteRepoPath = '/workspace'
