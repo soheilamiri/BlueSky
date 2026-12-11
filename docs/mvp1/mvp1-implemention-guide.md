@@ -474,8 +474,8 @@ The following results have been recorded in project test documentation. They are
 
 ### Verification caveats
 
-- The test results above are taken from project documentation; this guide update did not execute the tests.
-- Contract and asset test documents contain inconsistent statements about asset test coverage.
+- Test results in this guide are based on recorded runner output and project evidence supplied on 2026-12-12; this documentation update did not independently rerun the suites.
+- Some older contract/asset test documents may still contain inconsistent scope or test-status statements. Use `docs/development/asset-detail-api-tests.md` as the canonical asset test inventory and execution record.
 - The xUnit test inventory and recorded execution count need reconciliation.
 - Identity resolver test cases exist in source, but their execution is not confirmed by the reviewed evidence.
 - Full cross-module regression and unified test orchestration remain incomplete.
@@ -506,11 +506,16 @@ The project documentation contains different statements:
 
 ### 7.3 Asset testing coverage
 
-- The contract integration test documentation says asset registry and assignment tests are not implemented.
-- A separate asset-service test record reports 8/8 registration tests passing.
-- Registration service tests do not establish that contract-to-asset assignment, the complete registry workflow, or the corresponding API is implemented.
+Use `docs/development/asset-detail-api-tests.md` as the canonical asset test inventory and execution record. The latest recorded evidence distinguishes the test layers:
 
-**Action:** Reconcile the test documents and report registry and assignment status separately.
+- Asset registration service: 8/8 PASS.
+- Asset update/lifecycle service and status-history database checks: 14/14 PASS on 2026-12-12. The tested source commit was `60b4a7f99fdbd24832a623445a7b70307e6b4253`.
+- Asset listing API: 5/5 executed scenarios passed on 2026-12-11; two fixture-dependent scenarios were skipped in that run.
+- Asset detail API: 5/5 executed scenarios passed on 2026-12-11; one fixture-dependent scenario was skipped in that run.
+
+Runtime evidence is still outstanding for the six asset-listing service scenarios, nine asset-registration HTTP scenarios, and 14 contract asset-assignment service/database scenarios. Migration 007, which establishes the assignment schema, is applied; that does not count as assignment-service test evidence.
+
+**Action:** Keep registry registration, listing, detail, update/lifecycle, HTTP API, and contract-assignment tests tracked separately. Update older test documents to point to the canonical catalogue rather than maintaining conflicting pass/fail summaries.
 
 ### 7.4 Identity and authorization documentation
 
