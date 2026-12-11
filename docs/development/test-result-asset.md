@@ -164,4 +164,4 @@ Its evidence logs are also written under `tools/asset/results/`.
 
 The relocated update runner writes its output under tools/asset/results/. The runner validates the remote branch, backend and PostgreSQL containers, database name, required DB_* environment variables, and .NET availability before launching the harness.
 
-**Status interpretation:** this report records the successful execution at source commit 60b4a7f99fdbd24832a623445a7b70307e6b4253. It does not claim that the current working tree or the HTTP endpoint has been rerun after subsequent documentation and runner-maintenance commits.
+**Status interpretation:** Section 1 records the asset update/lifecycle suite at source commit `60b4a7f99fdbd24832a623445a7b70307e6b4253`; Section 5 records the listing-service suite at source commit `c94a211a08e089b2d2283c97b669f9e6a7a75086`. The supplied outputs establish those two service/database results only; they do not establish HTTP endpoint coverage or a rerun of the suites against a later source commit.
