@@ -40,6 +40,24 @@ public sealed class ContractExpiryNotificationProcessorTests
             Assert.Equal(0, handler.CallCount);
         });
 
+    [Fact(DisplayName = "CT-NOT-012: scheduler derives the date from the building timezone rather than UTC")]
+    public Task ProcessBatchAsync_AtUtcDateBoundary_UsesBuildingLocalDate()
+        => WithFixtureAsync(async (db, fixture, clock) =>
+        {
+            // 22:30 UTC on December 1 is 00:30 on December 2 in Helsinki.
+            clock.SetUtcNow(DateTimeOffset.Parse("2026-12-01T22:30:00Z"));
+            var localExpiry = new DateOnly(2027, 1, 31);
+            await SetExpiryAsync(db, fixture.ContractId, localExpiry);
+            var processor = CreateProcessor(
+                db, clock, new QueueHandler(HttpStatusCode.Accepted));
+
+            await processor.ProcessBatchAsync(0, CancellationToken.None);
+
+            var item = Assert.Single(await GetOutboxAsync(db, fixture.ContractId));
+            Assert.Equal(60, item.DaysBeforeExpiry);
+            Assert.Equal(localExpiry, item.ContractExpiryDate);
+        });
+
     [Fact(DisplayName = "CT-NOT-002: do not schedule expiry reminders when more than 60 days remain")]
     public Task ProcessBatchAsync_AtSixtyOneDays_DoesNotEnqueue()
         => WithFixtureAsync(async (db, fixture, clock) =>
