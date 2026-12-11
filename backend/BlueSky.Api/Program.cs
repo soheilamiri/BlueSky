@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using BlueSky.Api.Contracts.Buildings;
 using BlueSky.Api.Contracts.Assets;
+using BlueSky.Api.Contracts.Contracts;
 using BlueSky.Api.Data;
 using BlueSky.Api.Services.Buildings;
 using BlueSky.Api.Services.Contracts;
@@ -459,6 +460,116 @@ if (app.Environment.IsDevelopment())
             : MapAssetAssignmentError(result.ErrorCode!, result.ErrorMessage!);
     });
 
+    // Development-only contract endpoints. These routes use a test identity header;
+    // production authentication and authorization must be integrated before exposure.
+    app.MapPost("/api/v1/buildings/{buildingId:guid}/contracts", async (
+        Guid buildingId,
+        CreateContractRequest request,
+        HttpRequest httpRequest,
+        ContractCreationService contractService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await contractService.CreateAsync(
+            buildingId,
+            actingUserId,
+            request,
+            cancellationToken);
+
+        return result.Succeeded
+            ? Results.Created(
+                $"/api/v1/buildings/{buildingId}/contracts/{result.Contract!.Id}",
+                result.Contract)
+            : MapContractError(result.ErrorCode!, result.ErrorMessage!);
+    });
+
+    app.MapGet("/api/v1/buildings/{buildingId:guid}/contracts/{contractId:guid}", async (
+        Guid buildingId,
+        Guid contractId,
+        HttpRequest httpRequest,
+        ContractHistoryService contractService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await contractService.GetHistoryAsync(
+            buildingId,
+            contractId,
+            actingUserId,
+            cancellationToken);
+
+        return result.Succeeded
+            ? Results.Ok(result.History!.Contract)
+            : MapContractError(result.ErrorCode!, result.ErrorMessage!);
+    });
+
+    app.MapGet("/api/v1/buildings/{buildingId:guid}/contracts/{contractId:guid}/history", async (
+        Guid buildingId,
+        Guid contractId,
+        HttpRequest httpRequest,
+        ContractHistoryService contractService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await contractService.GetHistoryAsync(
+            buildingId,
+            contractId,
+            actingUserId,
+            cancellationToken);
+
+        return result.Succeeded
+            ? Results.Ok(result.History)
+            : MapContractError(result.ErrorCode!, result.ErrorMessage!);
+    });
+
+    app.MapPost("/api/v1/buildings/{buildingId:guid}/contracts/{contractId:guid}/renewals", async (
+        Guid buildingId,
+        Guid contractId,
+        RenewContractRequest request,
+        HttpRequest httpRequest,
+        ContractRenewalService contractService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await contractService.RenewAsync(
+            buildingId,
+            contractId,
+            actingUserId,
+            request,
+            cancellationToken);
+
+        return result.Succeeded
+            ? Results.Ok(result.Renewal)
+            : MapContractError(result.ErrorCode!, result.ErrorMessage!);
+    });
+
     // Development-only provisioning endpoint. It is not mapped in other environments.
     app.MapPost("/api/v1/buildings", async (
         CreateBuildingRequest request,
@@ -554,6 +665,26 @@ static string GetRequiredEnvironmentVariable(string name)
             $"Required environment variable '{name}' is not configured.");
 }
 
+
+static IResult MapContractError(string errorCode, string message)
+    => errorCode switch
+    {
+        "forbidden" => Results.Json(
+            new { error = errorCode, message },
+            statusCode: StatusCodes.Status403Forbidden),
+        "building_not_found" or "contract_not_found" or
+        "apartment_not_in_building" or "issuer_not_found" or "holder_not_found" =>
+            Results.NotFound(new { error = errorCode, message }),
+        "duplicate_contract_id" or "holder_already_has_contract" or
+        "overlapping_contract_period" =>
+            Results.Conflict(new { error = errorCode, message }),
+        "invalid_building_timezone" =>
+            Results.Problem(
+                title: "Building timezone configuration is invalid.",
+                detail: message,
+                statusCode: StatusCodes.Status500InternalServerError),
+        _ => Results.BadRequest(new { error = errorCode, message })
+    };
 
 static IResult MapAssetAssignmentError(string errorCode, string message)
     => errorCode switch
