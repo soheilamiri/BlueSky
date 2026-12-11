@@ -89,9 +89,9 @@ try {
     Write-RunLog "Expected scenarios: $($expectedTestIds.Count)"
     Write-RunLog "Evidence log: $logPath"
 
-    if ([string]::IsNullOrWhiteSpace($SshHost)) { Stop-Blocked 'SSH host missing. Set BLUESKY_SSH_HOST or pass -SshHost.' }
-    if ([string]::IsNullOrWhiteSpace($SshUser)) { Stop-Blocked 'SSH user missing. Set BLUESKY_SSH_USER or pass -SshUser.' }
-    if ([string]::IsNullOrWhiteSpace($ExpectedDatabaseName)) { Stop-Blocked 'Expected test database missing. Set BLUESKY_TEST_DB_NAME or pass -ExpectedDatabaseName.' }
+    if ([string]::IsNullOrWhiteSpace($SshHost)) { Stop-Blocked 'SSH host is empty; provide -SshHost.' }
+    if ([string]::IsNullOrWhiteSpace($SshUser)) { Stop-Blocked 'SSH user is empty; provide -SshUser.' }
+    if ([string]::IsNullOrWhiteSpace($ExpectedDatabaseName)) { Stop-Blocked 'Expected database name is empty; provide -ExpectedDatabaseName.' }
 
     $script:Ssh = Get-Command 'ssh.exe' -ErrorAction SilentlyContinue
     if (-not $script:Ssh) { $script:Ssh = Get-Command 'ssh' -ErrorAction SilentlyContinue }
@@ -116,13 +116,25 @@ try {
     }
     Write-RunLog -Level 'PASS' -Message 'Backend container is running.'
 
+    # /workspace is a Docker bind mount. Git metadata belongs to the host checkout,
+    # so verify its branch and commit on the remote host, not inside the container.
+    $hostGitCommand = 'mount_source=$(docker inspect --format "{{range .Mounts}}{{if eq .Destination "/workspace"}}{{.Source}}{{end}}{{end}}" "' + $ContainerName + '"); ' +
+        'if [ -z "$mount_source" ]; then echo "No Docker mount found for /workspace."; exit 23; fi; ' +
+        'if ! git -C "$mount_source" rev-parse --is-inside-work-tree >/dev/null 2>&1; then echo "Docker /workspace source is not a Git working tree."; exit 23; fi; ' +
+        'branch=$(git -C "$mount_source" branch --show-current); commit=$(git -C "$mount_source" rev-parse HEAD); ' +
+        'echo "__BRANCH__=$branch"; echo "__COMMIT__=$commit"; ' +
+        '[ "$branch" = "' + $ExpectedBranch + '" ] || { echo "Unexpected branch."; exit 21; }'
+    $hostGitResult = Invoke-RemoteCommand -Command $hostGitCommand -Description 'Validate Git branch and commit on the remote host'
+    foreach ($line in $hostGitResult.Output) {
+        if ($line -match '^__BRANCH__=(.*)$') { $metadata.Branch = $Matches[1].Trim() }
+        elseif ($line -match '^__COMMIT__=(.*)$') { $metadata.Commit = $Matches[1].Trim() }
+    }
+    if ($hostGitResult.ExitCode -eq 21) { Stop-Blocked "Remote host branch does not match '$ExpectedBranch'." }
+    if ($hostGitResult.ExitCode -ne 0) { Stop-Blocked "Could not verify the Git checkout mounted at '$RemoteRepoPath' (exit code $($hostGitResult.ExitCode))." }
+
     $preflight = @'
 set -eu
 cd __REPO__
-branch="$(git branch --show-current 2>/dev/null || echo unavailable)"
-echo "__BRANCH__=$branch"
-[ "$branch" = "__BRANCH_EXPECTED__" ] || { echo "Unexpected branch."; exit 21; }
-echo "__COMMIT__=$(git rev-parse HEAD 2>/dev/null || echo unavailable)"
 echo "__DOTNET__=$(dotnet --version)"
 echo "__DATABASE__=$(printenv DB_NAME 2>/dev/null || true)"
 missing=0
@@ -138,15 +150,142 @@ done
 [ -f "__PROJECT__" ] || { echo "Harness project missing."; exit 22; }
 echo "__PREFLIGHT_OK__=true"
 '@
-    $preflight = $preflight.Replace('__REPO__', $RemoteRepoPath).Replace('__BRANCH_EXPECTED__', $ExpectedBranch).Replace('__PROJECT__', $HarnessProject)
+    $preflight = $preflight.Replace('__REPO__', $RemoteRepoPath).Replace('__PROJECT__', $HarnessProject)
     $preflightEncoded = ConvertTo-RemoteBase64 -ScriptText $preflight
     $preflightCommand = "printf '%s' '$preflightEncoded' | base64 -d | docker exec -i '$ContainerName' sh"
-    $preflightResult = Invoke-RemoteCommand -Command $preflightCommand -Description 'Validate branch, commit, SDK, database environment, and harness'
+    $preflightResult = Invoke-RemoteCommand -Command $preflightCommand -Description 'Validate container SDK, database environment, and harness'
 
     foreach ($line in $preflightResult.Output) {
-        if ($line -match '^__BRANCH__=(.*)$') { $metadata.Branch = $Matches[1].Trim() }
-        elseif ($line -match '^__COMMIT__=(.*)$') { $metadata.Commit = $Matches[1].Trim() }
-        elseif ($line -match '^__DOTNET__=(.*)$') { $metadata.DotNet = $Matches[1].Trim() }
+        if ($line -match '^__DOTNET__=(.*)
+        elseif ($line -match '^__DATABASE__=(.*)$') { $metadata.Database = $Matches[1].Trim() }
+    }
+
+    if ($preflightResult.ExitCode -eq 20) { Stop-Blocked 'One or more DB_* environment variables are missing in the backend container.' }
+    if ($preflightResult.ExitCode -eq 23) { Stop-Blocked 'Remote Docker workspace source could not be verified as a Git working tree.' }
+    if ($preflightResult.ExitCode -eq 22) { Stop-Blocked "Harness project '$HarnessProject' was not found." }
+    if ($preflightResult.ExitCode -ne 0 -or $preflightResult.Output -notcontains '__PREFLIGHT_OK__=true') {
+        Stop-Blocked "Remote preflight failed (exit code $($preflightResult.ExitCode))."
+    }
+
+    Write-RunLog "Branch: $($metadata.Branch)"
+    Write-RunLog "Commit: $($metadata.Commit)"
+    Write-RunLog ".NET SDK: $($metadata.DotNet)"
+    Write-RunLog "Configured DB_NAME: $($metadata.Database)"
+
+    if ([string]::IsNullOrWhiteSpace($metadata.Database)) { Stop-Blocked 'DB_NAME is empty; refusing to run.' }
+    if ($metadata.Database -cne $ExpectedDatabaseName) {
+        Stop-Blocked "Database mismatch. Expected '$ExpectedDatabaseName', configured '$($metadata.Database)'. No tests were run."
+    }
+
+    Write-Host ''
+    Write-Host "Database target: $($metadata.Database)" -ForegroundColor Yellow
+    $confirmation = Read-Host 'Type the exact expected database name to continue'
+    if ($confirmation -cne $ExpectedDatabaseName) { Stop-Blocked 'Database confirmation did not match. No tests were run.' }
+
+    Write-RunLog -Level 'PASS' -Message "Database name confirmed: $($metadata.Database)."
+    $runScript = @'
+set -eu
+cd __REPO__
+echo "__TESTS_STARTED__=true"
+dotnet run --project "__PROJECT__" --configuration Release
+'@
+    $runScript = $runScript.Replace('__REPO__', $RemoteRepoPath).Replace('__PROJECT__', $HarnessProject)
+    $runEncoded = ConvertTo-RemoteBase64 -ScriptText $runScript
+    $runCommand = "printf '%s' '$runEncoded' | base64 -d | docker exec -i '$ContainerName' sh"
+    $testResult = Invoke-RemoteCommand -Command $runCommand -Description 'Run the eight asset database-integrity scenarios'
+    $remoteExitCode = $testResult.ExitCode
+
+    foreach ($line in $testResult.Output) {
+        if ($line -eq '__TESTS_STARTED__=true') { $executionStarted = $true }
+        if ($line -match '^(AST-DB-(?:FK|CHK|DEL)-\d{3})\s+(PASS|FAIL)\s+(.+?)\s*$') {
+            $scenarioResults += [pscustomobject]@{ Id = $Matches[1]; Status = $Matches[2]; Description = $Matches[3] }
+        }
+        if ($line -match 'TOTAL:\s*(\d+)/(\d+)\s+PASS;\s*(\d+)/(\d+)\s+FAIL') {
+            $summary = [pscustomobject]@{
+                Passed = [int]$Matches[1]; PassTotal = [int]$Matches[2]
+                Failed = [int]$Matches[3]; FailTotal = [int]$Matches[4]
+            }
+        }
+    }
+
+    Write-RunLog 'Scenario results:'
+    foreach ($testId in $expectedTestIds) {
+        $rows = @($scenarioResults | Where-Object { $_.Id -eq $testId })
+        if ($rows.Count -eq 1) {
+            $row = $rows[0]
+            $level = if ($row.Status -eq 'PASS') { 'PASS' } else { 'FAIL' }
+            Write-RunLog -Level $level -Message ("{0}  {1}  {2}" -f $row.Id, $row.Status, $row.Description)
+        } elseif ($rows.Count -eq 0) {
+            Write-RunLog -Level 'WARN' -Message "$testId produced no result row."
+        } else {
+            Write-RunLog -Level 'FAIL' -Message "$testId produced duplicate result rows."
+        }
+    }
+
+    $duplicateIds = @($scenarioResults | Group-Object Id | Where-Object Count -gt 1 | ForEach-Object Name)
+    $reportedIds = @($scenarioResults | ForEach-Object Id)
+    $missingIds = @($expectedTestIds | Where-Object { $_ -notin $reportedIds })
+    $unexpectedIds = @($scenarioResults | Where-Object { $_.Id -notin $expectedTestIds } | ForEach-Object Id | Select-Object -Unique)
+    $failedIds = @($scenarioResults | Where-Object Status -eq 'FAIL' | ForEach-Object Id)
+
+    if (-not $executionStarted) {
+        $finalStatus = 'BLOCKED'
+        Write-RunLog -Level 'BLOCKED' -Message 'The harness did not confirm that scenario execution started.'
+    }
+    elseif ($remoteExitCode -ne 0 -or $failedIds.Count -gt 0 -or ($null -ne $summary -and $summary.Failed -gt 0)) {
+        $finalStatus = 'FAIL'
+        Write-RunLog -Level 'FAIL' -Message ("Harness failed. Remote exit code: {0}; failed scenarios reported: {1}." -f $remoteExitCode, $failedIds.Count)
+        if ($failedIds.Count -gt 0) { Write-RunLog -Level 'FAIL' -Message "Failed IDs: $($failedIds -join ', ')" }
+    }
+    elseif ($null -eq $summary -or $scenarioResults.Count -ne 8 -or $duplicateIds.Count -gt 0 -or
+        $missingIds.Count -gt 0 -or $unexpectedIds.Count -gt 0 -or $summary.Passed -ne 8 -or
+        $summary.PassTotal -ne 8 -or $summary.Failed -ne 0 -or $summary.FailTotal -ne 8) {
+        $finalStatus = 'INVALID'
+        if ($missingIds.Count -gt 0) { Write-RunLog -Level 'WARN' -Message "Missing IDs: $($missingIds -join ', ')" }
+        if ($duplicateIds.Count -gt 0) { Write-RunLog -Level 'WARN' -Message "Duplicate IDs: $($duplicateIds -join ', ')" }
+        if ($unexpectedIds.Count -gt 0) { Write-RunLog -Level 'WARN' -Message "Unexpected IDs: $($unexpectedIds -join ', ')" }
+        Write-RunLog -Level 'WARN' -Message 'Successful process exit did not produce eight unique expected results and a valid TOTAL summary.'
+    } else {
+        $finalStatus = 'PASS'
+        Write-RunLog -Level 'PASS' -Message 'All eight asset database-integrity scenarios passed.'
+    }
+}
+catch {
+    if ($finalStatus -notin @('FAIL', 'INVALID')) {
+        $finalStatus = if ($executionStarted) { 'FAIL' } else { 'BLOCKED' }
+    }
+    if (Test-Path -LiteralPath $logPath) { Write-RunLog -Level 'WARN' -Message $_.Exception.Message }
+    else { Write-Host $_.Exception.Message -ForegroundColor Red }
+}
+finally {
+    $completedAt = Get-Date
+    $duration = $completedAt - $startedAt
+    if (Test-Path -LiteralPath $logPath) {
+        Write-RunLog "Completed: $($completedAt.ToString('yyyy-MM-dd HH:mm:ss zzz'))"
+        Write-RunLog ("Duration: {0:hh\:mm\:ss}" -f $duration)
+        Write-RunLog "Final status: $finalStatus"
+        Write-RunLog "Remote exit code: $(if ($null -eq $remoteExitCode) { 'not available' } else { $remoteExitCode })"
+        Write-RunLog "Evidence log: $logPath"
+    }
+    Write-Host ''
+    Write-Host 'ASSET DATABASE INTEGRITY TEST SUMMARY' -ForegroundColor Cyan
+    Write-Host "Runner: $runnerId"
+    $statusColor = if ($finalStatus -eq 'PASS') { 'Green' } elseif ($finalStatus -in @('FAIL', 'INVALID')) { 'Red' } else { 'Yellow' }
+    Write-Host "Status: $finalStatus" -ForegroundColor $statusColor
+    Write-Host "Scenarios reported: $($scenarioResults.Count)/8"
+    if ($null -ne $summary) { Write-Host ("Harness totals: {0}/8 PASS; {1}/8 FAIL" -f $summary.Passed, $summary.Failed) }
+    Write-Host "Remote exit code: $(if ($null -eq $remoteExitCode) { 'not available' } else { $remoteExitCode })"
+    Write-Host "Log: $logPath"
+}
+
+switch ($finalStatus) {
+    'PASS' { exit 0 }
+    'FAIL' { exit 1 }
+    'BLOCKED' { exit 2 }
+    'INVALID' { exit 3 }
+    default { exit 3 }
+}
+) { $metadata.DotNet = $Matches[1].Trim() }
         elseif ($line -match '^__DATABASE__=(.*)$') { $metadata.Database = $Matches[1].Trim() }
     }
 
