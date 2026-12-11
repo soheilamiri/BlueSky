@@ -209,7 +209,7 @@ Run the PowerShell runner from the repository root in PowerShell 7:
 .\tools\runner-asset-listing-service-integrity.ps1
 ~~~
 
-The runner targets the remote `bluesky_backend` container over SSH, verifies the expected branch and required database environment variables, and records the source commit and per-test result. Capture the six rows, exact summary, remote commit, database, and log path. Until a real execution record is supplied, keep all six cases marked NOT CONFIRMED.
+The runner connects over SSH and independently verifies that `bluesky_backend` and `bluesky_postgres` are running. It reads the branch and commit from the host-side source of the backend container's `/workspace` bind mount, then sends a Base64-encoded preflight/test script to `docker exec -i` on the backend container; this avoids the nested multiline SSH/shell quoting used by the earlier version. Preflight requires non-empty `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values, the expected database name, and the .NET CLI. The result is accepted only when the runner receives exactly one row for each of the six expected IDs, all six rows are PASS, one TOTAL summary reports 6/6 PASS and 0/6 FAIL, and the remote exit code is zero. Logs are written to `tools/asset/results/`. Until a real execution record is supplied, keep all six cases marked NOT CONFIRMED.
 
 ---
 
