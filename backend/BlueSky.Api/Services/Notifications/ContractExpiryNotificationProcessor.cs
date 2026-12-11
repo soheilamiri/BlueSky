@@ -183,6 +183,16 @@ public sealed class ContractExpiryNotificationProcessor(
             return;
         }
 
+        if (item.FirstAttemptAt is { } firstAttempt &&
+            timeProvider.GetUtcNow() - firstAttempt >= RetryWindow)
+        {
+            await FailAfterRetryWindowAsync(
+                item,
+                item.LastError ?? "provider_not_accepted_within_24h",
+                cancellationToken);
+            return;
+        }
+
         EmailProviderResult result;
         try
         {
@@ -256,6 +266,47 @@ public sealed class ContractExpiryNotificationProcessor(
         }
     }
 
+    private async Task FailAfterRetryWindowAsync(
+        NotificationOutbox item,
+        string errorCode,
+        CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        await using var transaction =
+            await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE public.notification_outbox
+            SET status = 'Failed', locked_until = NULL, lease_token = NULL,
+                last_error = {errorCode}, updated_at = {now}
+            WHERE id = {item.Id} AND lease_token = {item.LeaseToken};
+            """, cancellationToken);
+
+        if (updated != 1)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            logger.LogWarning(
+                "Failure alert for reminder {NotificationId} was suppressed because its outbox lease changed.",
+                item.Id);
+            return;
+        }
+
+        dbContext.NotificationFailureAlerts.Add(new NotificationFailureAlert
+        {
+            NotificationOutboxId = item.Id,
+            RecipientUserId = item.RecipientUserId,
+            Title = "A contract expiry reminder could not be sent",
+            Message = "BlueSky could not obtain acceptance from the email provider for your contract expiry reminder. Please contact your Building Administrator.",
+            CreatedAt = now
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        logger.LogError(
+            "Expiry reminder {NotificationId} failed after the 24-hour provider retry window.",
+            item.Id);
+    }
+
     private async Task RetryOrFailAsync(
         NotificationOutbox item,
         string errorCode,
@@ -278,36 +329,6 @@ public sealed class ContractExpiryNotificationProcessor(
             return;
         }
 
-        await using var transaction =
-            await dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-        var updated = await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE public.notification_outbox
-            SET status = 'Failed', locked_until = NULL, lease_token = NULL,
-                last_error = {errorCode}, updated_at = {now}
-            WHERE id = {item.Id} AND lease_token = {item.LeaseToken};
-            """, cancellationToken);
-
-        if (updated != 1)
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            logger.LogWarning("Failure alert for reminder {NotificationId} was suppressed because its outbox lease changed.", item.Id);
-            return;
-        }
-
-        dbContext.NotificationFailureAlerts.Add(new NotificationFailureAlert
-        {
-            NotificationOutboxId = item.Id,
-            RecipientUserId = item.RecipientUserId,
-            Title = "A contract expiry reminder could not be sent",
-            Message = "BlueSky could not obtain acceptance from the email provider for your contract expiry reminder. Please contact your Building Administrator.",
-            CreatedAt = now
-        });
-        await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-
-        logger.LogError(
-            "Expiry reminder {NotificationId} failed after the 24-hour provider retry window.",
-            item.Id);
+        await FailAfterRetryWindowAsync(item, errorCode, cancellationToken);
     }
 }
