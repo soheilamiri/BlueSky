@@ -68,6 +68,7 @@ Floor label and apartment-number formats remain implementation decisions. Do not
 | membership_request_access_tokens | Hashed, request-scoped pre-account management capability | id, membership_request_id, token_hash, issued_at, expires_at, revoked_at |
 | building_memberships | Activated resident-to-building membership/access record | id, user_id, building_id, contract reference, status, activated_at, revoked_at |
 | assets | Unified building-scoped registry for general assets, parking spaces, and storage units | id, building_id, asset_code, normalized_asset_code, name, asset_type, category, description, status, created_at, updated_at |
+| asset_status_history | Append-only audit history of actual asset lifecycle status changes | id, building_id, asset_id, previous_status, new_status, changed_by_user_id, changed_at |
 | contract_parking_assignments | Historical contract-to-parking assignments; references an asset whose asset_type is ParkingSpace | id, building_id, contract_id, parking_space_id (assets.id), valid_from, nullable valid_to, created_at |
 | contract_storage_assignments | Historical contract-to-storage assignments; references an asset whose asset_type is StorageUnit | id, building_id, contract_id, storage_unit_id (assets.id), valid_from, nullable valid_to, created_at |
 
@@ -82,6 +83,7 @@ Rules:
 - Asset codes accept ASCII English letters and digits with single internal hyphens as separators. Compare codes case-insensitively after converting to uppercase, and enforce uniqueness within the building. The same code may be used in another building.
 - Asset types are `General`, `ParkingSpace`, and `StorageUnit`. Categories are `Infrastructure`, `Safety`, `Electrical`, `Mechanical`, `IT`, `Furniture`, `Appliance`, and `Other`. Categories are independent of asset type.
 - Asset statuses are `Active`, `UnderMaintenance`, `Inactive`, and `Retired`.
+- Every actual asset status change is recorded in `asset_status_history` in the same database transaction as the `assets.status` update. Re-submitting the existing status does not create a history event. The history table is append-only; direct UPDATE and DELETE are rejected by PostgreSQL. The actor is the authorized Building Administrator who performed the change.
 - In MVP1, only `ParkingSpace` and `StorageUnit` assets are eligible for contract assignment. `General` assets are inventory-only and cannot be assigned to contracts. The assignment tables must validate asset type and same-building ownership.
 - A contract may have multiple parking and storage assignments. Whether the same parking space or storage unit may be assigned to different contracts over overlapping active periods is explicitly deferred (see business-rules.md). Do not enforce an asset-wide one-active-assignment constraint until that decision is approved. Assigned assets must belong to the same building as the contract apartment.
 - Asset assignment changes close the prior row by setting its inclusive `valid_to` date and create a new row; preserve history. A null `valid_to` denotes an open assignment period.
