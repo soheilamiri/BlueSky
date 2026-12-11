@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using BlueSky.Api.Contracts.Buildings;
+using BlueSky.Api.Contracts.Assets;
 using BlueSky.Api.Data;
 using BlueSky.Api.Services.Buildings;
 using BlueSky.Api.Services.Contracts;
@@ -137,6 +138,50 @@ if (app.Environment.IsDevelopment())
             .ToList();
 
         return Results.Ok(relationships);
+    });
+
+    // Development-only asset registration endpoint. The acting-user header is
+    // accepted only in Development and must never be used as production authentication.
+    app.MapPost("/api/v1/buildings/{buildingId:guid}/assets", async (
+        Guid buildingId,
+        CreateAssetRequest request,
+        HttpRequest httpRequest,
+        AssetRegistrationService assetService,
+        CancellationToken cancellationToken) =>
+    {
+        var actingUserHeader = httpRequest.Headers["X-Development-Acting-User-Id"].ToString();
+
+        if (!Guid.TryParse(actingUserHeader, out var actingUserId) ||
+            actingUserId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await assetService.RegisterAsync(
+            buildingId,
+            actingUserId,
+            request,
+            cancellationToken);
+
+        if (result.Succeeded)
+        {
+            return Results.Created(
+                $"/api/v1/buildings/{buildingId}/assets/{result.Asset!.Id}",
+                result.Asset);
+        }
+
+        return result.ErrorCode switch
+        {
+            "forbidden" => Results.Json(
+                new { error = result.ErrorCode, message = result.ErrorMessage },
+                statusCode: StatusCodes.Status403Forbidden),
+            "building_not_found" => Results.NotFound(
+                new { error = result.ErrorCode, message = result.ErrorMessage }),
+            "duplicate_asset_code" => Results.Conflict(
+                new { error = result.ErrorCode, message = result.ErrorMessage }),
+            _ => Results.BadRequest(
+                new { error = result.ErrorCode, message = result.ErrorMessage })
+        };
     });
 
     // Development-only provisioning endpoint. It is not mapped in other environments.
