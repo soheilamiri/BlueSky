@@ -236,11 +236,11 @@ Record every result, including passing, failing, unresolved, and deferred tests.
 | 4.4 | Contract creation | Create and validate contracts | Implemented & tested |
 | 4.5 | Contract renewal | Store every renewal as a separate record | Implemented & tested |
 | 4.6 | Contract history | Retrieve historical contract records | Implemented & tested |
-| 4.7 | Asset registry | Register building assets | Not implemented |
+| 4.7 | Asset registry | Register assets; list a building's assets; retrieve one asset by ID within its building | Partial — registration service tests 8/8; listing API 5/5 executed; detail API runner added, execution pending |
 | 4.8 | Asset assignments | Assign assets to contracts | Not implemented |
 | 4.9 | Expiration notifications | 45-day advance notification and approved recurring schedule | Not implemented |
-| 4.10 | API | Contract and asset endpoints | Not implemented |
-| 4.11 | Authorization | Restrict access by building | Creation-service check only |
+| 4.10 | API | Contract endpoints; asset register, list, and detail endpoints | Partial — asset endpoints currently map only in Development |
+| 4.11 | Authorization | Restrict contract and asset access by building | Partial — asset registration, listing, and detail services check the effective Building Administrator assignment; production authentication integration remains pending |
 | 4.12 | Testing | Uniqueness, concurrency, renewal, and notification tests | Partial — broader tests pending |
 
 
@@ -266,10 +266,13 @@ Contract history, renewals, asset assignments, and expiration notifications work
 
 #### Contract and asset verification notes
 
-- The status above is the implementation status supplied in the implementation plan. In particular, the Asset registry and Asset assignments remain marked **Not implemented**.
-- A separate asset-service registration test record reports passing registration tests. That evidence must not be interpreted as proof that the complete Asset registry feature, contract-to-asset assignment workflow, or related API is implemented.
-- Contract service test records cover creation, renewal, history, and database integrity. Broader uniqueness, concurrency, and notification testing remains pending according to step 4.12.
-- Authorization currently has only the creation-service check; complete building-scoped authorization for contract and asset operations remains outstanding.
+- Asset registration is implemented and its separate service integration suite reports 8/8 passing. This does not establish completion of all registry management operations or contract-to-asset assignment.
+- `GET /api/v1/buildings/{buildingId}/assets` is implemented and passed 5/5 executed HTTP scenarios on 2026-12-11. Two optional scenarios were skipped because the database did not contain the required cross-building-administrator and empty-building fixtures.
+- `GET /api/v1/buildings/{buildingId}/assets/{assetId}` has been added. Its read-only HTTP runner is `tools/asset/runner-asset-detail-api.ps1`; execution evidence is pending and must not yet be reported as passed.
+- Asset registration, listing, and detail routes are currently mapped only in the Development environment and use `X-Development-Acting-User-Id`. This is a test identity mechanism, not production authentication.
+- Asset update/lifecycle management, registry filtering or pagination, and contract-to-asset assignment remain incomplete. Step 4.8 tracks contract assignments separately.
+- No destructive asset-delete operation has been introduced. The schema provides lifecycle statuses, including `Retired`; any future lifecycle operation must preserve assignment and audit history.
+- Contract service test records cover creation, renewal, history, and database integrity. Broader uniqueness, concurrency, and notification testing remains pending.
 
 ### 4.4 Maintenance workflow
 
@@ -447,14 +450,16 @@ The following results have been recorded in project test documentation. They are
 
 | Area | Recorded result | Interpretation |
 |---|---|---|
-| Database integrity | 7/7 passing | Recorded database integrity checks |
+| Database integrity | 8/8 passing | Recorded database integrity regression run on 2026-12-11 |
 | Building creation API | 22/22 HTTP checks passing | Recorded API validation results |
 | Building creation database verification | 22/22 passing | Recorded database verification results |
 | Contract creation service | 13/13 passing | Service-level test record |
 | Contract renewal service | 5/5 passing | Service-level test record |
 | Contract history service | 4/4 passing | Service-level test record |
 | Contract database integrity | 10/10 passing | Service-level test record |
-| Asset service registration | 8/8 passing | Registration test record; does not establish full asset assignment functionality |
+| Asset service registration | 8/8 passing | Registration service test record; does not establish complete registry management or asset assignment functionality |
+| Asset listing API | 5/5 executed | HTTP integration run on 2026-12-11; two optional fixture-dependent scenarios skipped |
+| Asset detail API | Execution pending | Read-only runner added; no runtime result has been supplied yet |
 | Backend xUnit test record | 12/12 passing | Recorded execution count; inventory reconciliation remains necessary |
 
 ### Verification caveats
