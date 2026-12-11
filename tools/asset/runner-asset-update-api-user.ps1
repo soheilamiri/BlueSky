@@ -37,6 +37,13 @@ if (-not [System.Uri]::TryCreate($BaseUrl, [System.UriKind]::Absolute, [ref]$bas
     throw "BaseUrl must be an absolute HTTP or HTTPS URL."
 }
 
+$loopbackAddress = $null
+if ($baseUri.Host -ne "localhost" -and
+    (-not [System.Net.IPAddress]::TryParse($baseUri.Host, [ref]$loopbackAddress) -or
+     -not [System.Net.IPAddress]::IsLoopback($loopbackAddress))) {
+    throw "BaseUrl must target localhost or a loopback address. Use an SSH tunnel to the Development API; do not point this write-capable runner at production or staging."
+}
+
 if (-not (Test-Path -LiteralPath $OutputDirectory)) {
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 }
