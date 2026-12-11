@@ -37,7 +37,7 @@ $metadata = @{
 
 function Write-RunLog {
     param(
-        [Parameter(Mandatory)][string]$Message,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Message,
         [string]$Level = "INFO"
     )
 
@@ -187,7 +187,7 @@ if ! command -v dotnet >/dev/null 2>&1; then
     exit 24
 fi
 
-echo "__TESTS_STARTED__=true"
+echo "__HARNESS_LAUNCHING__=true"
 dotnet run --project tools/AssetListingServiceCheck/AssetListingServiceCheck.csproj --configuration Release
 '@
 
