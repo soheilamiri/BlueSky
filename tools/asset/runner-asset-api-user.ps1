@@ -52,6 +52,7 @@ function Invoke-AssetApiTest {
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][hashtable]$Body,
         [Parameter(Mandatory)][int]$ExpectedStatus,
+        [string]$RequestEndpoint = $endpoint,
         [string]$RequestActingUserId = $ActingUserId,
         [switch]$OmitActingUserHeader,
         [switch]$UseInvalidActingUserHeader,
@@ -71,7 +72,7 @@ function Invoke-AssetApiTest {
         $client.Timeout = [TimeSpan]::FromSeconds(30)
         $request = [System.Net.Http.HttpRequestMessage]::new(
             [System.Net.Http.HttpMethod]::Post,
-            $endpoint
+            $RequestEndpoint
         )
         $request.Content = [System.Net.Http.StringContent]::new(
             $json,
@@ -204,7 +205,7 @@ Invoke-AssetApiTest -TestId "AST-API-AUTH-002" -Name "Reject malformed developme
 Invoke-AssetApiTest -TestId "AST-API-CRE-001" -Name "Register asset as active building administrator" -Body $validBody -ExpectedStatus 201 -ValidateSuccessResponse
 Invoke-AssetApiTest -TestId "AST-API-CRE-002" -Name "Reject duplicate asset code within the same building" -Body $validBody -ExpectedStatus 409
 Invoke-AssetApiTest -TestId "AST-API-AUTH-003" -Name "Reject user without active building administrator assignment" -Body $validBody -ExpectedStatus 403 -RequestActingUserId ([string]$parsedNonAdminUserId)
-Invoke-AssetApiTest -TestId "AST-API-RES-001" -Name "Return not found for a nonexistent building" -Body $validBody -ExpectedStatus 404 -RequestActingUserId ([string]$parsedActingUserId)
+Invoke-AssetApiTest -TestId "AST-API-RES-001" -Name "Return not found for a nonexistent building" -Body $validBody -ExpectedStatus 404 -RequestEndpoint $missingBuildingEndpoint -RequestActingUserId ([string]$parsedActingUserId)
 
 Invoke-AssetApiTest -TestId "AST-API-VAL-001" -Name "Reject asset code containing invalid characters" -Body $invalidCodeBody -ExpectedStatus 400
 Invoke-AssetApiTest -TestId "AST-API-VAL-002" -Name "Reject unsupported asset type" -Body $invalidTypeBody -ExpectedStatus 400
