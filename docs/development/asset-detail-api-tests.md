@@ -170,32 +170,6 @@ Use a dedicated development/test database, never production.
 
 ---
 
-## 4. Asset update HTTP API scenarios
-
-**Endpoint:** `PUT /api/v1/buildings/{buildingId}/assets/{assetId}`  
-**Runner:** `tools/asset/runner-asset-update-api.ps1`  
-**Current status:** Runner and scenarios are implemented; execution evidence is pending.
-
-The runner requires an explicit Development write confirmation because it temporarily updates a real existing asset. It keeps the asset's status and type unchanged, so the run does not create an asset lifecycle status-history event. Its `finally` block restores the original AssetCode, Name, AssetType, Category, Description, and Status. The `UpdatedAt` timestamp will still be advanced by the update operation; this effect is logged. If restoration fails, the runner exits with failure and reports the affected asset ID.
-
-| Test ID | Expected behavior | Status |
-|---|---|---|
-| `AST-API-UPD-001` | Unsupported lifecycle status returns 400 with `invalid_asset_status`. | PENDING |
-| `AST-API-UPD-002` | Missing Development actor header returns 401. | PENDING |
-| `AST-API-UPD-003` | Malformed Development actor header returns 401. | PENDING |
-| `AST-API-UPD-004` | User without an active Building Administrator assignment receives 403 `forbidden`. | PENDING |
-| `AST-API-UPD-005` | Unknown asset ID returns 404 `asset_not_found`. | PENDING |
-| `AST-API-UPD-006` | Duplicate asset code in the same building returns 409 `duplicate_asset_code`; skipped if no second asset is available in the selected building. | PENDING |
-| `AST-API-UPD-007` | Active Building Administrator updates mutable fields and receives the updated asset representation. | PENDING |
-| `AST-API-UPD-008` | Original mutable fields are restored successfully in `finally`. | PENDING |
-
-Run only against the Development API and database:
-
-~~~powershell
-.\tools\asset\runner-asset-update-api.ps1 -ConfirmTemporaryAssetWrite YES
-~~~
-
-The script verifies the Docker source branch and commit, database name, containers, and API liveness before issuing writes. It logs its source commit and run results in `tools/asset/results/`. Review the log and confirm the original fields were restored before considering the update HTTP gate passed.
 
 ## 5. Asset listing service integration tests
 
@@ -263,7 +237,7 @@ The harness import and runner logging/start-marker handling were corrected. The 
 
 This historic result remains valid for the six scenarios and the exact source commit tested. It does not cover the later filtering/search/pagination implementation.
 
-### 5.5 Asset listing query HTTP API scenarios added after the historic run
+### 5.4 Asset listing query HTTP API scenarios added after the historic run
 
 The listing runner now exercises five additional required cases after the historical 2026-12-11 run. They are defined in source but have not yet been executed.
 
@@ -289,7 +263,7 @@ For the two optional cross-building/empty-building cases, run the separately con
 
 The historical five-pass result must remain recorded against its 2026-12-11 run. Do not mark the expanded API suite passed until all ten required cases pass in a new run.
 
-### 5.4 Current expanded execution status
+### 5.5 Current expanded execution status
 
 The four additional service cases and the runner changes are source-only until the user reruns the current branch. Do not copy the historical 6/6 result into the current 10-case result. The test report in `docs/development/test-result-asset.md` should be extended with the actual new runner output after execution.
 
@@ -467,7 +441,35 @@ their expected HTTP status and error codes.
 
 ---
 
-## 9. Contract asset assignment service and database tests
+## 9. Asset update HTTP API tests
+
+**Endpoint:** `PUT /api/v1/buildings/{buildingId}/assets/{assetId}`  
+**Runner:** `tools/asset/runner-asset-update-api.ps1`  
+**Current status:** Runner and scenarios are implemented; execution evidence is pending.
+
+The runner requires an explicit Development write confirmation because it temporarily updates a real existing asset. It keeps the asset's status and type unchanged, so the run does not create an asset lifecycle status-history event. Its `finally` block restores the original AssetCode, Name, AssetType, Category, Description, and Status. The `UpdatedAt` timestamp will still be advanced by the update operation; this effect is logged. If restoration fails, the runner exits with failure and reports the affected asset ID.
+
+| Test ID | Expected behavior | Status |
+|---|---|---|
+| `AST-API-UPD-001` | Unsupported lifecycle status returns 400 with `invalid_asset_status`. | PENDING |
+| `AST-API-UPD-002` | Missing Development actor header returns 401. | PENDING |
+| `AST-API-UPD-003` | Malformed Development actor header returns 401. | PENDING |
+| `AST-API-UPD-004` | User without an active Building Administrator assignment receives 403 `forbidden`. | PENDING |
+| `AST-API-UPD-005` | Unknown asset ID returns 404 `asset_not_found`. | PENDING |
+| `AST-API-UPD-006` | Duplicate asset code in the same building returns 409 `duplicate_asset_code`; skipped if no second asset is available in the selected building. | PENDING |
+| `AST-API-UPD-007` | Active Building Administrator updates mutable fields and receives the updated asset representation. | PENDING |
+| `AST-API-UPD-008` | Original mutable fields are restored successfully in `finally`. | PENDING |
+
+Run only against the Development API and database:
+
+~~~powershell
+.\tools\asset\runner-asset-update-api.ps1 -ConfirmTemporaryAssetWrite YES
+~~~
+
+The script verifies the Docker source branch and commit, database name, containers, and API liveness before issuing writes. It logs its source commit and run results in `tools/asset/results/`. Review the log and confirm the original fields were restored before considering the update HTTP gate passed.
+
+
+## 10. Contract asset assignment service and database tests
 
 **Layer:** Application service + EF Core + PostgreSQL  
 **Harness:** \`tools/AssetAssignmentServiceCheck/\`  
@@ -503,7 +505,7 @@ The test suite deliberately does not enforce or test whether one physical parkin
 
 ---
 
-## 10. Asset update and lifecycle service/database tests
+## 11. Asset update and lifecycle service/database tests
 
 **Service:** \`AssetUpdateService.UpdateAsync\`  
 **Endpoint:** \`PUT /api/v1/buildings/{buildingId}/assets/{assetId}\` (Development only)  
@@ -531,11 +533,11 @@ The test suite deliberately does not enforce or test whether one physical parkin
 
 Each harness scenario creates its fixtures inside a transaction and rolls them back. It does not leave permanent test buildings, users, assets, assignments, or status-history rows.
 
-### 10.1 Detailed execution record
+### 11.1 Detailed execution record
 
 The attempt-by-attempt chronology, remote environment metadata, all fourteen scenario outcomes, evidence-log location, and scope limitations are maintained in [docs/development/test-result-asset.md](./test-result-asset.md). The latest successful execution is 14/14 PASS on 2026-12-12 at 00:45 (+03:30). The three earlier attempts were blocked before the harness started and are retained there as troubleshooting history.
 
-## 11. Test ID naming and overlap
+## 12. Test ID naming and overlap
 
 The existing test IDs were kept intact to preserve traceability with their current harnesses and logs.
 
@@ -567,7 +569,7 @@ Do not silently rewrite historical test IDs. A future renaming must update the h
 
 ---
 
-## 12. Consolidated coverage gaps
+## 13. Consolidated coverage gaps
 
 The following capabilities are not proven by the existing passing results:
 
@@ -588,7 +590,7 @@ Important distinction: a status value being accepted at registration does not es
 
 ---
 
-## 13. Execution evidence maintenance
+## 14. Execution evidence maintenance
 
 For every new run, record:
 
@@ -616,7 +618,7 @@ A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5
 
 ---
 
-## 14. Related implementation and test files
+## 15. Related implementation and test files
 
 ### Implementations
 
