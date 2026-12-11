@@ -549,7 +549,7 @@ A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5
 - `backend/BlueSky.Api/Services/Assets/AssetRegistrationService.cs`
 - `backend/BlueSky.Api/Services/Assets/AssetListingService.cs`
 - `backend/BlueSky.Api/Services/Assets/AssetDetailsService.cs`
-- `backend/BlueSky.Api/Services/Assets/AssetUpdateService.cs
+- `backend/BlueSky.Api/Services/Assets/AssetUpdateService.cs`
 - `backend/BlueSky.Api/Domain/Assets/AssetStatusHistory.cs`
 - `backend/BlueSky.Api/Data/Configurations/AssetStatusHistoryConfiguration.cs`
 - `backend/BlueSky.Api/Contracts/Assets/UpdateAssetRequest.cs`
@@ -571,7 +571,7 @@ A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5
 - `tools/AssetListingServiceCheck/`
 - `tools/asset/runner-asset-db-integrity.ps1`
 - `tools/asset/runner-asset-api-user.ps1`
-- `tools/asset/runner-asset-registration-api.ps1
+- `tools/asset/runner-asset-registration-api.ps1`
 - `tools/asset/runner-asset-listing-api.ps1`
 - `tools/asset/runner-asset-detail-api.ps1`
 - `tools/runner-asset-update-service-integrity.ps1
