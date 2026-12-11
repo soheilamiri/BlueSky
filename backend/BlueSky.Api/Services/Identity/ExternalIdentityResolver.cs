@@ -20,8 +20,8 @@ public sealed class ExternalIdentityResolver(
         return await dbContext.UserExternalIdentities
             .AsNoTracking()
             .Where(identity =>
-                identity.Issuer == issuer &&
-                identity.Subject == subject &&
+                EF.Functions.Collate(identity.Issuer, "C") == issuer &&
+                EF.Functions.Collate(identity.Subject, "C") == subject &&
                 dbContext.Users.Any(user =>
                     user.Id == identity.UserId &&
                     user.Status == "active"))
