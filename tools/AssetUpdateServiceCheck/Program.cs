@@ -32,6 +32,8 @@ await Run("AST-UPD-SVC-009", "Cross-building asset ID is not disclosed", RejectC
 await Run("AST-UPD-SVC-010", "Nonexistent building is not found", RejectNonexistentBuilding);
 await Run("AST-UPD-SVC-011", "Duplicate normalized asset code is rejected", RejectDuplicateAssetCode);
 await Run("AST-UPD-SVC-012", "Asset type cannot change after assignment history exists", RejectTypeChangeAfterAssignment);
+await Run("AST-UPD-DB-001", "Asset status history rejects updates", RejectStatusHistoryUpdate);
+await Run("AST-UPD-DB-002", "Asset status history rejects deletes", RejectStatusHistoryDelete);
 
 Console.WriteLine();
 Console.WriteLine("ASSET UPDATE SERVICE TEST SUMMARY");
@@ -297,6 +299,84 @@ async Task RejectTypeChangeAfterAssignment()
         Check(!result.Succeeded && result.ErrorCode == "asset_type_in_use",
             $"Expected asset_type_in_use but received '{result.ErrorCode ?? "<null>"}'.");
     });
+}
+
+async Task RejectStatusHistoryUpdate()
+{
+    await WithFixture(async (db, connection, transaction, fixture) =>
+    {
+        await InsertHistoryRow(connection, transaction, fixture);
+
+        var rejected = false;
+        try
+        {
+            await using var command = new NpgsqlCommand(
+                """
+                UPDATE public.asset_status_history
+                SET new_status = 'Inactive'
+                WHERE asset_id = @asset;
+                """,
+                connection,
+                transaction);
+            command.Parameters.AddWithValue("asset", fixture.AssetId);
+            await command.ExecuteNonQueryAsync();
+        }
+        catch (PostgresException exception) when (exception.SqlState == "55000")
+        {
+            rejected = true;
+        }
+
+        Check(rejected, "PostgreSQL allowed an update to append-only asset status history.");
+    });
+}
+
+async Task RejectStatusHistoryDelete()
+{
+    await WithFixture(async (db, connection, transaction, fixture) =>
+    {
+        await InsertHistoryRow(connection, transaction, fixture);
+
+        var rejected = false;
+        try
+        {
+            await using var command = new NpgsqlCommand(
+                """
+                DELETE FROM public.asset_status_history
+                WHERE asset_id = @asset;
+                """,
+                connection,
+                transaction);
+            command.Parameters.AddWithValue("asset", fixture.AssetId);
+            await command.ExecuteNonQueryAsync();
+        }
+        catch (PostgresException exception) when (exception.SqlState == "55000")
+        {
+            rejected = true;
+        }
+
+        Check(rejected, "PostgreSQL allowed deletion from append-only asset status history.");
+    });
+}
+
+async Task InsertHistoryRow(
+    NpgsqlConnection connection,
+    NpgsqlTransaction transaction,
+    Fixture fixture)
+{
+    await using var command = new NpgsqlCommand(
+        """
+        INSERT INTO public.asset_status_history
+            (building_id, asset_id, previous_status, new_status, changed_by_user_id)
+        VALUES
+            (@building, @asset, 'Active', 'Inactive', @actor);
+        """,
+        connection,
+        transaction);
+
+    command.Parameters.AddWithValue("building", fixture.BuildingId);
+    command.Parameters.AddWithValue("asset", fixture.AssetId);
+    command.Parameters.AddWithValue("actor", fixture.AdminId);
+    await command.ExecuteNonQueryAsync();
 }
 
 UpdateAssetRequest ValidRequest(string status)
