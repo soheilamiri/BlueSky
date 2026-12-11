@@ -236,12 +236,42 @@ Record every result, including passing, failing, unresolved, and deferred tests.
 | 4.4 | Contract creation | Create and validate contracts | Implemented & tested |
 | 4.5 | Contract renewal | Store every renewal as a separate record | Implemented & tested |
 | 4.6 | Contract history | Retrieve historical contract records | Implemented & tested |
-| 4.7 | Asset registry | Register building assets | Not implemented |
+| 4.7 | Asset registry | Asset registration implemented; complete registry management remains incomplete | Partial |
 | 4.8 | Asset assignments | Assign assets to contracts | Not implemented |
 | 4.9 | Expiration notifications | 45-day advance notification and approved recurring schedule | Not implemented |
 | 4.10 | API | Contract and asset endpoints | Not implemented |
 | 4.11 | Authorization | Restrict access by building | Creation-service check only |
 | 4.12 | Testing | Uniqueness, concurrency, renewal, and notification tests | Partial — broader tests pending |
+
+
+
+#### Step 4.7 — Asset Registry: implementation gap
+
+**Status:** Partial — asset registration is implemented, but the registry is not yet a complete management capability.
+
+The repository confirms that asset registration and its registration-time validations are implemented. The following management capabilities were not found in the reviewed repository evidence and remain implementation gaps.
+
+| Capability | Current state |
+|---|---|
+| Register an asset | Implemented |
+| Building-scoped, case-insensitive asset-code uniqueness | Implemented |
+| Validate asset type, category, and status | Implemented |
+| Building Administrator authorization during registration | Implemented |
+| List assets in a building | Not found |
+| Retrieve one asset | Not found |
+| Update asset details | Not found |
+| Change asset status | Not found |
+| Retire an asset | Not found |
+
+**Implementation scope still required for a complete Asset Registry:**
+
+1. Implement a building-scoped asset listing operation.
+2. Implement retrieval of an individual asset.
+3. Implement updates to asset details with appropriate validation.
+4. Implement controlled asset status changes.
+5. Implement asset retirement while preserving the asset's historical record and relationships.
+
+**Verification note:** The existing registration implementation and its tests must not be interpreted as evidence that the full registry management capability is complete. The capabilities marked **Not found** above remain gaps; verify them against the repository before changing their status.
 
 #### Important database entities
 
