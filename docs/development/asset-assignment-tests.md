@@ -63,7 +63,7 @@ The runner requires:
 
 - An active Building Administrator in the target Development API.
 - A test contract in the selected building that is Active or Scheduled, plus its exact external Contract ID for confirmation.
-- A dedicated `ParkingSpace` asset and a dedicated `StorageUnit` asset in the same building; both asset codes must be confirmed exactly.
+- A dedicated `ParkingSpace` asset and a dedicated `StorageUnit` asset in the same building; both asset codes must start with `ASTAPI-` or `TEST-` and must be confirmed exactly.
 - No existing open assignment of either selected asset to the selected contract.
 - A local SSH tunnel to the Development API if the API is hosted on the remote Docker host.
 
