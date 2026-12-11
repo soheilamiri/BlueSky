@@ -26,7 +26,7 @@ public sealed class ContractRevocationService(
                 "Building, contract, and acting user identifiers are required.");
         }
 
-        var reason = request.Reason?.Trim();
+        var reason = request?.Reason?.Trim();
         if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500)
         {
             return ContractRevocationResult.Failure(
