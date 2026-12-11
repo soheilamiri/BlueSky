@@ -470,7 +470,7 @@ apiGroup.MapPost("/buildings/{buildingId:guid}/contracts", async (
       cancellationToken);
   return result.Succeeded
       ? Results.Created(
-          $"/buildings/{buildingId}/contracts/{result.Contract!.Id}",
+          $"/api/v1/buildings/{buildingId}/contracts/{result.Contract!.Id}",
           result.Contract)
       : MapContractError(result.ErrorCode!, result.ErrorMessage!);
 });
