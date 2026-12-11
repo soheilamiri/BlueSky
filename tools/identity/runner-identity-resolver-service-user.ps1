@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$expectedTestCount = 8
+$expectedTestCount = 9
 $testFilter = "FullyQualifiedName~ExternalIdentityResolverTests"
 
 $ssh = Get-Command "ssh.exe" -ErrorAction SilentlyContinue
