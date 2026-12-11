@@ -57,6 +57,7 @@ public sealed class AssetStatusHistoryConfiguration
                 history.ChangedAt,
                 history.Id
             })
+            .IsDescending(false, false, true, true)
             .HasDatabaseName("ix_asset_status_history_asset_changed_at");
 
         builder.HasOne<Asset>()
