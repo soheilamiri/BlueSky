@@ -20,6 +20,7 @@ Do not infer a PASS from source code, a compiled harness, a runner, or an endpoi
 | Registration HTTP API | `tools/asset/runner-asset-api-user.ps1` | 9 | Execution evidence not confirmed |
 | Listing HTTP API | `tools/asset/runner-asset-listing-api.ps1` | 7 (5 required, 2 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 2 optional scenarios skipped |
 | Asset detail HTTP API | `tools/asset/runner-asset-detail-api.ps1` | 6 (5 required, 1 fixture-dependent) | **5/5 executed PASS** — 2026-12-11; 1 optional scenario skipped |
+| Contract asset assignment service + PostgreSQL | `tools/AssetAssignmentServiceCheck/` | 10 | Runtime evidence not confirmed; run after migration 007 is applied |
 
 The scenario counts above are suite-local. They must not be added together as a count of unique test cases because some test IDs are reused by different endpoint runners.
 
@@ -28,7 +29,7 @@ The scenario counts above are suite-local. They must not be added together as a 
 - Database integrity: 8 executed, 8 passed, 0 failed.
 - Registration service: 8 executed, 8 passed, 0 failed.
 - Listing API: 5 executed, 5 passed, 0 failed; two optional scenarios were skipped.
-- The listing service and registration API suites have no confirmed runtime result in the reviewed project evidence. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped because a second-building asset fixture was unavailable.
+- The listing service and registration API suites have no confirmed runtime result in the reviewed project evidence. The detail API suite passed all five executed scenarios on 2026-12-11; its optional cross-building asset scenario was skipped because a second-building asset fixture was unavailable. The new contract asset assignment suite defines ten service/database scenarios; no execution record has yet been supplied.
 
 ---
 
@@ -370,7 +371,39 @@ their expected HTTP status and error codes.
 
 ---
 
-## 9. Test ID naming and overlap
+---
+
+## 9. Contract asset assignment service and database tests
+
+**Layer:** Application service + EF Core + PostgreSQL  
+**Harness:** \`tools/AssetAssignmentServiceCheck/\`  
+**Defined scenarios:** 10  
+**Execution status:** Runtime evidence not confirmed. Apply \`database/migrations/007_contract_asset_assignments.sql\` before running.
+
+| Test ID | Test name | Main assertions | Recorded status |
+|---|---|---|---|
+| \`AST-ASG-SVC-001\` | Active Building Administrator assigns a ParkingSpace to a same-building contract | Success; assignment, contract, asset, building, and effective date persist correctly | NOT TESTED |
+| \`AST-ASG-SVC-002\` | Active Building Administrator assigns a StorageUnit to a same-building contract | Success; storage assignment persists with the correct asset type and references | NOT TESTED |
+| \`AST-ASG-SVC-003\` | User without an active Building Administrator assignment is forbidden | \`forbidden\`; no assignment is persisted | NOT TESTED |
+| \`AST-ASG-SVC-004\` | General inventory asset cannot be assigned as parking | \`asset_type_mismatch\`; no assignment is persisted | NOT TESTED |
+| \`AST-ASG-SVC-005\` | Asset belonging to another building is not exposed for assignment | \`asset_not_found\` | NOT TESTED |
+| \`AST-ASG-SVC-006\` | Same asset cannot have duplicate open assignments to the same contract | \`duplicate_asset_assignment\`; one open history row remains | NOT TESTED |
+| \`AST-ASG-SVC-007\` | Closing an assignment preserves its row and a second close is rejected | \`valid_to\` is set; row remains; second close returns \`assignment_already_closed\` | NOT TESTED |
+| \`AST-ASG-SVC-008\` | Contract assignment listing returns both asset types | Both parking and storage rows are returned with asset details and periods | NOT TESTED |
+| \`AST-ASG-DB-001\` | Database rejects a StorageUnit in the parking assignment table | Asset-type trigger rejects the insert with SQLSTATE \`23514\` | NOT TESTED |
+| \`AST-ASG-DB-002\` | Database rejects an asset reference from another building | Composite building relationship / trigger rejects the insert | NOT TESTED |
+
+The harness creates all fixtures inside a transaction and rolls the transaction back after each scenario. It does not leave permanent test buildings, contracts, users, assets, or assignments.
+
+Run from the repository root in an environment with the API project dependencies and \`DB_HOST\`, \`DB_NAME\`, \`DB_USER\`, and \`DB_PASSWORD\` configured. \`DB_PORT\` defaults to 5432:
+
+\`\`\`powershell
+dotnet run --project tools/AssetAssignmentServiceCheck/AssetAssignmentServiceCheck.csproj
+\`\`\`
+
+The test suite deliberately does not enforce or test whether one physical parking/storage asset may be assigned to different contracts over overlapping periods; that product decision remains deferred. It does test that the same asset cannot have duplicate open assignments to the same contract.
+
+## 10. Test ID naming and overlap
 
 The existing test IDs were kept intact to preserve traceability with their current harnesses and logs.
 
@@ -392,13 +425,15 @@ Recommended future convention:
 | `AST-API-CRE-*` | Asset registration HTTP API |
 | `AST-API-LIST-*` | Asset listing HTTP API |
 | `AST-API-DETAIL-*` | Asset detail HTTP API |
+| `AST-ASG-SVC-*` | Contract parking/storage assignment service integration |
+| `AST-ASG-DB-*` | Contract parking/storage assignment database integrity |
 | `AST-API-AUTH-<operation>-*` | Endpoint-specific HTTP authentication/authorization cases |
 
 Do not silently rewrite historical test IDs. A future renaming must update the harness, PowerShell runner, documentation, and evidence references together.
 
 ---
 
-## 10. Consolidated coverage gaps
+## 11. Consolidated coverage gaps
 
 The following capabilities are not proven by the existing passing results:
 
@@ -408,18 +443,18 @@ The following capabilities are not proven by the existing passing results:
 | Listing service behavior | Six integration scenarios are implemented | Runtime result not confirmed |
 | Registration API behavior | Nine HTTP scenarios are defined | Runtime result not confirmed; runner performs a persistent write |
 | Listing API behavior | Five HTTP scenarios passed | Cross-building admin and empty-building cases were skipped due missing fixtures |
-| Detail API behavior | Service, route, runner, and scenarios added | Runtime execution pending |
+| Detail API behavior | Five required HTTP scenarios passed on 2026-12-11; one optional cross-building scenario skipped | Optional cross-building fixture scenario remains untested |
 | Asset update | No update endpoint/service or asset update suite is present | Not implemented / no tests |
 | Asset status lifecycle management | Status values are constrained and accepted at registration | No dedicated update/status-transition service or tests |
 | Asset deletion | Building deletion is restricted while assets exist | No asset deletion operation or lifecycle/history tests |
-| Contract-to-asset assignment | Approved business rules and ERD describe parking/storage assignment and history | Assignment implementation and tests are separate Step 4.8 work; not covered here |
+| Contract-to-asset assignment | Migration, EF entities/configuration, service, Development routes, and a 10-scenario DB-backed harness are now present | Runtime harness execution remains pending; one-asset-to-multiple-contract policy is explicitly deferred |
 | Concurrency | No asset registration concurrency scenario appears in the current suites | Concurrency behavior remains unverified |
 
 Important distinction: a status value being accepted at registration does not establish a status-transition workflow. Likewise, a database index existing does not establish that its behavior has been exercised by a test.
 
 ---
 
-## 11. Execution evidence maintenance
+## 12. Execution evidence maintenance
 
 For every new run, record:
 
@@ -447,16 +482,22 @@ A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5
 
 ---
 
-## 12. Related implementation and test files
+## 13. Related implementation and test files
 
 ### Implementations
 
 - `database/migrations/006_asset_registry.sql`
+- `database/migrations/007_contract_asset_assignments.sql`
 - `backend/BlueSky.Api/Domain/Assets/Asset.cs`
 - `backend/BlueSky.Api/Data/Configurations/AssetConfiguration.cs`
 - `backend/BlueSky.Api/Services/Assets/AssetRegistrationService.cs`
 - `backend/BlueSky.Api/Services/Assets/AssetListingService.cs`
 - `backend/BlueSky.Api/Services/Assets/AssetDetailsService.cs`
+- `backend/BlueSky.Api/Services/Assets/AssetAssignmentService.cs`
+- `backend/BlueSky.Api/Domain/Contracts/ContractParkingAssignment.cs`
+- `backend/BlueSky.Api/Domain/Contracts/ContractStorageAssignment.cs`
+- `backend/BlueSky.Api/Data/Configurations/ContractParkingAssignmentConfiguration.cs`
+- `backend/BlueSky.Api/Data/Configurations/ContractStorageAssignmentConfiguration.cs`
 - `backend/BlueSky.Api/Contracts/Assets/AssetResponse.cs`
 - `backend/BlueSky.Api/Contracts/Assets/CreateAssetRequest.cs`
 - `backend/BlueSky.Api/Program.cs`
@@ -465,6 +506,7 @@ A suite with five PASS and two SKIPPED scenarios is reported as **5 executed / 5
 
 - `tools/AssetDatabaseIntegrityCheck/`
 - `tools/AssetRegistrationServiceCheck/`
+- `tools/AssetAssignmentServiceCheck/`
 - `tools/AssetListingServiceCheck/`
 - `tools/asset/runner-asset-db-integrity.ps1`
 - `tools/asset/runner-asset-api-user.ps1`
