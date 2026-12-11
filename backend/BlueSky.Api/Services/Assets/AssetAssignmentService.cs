@@ -1,6 +1,7 @@
 using BlueSky.Api.Contracts.Assets;
 using BlueSky.Api.Data;
 using BlueSky.Api.Domain.Contracts;
+using BlueSky.Api.Services.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -15,6 +16,7 @@ namespace BlueSky.Api.Services.Assets;
 /// </summary>
 public sealed class AssetAssignmentService(
     BlueSkyDbContext dbContext,
+    ContractLifecycleCalculator lifecycleCalculator,
     TimeProvider timeProvider)
 {
     public Task<AssetAssignmentResult> AssignParkingAsync(
@@ -247,7 +249,45 @@ public sealed class AssetAssignmentService(
                 "The contract does not exist in the requested building.");
         }
 
-        if (contract.Status is "Expired" or "Revoked")
+        var buildingTimeZoneId = await dbContext.Buildings
+            .AsNoTracking()
+            .Where(item => item.Id == buildingId)
+            .Select(item => item.Timezone)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (buildingTimeZoneId is null)
+        {
+            await RollbackIfOwnedAsync(ownsTransaction, transaction, cancellationToken);
+            return AssetAssignmentResult.Failure(
+                "building_not_found",
+                "The requested building does not exist.");
+        }
+
+        string effectiveContractStatus;
+        try
+        {
+            // Status is date-driven in the building's timezone. Do not trust
+            // the persisted status alone because it may be stale after expiry.
+            effectiveContractStatus = lifecycleCalculator.CalculateStatus(
+                contract,
+                buildingTimeZoneId);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            await RollbackIfOwnedAsync(ownsTransaction, transaction, cancellationToken);
+            return AssetAssignmentResult.Failure(
+                "invalid_building_timezone",
+                "The building has an unknown timezone configuration.");
+        }
+        catch (InvalidTimeZoneException)
+        {
+            await RollbackIfOwnedAsync(ownsTransaction, transaction, cancellationToken);
+            return AssetAssignmentResult.Failure(
+                "invalid_building_timezone",
+                "The building has an invalid timezone configuration.");
+        }
+
+        if (effectiveContractStatus is "Expired" or "Revoked")
         {
             await RollbackIfOwnedAsync(ownsTransaction, transaction, cancellationToken);
             return AssetAssignmentResult.Failure(
