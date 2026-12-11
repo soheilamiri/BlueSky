@@ -122,6 +122,20 @@ public sealed class AssetRegistrationService(
             ?? await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await using var ownedTransaction = ownsTransaction ? transaction : null;
 
+        var buildingExists = await dbContext.Buildings
+            .AsNoTracking()
+            .AnyAsync(building => building.Id == buildingId, cancellationToken);
+
+        if (!buildingExists)
+        {
+            if (ownsTransaction)
+                await transaction.RollbackAsync(cancellationToken);
+
+            return AssetRegistrationResult.Failure(
+                "building_not_found",
+                "The requested building does not exist.");
+        }
+
         var activeAssignment = await dbContext.BuildingAdminAssignments
             .FromSqlInterpolated($"""
                 SELECT *
@@ -143,20 +157,6 @@ public sealed class AssetRegistrationService(
             return AssetRegistrationResult.Failure(
                 "forbidden",
                 "The acting user is not an active administrator of this building.");
-        }
-
-        var buildingExists = await dbContext.Buildings
-            .AsNoTracking()
-            .AnyAsync(building => building.Id == buildingId, cancellationToken);
-
-        if (!buildingExists)
-        {
-            if (ownsTransaction)
-                await transaction.RollbackAsync(cancellationToken);
-
-            return AssetRegistrationResult.Failure(
-                "building_not_found",
-                "The requested building does not exist.");
         }
 
         var asset = new Asset
