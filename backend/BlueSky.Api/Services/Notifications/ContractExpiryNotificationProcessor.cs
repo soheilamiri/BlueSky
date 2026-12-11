@@ -113,14 +113,22 @@ public sealed class ContractExpiryNotificationProcessor(
                 WHERE
                     (status = 'Pending' AND next_attempt_at <= {now})
                     OR
-                    (status = 'Processing' AND locked_until <= {now})
+                    (status = 'Processing'
+                     AND locked_until <= {now}
+                     AND next_attempt_at <= {now})
                 ORDER BY next_attempt_at, created_at, id
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED
                 """)
             .AsNoTracking()
-            .ToListAsync(cancellationToken);
-        var item = candidates.FirstOrDefault();
+            .AsAsyncEnumerable();
+
+        NotificationOutbox? item = null;
+        await foreach (var candidate in candidates.WithCancellation(cancellationToken))
+        {
+            item = candidate;
+            break;
+        }
 
         if (item is null)
         {
@@ -237,6 +245,7 @@ public sealed class ContractExpiryNotificationProcessor(
             UPDATE public.notification_outbox
             SET attempt_count = attempt_count + 1,
                 first_attempt_at = COALESCE(first_attempt_at, {now}),
+                next_attempt_at = {now.Add(RetryInterval)},
                 updated_at = {now}
             WHERE id = {item.Id}
               AND status = 'Processing'
